@@ -9,7 +9,10 @@ export const usage = [
   "  trace analyze --input <evidence-bundle.json> --out <output-dir>",
   "  trace validate-benchmark-manifest --manifest <benchmark-manifest.json>",
   "  trace validate-benchmark-freeze --freeze <freeze.json> [--mode <authoritative|exploratory>] [--manifest <benchmark-manifest.json>]",
-  "  trace benchmark --partition <development|locked-test> --runner <baseline-a|baseline-b|trace-full|all> --out <artifact-root> [--case-id <case-id>] [--run-id <run-id>] [--freeze <freeze.json>] [--exploratory]"
+  "  trace benchmark --partition <development|locked-test> --runner <baseline-a|baseline-b|trace-full|all> --out <artifact-root> [--case-id <case-id>] [--run-id <run-id>] [--freeze <freeze.json>] [--exploratory]",
+  "  trace benchmark-finqa --dataset <finqa-repository> --manifest <finqa-manifest.json> --out <result.json>",
+  "  trace benchmark-finqa-llm --dataset <finqa-repository> --manifest <finqa-manifest.json> --out <result.json> [--model <model>] [--sample-size <count>] [--batch-size <count>] [--codex-binary <path>]",
+  "  trace benchmark-finqa-llm-rescore --dataset <finqa-repository> --manifest <finqa-manifest.json> --input <pilot.json> --out <result.json>"
 ].join("\n");
 
 const analyzeCommandSchema = z
@@ -72,11 +75,57 @@ const benchmarkCommandSchema = z
   .strict();
 
 export type BenchmarkCommand = z.infer<typeof benchmarkCommandSchema>;
+
+const benchmarkFinQaCommandSchema = z
+  .object({
+    command: z.literal("benchmark-finqa"),
+    dataset: z.string().min(1),
+    manifest: z.string().min(1),
+    out: z.string().min(1)
+  })
+  .strict();
+
+export type BenchmarkFinQaCommand = z.infer<typeof benchmarkFinQaCommandSchema>;
+
+const benchmarkFinQaLlmCommandSchema = z
+  .object({
+    command: z.literal("benchmark-finqa-llm"),
+    dataset: z.string().min(1),
+    manifest: z.string().min(1),
+    out: z.string().min(1),
+    model: z.string().min(1),
+    sampleSize: z.number().int().positive(),
+    batchSize: z.number().int().positive(),
+    codexBinary: z.string().min(1)
+  })
+  .strict();
+
+export type BenchmarkFinQaLlmCommand = z.infer<
+  typeof benchmarkFinQaLlmCommandSchema
+>;
+
+const benchmarkFinQaLlmRescoreCommandSchema = z
+  .object({
+    command: z.literal("benchmark-finqa-llm-rescore"),
+    dataset: z.string().min(1),
+    manifest: z.string().min(1),
+    input: z.string().min(1),
+    out: z.string().min(1)
+  })
+  .strict();
+
+export type BenchmarkFinQaLlmRescoreCommand = z.infer<
+  typeof benchmarkFinQaLlmRescoreCommandSchema
+>;
+
 export type TraceCommand =
   | AnalyzeCommand
   | ValidateBenchmarkManifestCommand
   | ValidateBenchmarkFreezeCommand
-  | BenchmarkCommand;
+  | BenchmarkCommand
+  | BenchmarkFinQaCommand
+  | BenchmarkFinQaLlmCommand
+  | BenchmarkFinQaLlmRescoreCommand;
 
 export class CliUsageError extends Error {
   public constructor(message: string) {
@@ -104,8 +153,20 @@ export function parseTraceArgs(argv: readonly string[]): TraceCommand {
     return parseBenchmarkArgs(argv);
   }
 
+  if (command === "benchmark-finqa") {
+    return parseBenchmarkFinQaArgs(argv);
+  }
+
+  if (command === "benchmark-finqa-llm") {
+    return parseBenchmarkFinQaLlmArgs(argv);
+  }
+
+  if (command === "benchmark-finqa-llm-rescore") {
+    return parseBenchmarkFinQaLlmRescoreArgs(argv);
+  }
+
   throw new CliUsageError(
-    "Expected command: analyze, validate-benchmark-manifest, validate-benchmark-freeze, or benchmark"
+    "Expected command: analyze, validate-benchmark-manifest, validate-benchmark-freeze, benchmark, benchmark-finqa, benchmark-finqa-llm, or benchmark-finqa-llm-rescore"
   );
 }
 
@@ -235,6 +296,229 @@ function parseBenchmarkArgs(argv: readonly string[]): BenchmarkCommand {
   }
 
   return parsed.data;
+}
+
+function parseBenchmarkFinQaArgs(argv: readonly string[]): BenchmarkFinQaCommand {
+  const command = argv[0];
+  const values: Partial<Record<"dataset" | "manifest" | "out", string>> = {};
+  const rest = argv.slice(1);
+  const valueFlags = new Set(["--dataset", "--manifest", "--out"]);
+
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index];
+
+    if (token === undefined || !valueFlags.has(token)) {
+      throw new CliUsageError(`Unknown argument: ${token ?? "<empty>"}`);
+    }
+
+    const value = rest[index + 1];
+
+    if (value === undefined || value.startsWith("--")) {
+      throw new CliUsageError(`Missing value for ${token}`);
+    }
+
+    switch (token) {
+      case "--dataset":
+        values.dataset = value;
+        break;
+      case "--manifest":
+        values.manifest = value;
+        break;
+      case "--out":
+        values.out = value;
+        break;
+    }
+
+    index += 1;
+  }
+
+  const parsed = benchmarkFinQaCommandSchema.safeParse({
+    command,
+    dataset: values.dataset,
+    manifest: values.manifest,
+    out: values.out
+  });
+
+  if (!parsed.success) {
+    const details = parsed.error.issues.map((issue) => issue.message).join("; ");
+    throw new CliUsageError(`Invalid benchmark-finqa arguments: ${details}`);
+  }
+
+  return parsed.data;
+}
+
+function parseBenchmarkFinQaLlmArgs(
+  argv: readonly string[]
+): BenchmarkFinQaLlmCommand {
+  const command = argv[0];
+  const values: Partial<
+    Record<
+      | "dataset"
+      | "manifest"
+      | "out"
+      | "model"
+      | "sampleSize"
+      | "batchSize"
+      | "codexBinary",
+      string
+    >
+  > = {};
+  const rest = argv.slice(1);
+  const valueFlags = new Set([
+    "--dataset",
+    "--manifest",
+    "--out",
+    "--model",
+    "--sample-size",
+    "--batch-size",
+    "--codex-binary"
+  ]);
+
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index];
+
+    if (token === undefined || !valueFlags.has(token)) {
+      throw new CliUsageError(`Unknown argument: ${token ?? "<empty>"}`);
+    }
+
+    const value = rest[index + 1];
+
+    if (value === undefined || value.startsWith("--")) {
+      throw new CliUsageError(`Missing value for ${token}`);
+    }
+
+    switch (token) {
+      case "--dataset":
+        values.dataset = value;
+        break;
+      case "--manifest":
+        values.manifest = value;
+        break;
+      case "--out":
+        values.out = value;
+        break;
+      case "--model":
+        values.model = value;
+        break;
+      case "--sample-size":
+        values.sampleSize = value;
+        break;
+      case "--batch-size":
+        values.batchSize = value;
+        break;
+      case "--codex-binary":
+        values.codexBinary = value;
+        break;
+    }
+
+    index += 1;
+  }
+
+  const parsed = benchmarkFinQaLlmCommandSchema.safeParse({
+    command,
+    dataset: values.dataset,
+    manifest: values.manifest,
+    out: values.out,
+    model: values.model ?? "gpt-5.5",
+    sampleSize: parsePositiveIntegerFlag(
+      values.sampleSize ?? "40",
+      "--sample-size"
+    ),
+    batchSize: parsePositiveIntegerFlag(
+      values.batchSize ?? "1",
+      "--batch-size"
+    ),
+    codexBinary: values.codexBinary ?? "codex"
+  });
+
+  if (!parsed.success) {
+    const details = parsed.error.issues.map((issue) => issue.message).join("; ");
+    throw new CliUsageError(
+      `Invalid benchmark-finqa-llm arguments: ${details}`
+    );
+  }
+
+  return parsed.data;
+}
+
+function parseBenchmarkFinQaLlmRescoreArgs(
+  argv: readonly string[]
+): BenchmarkFinQaLlmRescoreCommand {
+  const command = argv[0];
+  const values: Partial<
+    Record<"dataset" | "manifest" | "input" | "out", string>
+  > = {};
+  const rest = argv.slice(1);
+  const valueFlags = new Set([
+    "--dataset",
+    "--manifest",
+    "--input",
+    "--out"
+  ]);
+
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index];
+
+    if (token === undefined || !valueFlags.has(token)) {
+      throw new CliUsageError(`Unknown argument: ${token ?? "<empty>"}`);
+    }
+
+    const value = rest[index + 1];
+
+    if (value === undefined || value.startsWith("--")) {
+      throw new CliUsageError(`Missing value for ${token}`);
+    }
+
+    switch (token) {
+      case "--dataset":
+        values.dataset = value;
+        break;
+      case "--manifest":
+        values.manifest = value;
+        break;
+      case "--input":
+        values.input = value;
+        break;
+      case "--out":
+        values.out = value;
+        break;
+    }
+
+    index += 1;
+  }
+
+  const parsed = benchmarkFinQaLlmRescoreCommandSchema.safeParse({
+    command,
+    dataset: values.dataset,
+    manifest: values.manifest,
+    input: values.input,
+    out: values.out
+  });
+
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => issue.message)
+      .join("; ");
+    throw new CliUsageError(
+      `Invalid benchmark-finqa-llm-rescore arguments: ${details}`
+    );
+  }
+
+  return parsed.data;
+}
+
+function parsePositiveIntegerFlag(value: string, flag: string): number {
+  if (!/^[1-9]\d*$/u.test(value)) {
+    throw new CliUsageError(`${flag} must be a positive integer`);
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isSafeInteger(parsed)) {
+    throw new CliUsageError(`${flag} exceeds the safe integer range`);
+  }
+
+  return parsed;
 }
 
 function parseValidateBenchmarkFreezeArgs(

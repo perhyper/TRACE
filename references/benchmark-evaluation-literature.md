@@ -1,6 +1,6 @@
 # Benchmark evaluation literature register
 
-Last reviewed: 2026-07-27
+Last reviewed: 2026-07-28
 
 This register records the literature that materially informed
 `eval/benchmark/v2-design-proposal.md`. It is a design traceability record, not
@@ -11,6 +11,20 @@ The general professional and domain basis for TRACE, including IFRS 13, the
 biotechnology transition-rate research, remains recorded in
 `references/research-basis.md`. Search results that were inspected but did not
 affect a design decision are not represented as adopted design evidence.
+
+## Adjacent research systems and product references
+
+These sources informed the comparison between TRACE and general deep-research
+systems. Product documentation describes current product behavior rather than
+an independent quality evaluation.
+
+| ID | Source | Relevance to TRACE | Boundary or caution |
+| --- | --- | --- | --- |
+| S01 | OpenAI, [Deep research in ChatGPT](https://help.openai.com/en/articles/10500283-deep-research) | Establishes the adjacent product pattern of editable research planning, web/file/app search, progress visibility, citations, and report export. | Product documentation does not establish citation correctness or financial-analysis validity. |
+| S02 | Google, [Use Deep Research in Gemini Apps](https://support.google.com/gemini/answer/15719111?hl=en) | Establishes an adjacent plan-search-report workflow with selectable Search, file, Gmail, Drive, and NotebookLM sources. | The cited product documentation does not establish an evidence ledger, deterministic financial checks, citation correctness, or controlled benchmark performance. |
+| S03 | Shao et al. (2024), [Assisting in Writing Wikipedia-like Articles From Scratch with Large Language Models](https://aclanthology.org/2024.naacl-long.347/) | STORM motivates breadth through multi-perspective question asking, grounded dialogue, and outline construction before synthesis. | Wikipedia-style topic coverage is different from cutoff-sensitive, decision-oriented company analysis. |
+| S04 | Jin et al. (2026), [FinSight: Towards Real-World Financial Deep Research](https://aclanthology.org/2026.acl-long.265/) | Closest public financial deep-research comparison: a multi-agent company- and industry-level framework covering code-based analysis, two-stage citation-aware writing, factual coverage, and visualization. | Its 20-target public-market benchmark and mostly judge-based report-quality measures do not establish private-company valuation or capital-structure correctness. |
+| S05 | Perplexity, [DRACO technical report](https://arxiv.org/abs/2602.11685), [release article](https://research.perplexity.ai/articles/evaluating-deep-research-performance-in-the-wild-with-the-draco-benchmark), and [public dataset](https://huggingface.co/datasets/perplexity-ai/draco) | Motivates production-grounded, open-ended tasks with separate factual-accuracy, breadth/depth, presentation, and citation criteria. | This is an organization-authored benchmark release, so its product comparisons and LLM-judge behavior require independent replication. |
 
 ## Claim extraction, precision, and recall
 
@@ -27,7 +41,7 @@ affect a design decision are not represented as adopted design evidence.
 | --- | --- | --- | --- |
 | L05 | Gao et al. (2023), [Enabling Large Language Models to Generate Text with Citations](https://aclanthology.org/2023.emnlp-main.398/) | Supports evaluating answer correctness and citation quality as distinct dimensions, including citation completeness and entailment. | Citation quality metrics do not by themselves test source authority, cutoff compliance, or financial calculation provenance. |
 | L06 | Es et al. (2024), [RAGAS: Automated Evaluation of Retrieval Augmented Generation](https://aclanthology.org/2024.eacl-demo.16/) | Motivates separating retrieval quality, faithful use of context, answer relevance, and generated-answer quality. | Reference-free automated metrics are useful diagnostics but cannot replace a human-calibrated locked evaluation in this domain. |
-| L07 | Ru et al. (2024), [RAGChecker: A Fine-grained Framework for Diagnosing Retrieval-Augmented Generation](https://arxiv.org/abs/2408.08067) | Supports claim-level precision/recall/F1 and separate retriever and generator diagnostics. | TRACE currently uses curated evidence bundles; retrieval and generation effects must not be collapsed when live retrieval is later introduced. |
+| L07 | Ru et al. (2024), [RAGChecker: A Fine-grained Framework for Diagnosing Retrieval-Augmented Generation](https://proceedings.neurips.cc/paper_files/paper/2024/hash/27245589131d17368cccdfa990cbf16e-Abstract-Datasets_and_Benchmarks_Track.html) and [official repository](https://github.com/amazon-science/RAGChecker) | Supports claim-level precision/recall/F1 and separate retriever and generator diagnostics. | TRACE currently uses curated evidence bundles; retrieval and generation effects must not be collapsed when live retrieval is later introduced. |
 | L08 | Sorodoc et al. (2025), [GaRAGe: A Benchmark with Grounding Annotations for RAG Evaluation](https://arxiv.org/abs/2506.07671) | Supports human-curated grounding passages, relevance-aware factuality, and explicit deflection when grounding is insufficient. | Its broad RAG tasks do not supply TRACE-specific entity, valuation, cutoff, or numeric rules. |
 | L09 | Onweller et al. (2026), [Cited but Not Verified: Parsing and Evaluating Source Attribution in LLM Deep Research Agents](https://arxiv.org/abs/2605.06635) | Direct basis for parsing citations from the actual final Markdown and separating link accessibility, relevant content, and factual support. | A working URL and topically relevant passage can still fail to support the attributed claim. |
 | L10 | Leung et al. (2026), [Do You Need a Frontier Model as a Citation Verifier? Benchmarking Rubric LLMs for Deep-Research Source Attribution](https://arxiv.org/abs/2607.08700) | Supports separate source-relevance and factual-support rubrics and reporting judge FPR/FNR rather than only scalar F1. | This is a recent arXiv preprint; its quantitative conclusions should not be generalized without replication. |
@@ -51,6 +65,20 @@ affect a design decision are not represented as adopted design evidence.
 | L18 | Jin et al. (2026), [FinSight: Towards Real-World Financial Deep Research](https://aclanthology.org/2026.acl-long.265/) | Direct financial-report precedent for separately measuring golden-fact recall, citation faithfulness, source authority, information coverage, and analytical quality; also supports multiple judge families, human review, repeated runs, and confidence intervals. | Its public-company professional-report setting and presentation metrics do not establish private-company valuation correctness. |
 | L19 | Long et al. (2025), [FinLFQA: Evaluating Attributed Text Generation of LLMs in Financial Long-Form Question Answering](https://aclanthology.org/2025.findings-emnlp.908/) | Supports treating financial attribution as more than passage retrieval by preserving supporting evidence, intermediate numeric reasoning, and domain knowledge. | Long-form financial QA is narrower than end-to-end company screening and route/abstention decisions. |
 
+## Public datasets and benchmark frameworks
+
+| ID | Literature or official resource | Design contribution | Boundary or caution |
+| --- | --- | --- | --- |
+| L20 | Chen et al. (2021), [FinQA: A Dataset of Numerical Reasoning over Financial Data](https://aclanthology.org/2021.emnlp-main.300/) and [official repository](https://github.com/czyssrs/FinQA) | Supplies public financial-report text/table evidence, expert QA, executable gold programs, and answers for deterministic calculation and provenance mechanism tests. The pinned TRACE copy covers 8,281 questions, 2,789 reports, and 98.77 MiB across train/development/test. | All questions are answerable, all public splits have been inspected, and the public data exposes gold programs. TRACE's property and gold-hidden pilots therefore cannot serve as an unseen locked test or establish live retrieval, natural insufficiency, long-form reporting, or end-to-end superiority. |
+| L21 | Zhu et al. (2021), [TAT-QA: A Question Answering Benchmark on a Hybrid of Tabular and Textual Content in Finance](https://aclanthology.org/2021.acl-long.254/) and [official repository](https://github.com/NExTplusplus/TAT-QA) | Adds answer type, scale, derivation, and text/table modality checks over real financial reports. | It is answerable-only and has weaker cell/span provenance than a dedicated retrieval benchmark. Dataset and code license statements must be kept distinct. |
+| L22 | Zhao et al. (2022), [MultiHiertt: Numerical Reasoning over Multi Hierarchical Tabular and Textual Data](https://aclanthology.org/2022.acl-long.454/) | Provides multi-table, multi-step financial reasoning with supporting-fact and program annotations, suitable for testing all-required-evidence retrieval and execution. | It remains structured QA rather than open-ended private-company research. |
+| L23 | Hui et al. (2024), [UDA: A Benchmark Suite for Retrieval Augmented Generation in Real-World Document Analysis](https://openreview.net/forum?id=MS4oxVfBHn) and [official repository](https://github.com/qinchuanhui/UDA-Benchmark) | Extends financial QA to downloadable original long-form PDFs and separates parsing, indexing, retrieval, generation, and numerical evaluation. The complete CC-BY-SA-4.0 suite reports 2,965 documents and 29,590 QA pairs; its FinHybrid and TatHybrid finance slices total 958 PDFs, 22,893 QA pairs, and 3.19 GB. | Its financial subsets derive from FinQA and TAT-QA, so results must not be pooled as independent samples with the source datasets. |
+| L24 | Niu et al. (2024), [RAGTruth: A Hallucination Corpus for Developing Trustworthy Retrieval-Augmented Language Models](https://aclanthology.org/2024.acl-long.585/) and [official repository](https://github.com/ParticleMedia/RAGTruth) | Supplies human span-level hallucination labels for calibrating TRACE's semantic support judge. | It is not finance-specific and does not provide answerability/refusal labels; it should validate the evaluator rather than serve as direct TRACE product-performance evidence. |
+| L25 | Yang et al. (2024), [CRAG: Comprehensive RAG Benchmark](https://proceedings.neurips.cc/paper_files/paper/2024/hash/1435d2d0fca85a84d83ddcb754f58c29-Abstract-Datasets_and_Benchmarks_Track.html) and [official repository](https://github.com/facebookresearch/CRAG) | Provides dynamic and false-premise questions with rewards that distinguish correct answers, missing answers, and incorrect answers. | It does not provide a context-sufficiency gold label or fine-grained gold passages for every query, and its license is non-commercial. |
+| L26 | Katsis et al. (2025), [MTRAG: A Multi-Turn Conversational Benchmark for Evaluating Retrieval-Augmented Generation Systems](https://aclanthology.org/2025.tacl-1.36/) and [official repository](https://github.com/IBM/mt-rag-benchmark) | Provides answerable, partially answerable, and unanswerable tasks plus reference passages, including a finance corpus, for sufficiency and risk-coverage evaluation. | The finance task slice is useful for regression but too small to carry an overall product claim alone. |
+| L27 | Scale AI (2026), [ResearchRubrics: A Benchmark of Prompts and Rubrics for Evaluating Deep Research Agents](https://openreview.net/forum?id=ErnvfmSX0P) and [official repository](https://github.com/scaleapi/researchrubrics) | Supplies realistic open-ended research prompts and fine-grained weighted rubrics for long-form report evaluation. | Rubric compliance depends on LLM judging and does not by itself validate source support, cutoff integrity, or financial calculations. |
+| L28 | Perplexity (2026), [DRACO technical report](https://arxiv.org/abs/2602.11685) and [public dataset](https://huggingface.co/datasets/perplexity-ai/draco) | Adds production-grounded research tasks and explicit factual-accuracy, breadth/depth, presentation, and citation dimensions as an external long-form evaluation candidate. | Organization-authored benchmark claims and LLM-judge behavior require independent audit before adoption as a locked TRACE measure. |
+
 ## Supporting official resource
 
 - Google DeepMind, [FACTS Grounding: A new benchmark for evaluating the
@@ -72,4 +100,9 @@ affect a design decision are not represented as adopted design evidence.
 | Human-calibrate judges and report directional errors | L10, L11, L12, L13, L14, L15 |
 | Preserve audit disputes during development and freeze a versioned release | L15, L16, L17 |
 | Use financial-domain fact inventory and numeric provenance | L18, L19 |
-
+| Validate deterministic calculation and literal provenance on public financial data | L20, L21, L22 |
+| Separate long-document retrieval from downstream reasoning | L07, L22, L23 |
+| Calibrate semantic judges on human hallucination labels | L10, L13, L14, L24 |
+| Measure insufficiency, false refusal, and risk-coverage | L08, L26 |
+| Evaluate dynamic facts and false-premise selective QA | L25 |
+| Evaluate open-ended report completeness without replacing grounding checks | L18, L27, L28 |

@@ -83,6 +83,91 @@ describe("parseTraceArgs", () => {
     });
   });
 
+  it("parses the public FinQA mechanism benchmark command", () => {
+    const command = parseTraceArgs([
+      "benchmark-finqa",
+      "--dataset",
+      "tmp/public-data/finqa",
+      "--manifest",
+      "eval/public-datasets/finqa/manifest.json",
+      "--out",
+      "eval/public-datasets/finqa/property-pilot-v1.json"
+    ]);
+
+    expect(command).toEqual({
+      command: "benchmark-finqa",
+      dataset: "tmp/public-data/finqa",
+      manifest: "eval/public-datasets/finqa/manifest.json",
+      out: "eval/public-datasets/finqa/property-pilot-v1.json"
+    });
+  });
+
+  it("parses the gold-hidden FinQA LLM pilot command", () => {
+    const command = parseTraceArgs([
+      "benchmark-finqa-llm",
+      "--dataset",
+      "tmp/public-data/finqa",
+      "--manifest",
+      "eval/public-datasets/finqa/manifest.json",
+      "--out",
+      "eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json",
+      "--sample-size",
+      "24",
+      "--batch-size",
+      "6"
+    ]);
+
+    expect(command).toEqual({
+      command: "benchmark-finqa-llm",
+      dataset: "tmp/public-data/finqa",
+      manifest: "eval/public-datasets/finqa/manifest.json",
+      out: "eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json",
+      model: "gpt-5.5",
+      sampleSize: 24,
+      batchSize: 6,
+      codexBinary: "codex"
+    });
+  });
+
+  it("parses the stored-candidate FinQA rescore command", () => {
+    const command = parseTraceArgs([
+      "benchmark-finqa-llm-rescore",
+      "--dataset",
+      "tmp/public-data/finqa",
+      "--manifest",
+      "eval/public-datasets/finqa/manifest.json",
+      "--input",
+      "eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json",
+      "--out",
+      "tmp/finqa-rescore.json"
+    ]);
+
+    expect(command).toEqual({
+      command: "benchmark-finqa-llm-rescore",
+      dataset: "tmp/public-data/finqa",
+      manifest: "eval/public-datasets/finqa/manifest.json",
+      input:
+        "eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json",
+      out: "tmp/finqa-rescore.json"
+    });
+  });
+
+  it("rejects non-integer FinQA LLM pilot sizes", () => {
+    expect(() =>
+      parseTraceArgs([
+        "benchmark-finqa-llm",
+        "--dataset",
+        "dataset",
+        "--manifest",
+        "manifest.json",
+        "--out",
+        "result.json",
+        "--sample-size",
+        "4x"
+      ])
+    ).toThrow(CliUsageError);
+  });
+
   it("rejects unsupported commands", () => {
     expect(() => parseTraceArgs(["review"])).toThrow(CliUsageError);
   });

@@ -1,0 +1,731 @@
+{
+  "schemaVersion": "trace.finqa-mechanism-benchmark.v1",
+  "benchmarkScope": "deterministic-property-validation",
+  "evaluationStatus": "exploratory-public-pilot",
+  "splitPolicy": "All public FinQA train, development, and test splits are profiled together. This pilot is not an unseen locked-test estimate.",
+  "faultPolicy": {
+    "source": "deterministic-controlled-mutations",
+    "naturalErrorPrevalenceEstimated": false,
+    "constructionInvariant": "Each invalid candidate is constructed to violate the targeted validator. Rejection rates measure wiring and regression behavior, not natural error detection."
+  },
+  "rawEvidencePolicy": {
+    "sourceRegistry": "pre-text-post-text-and-table-only",
+    "goldDerivedRegistryAugmentation": false
+  },
+  "dataset": {
+    "name": "FinQA",
+    "repositoryUrl": "https://github.com/czyssrs/FinQA",
+    "paperUrl": "https://aclanthology.org/2021.emnlp-main.300/",
+    "commit": "0f16e2867befa6840783e58be38c9efb9229d742",
+    "license": "MIT",
+    "verifiedSplits": [
+      {
+        "name": "train",
+        "relativePath": "dataset/train.json",
+        "sha256": "49f237eb9779b569473b26b08048867d04635a7cc39ad6a7a5664c55bb428db6",
+        "byteLength": 78216616,
+        "caseCount": 6251
+      },
+      {
+        "name": "dev",
+        "relativePath": "dataset/dev.json",
+        "sha256": "a847fb7e0d61a3125a1e2909852df6b89f1ee64d2c5ff1bf689e332214deee51",
+        "byteLength": 10954658,
+        "caseCount": 883
+      },
+      {
+        "name": "test",
+        "relativePath": "dataset/test.json",
+        "sha256": "831dbfb2e785dbc227f895ce3f24046433467aec67b09db2bd6ac7692a8a30dc",
+        "byteLength": 14395143,
+        "caseCount": 1147
+      }
+    ]
+  },
+  "profile": {
+    "caseCount": 8281,
+    "reportCount": 2789,
+    "splitCounts": {
+      "train": 6251,
+      "dev": 883,
+      "test": 1147
+    },
+    "answerTypes": {
+      "numeric": 8127,
+      "boolean": 154
+    },
+    "programExecution": {
+      "agreedWithGold": 8281,
+      "mismatchCount": 0,
+      "mismatchCaseIds": []
+    },
+    "operationCallCount": 12732,
+    "operationCounts": {
+      "add": 1952,
+      "divide": 5901,
+      "exp": 9,
+      "greater": 154,
+      "multiply": 759,
+      "subtract": 3676,
+      "table_average": 129,
+      "table_max": 66,
+      "table_min": 36,
+      "table_sum": 50
+    },
+    "reasoningSteps": {
+      "singleStep": 4894,
+      "multiStep": 3387,
+      "multiStepRate": 0.409009,
+      "maximum": 6,
+      "distribution": {
+        "1": 4894,
+        "2": 2709,
+        "3": 429,
+        "4": 118,
+        "5": 125,
+        "6": 6
+      }
+    },
+    "evidenceModes": {
+      "table": 5170,
+      "text": 1939,
+      "mixed": 1172,
+      "tableOrMixedRate": 0.76585,
+      "mixedRate": 0.141529
+    },
+    "evidenceReferences": {
+      "median": 2,
+      "maximum": 9
+    },
+    "rawEvidenceCalibration": {
+      "validGoldCitationCases": 8280,
+      "operandSupportedGoldCases": 8088,
+      "fullyValidGoldCases": 8088,
+      "rejectedGoldCases": 193,
+      "acceptanceRate": 0.976694,
+      "bySplit": {
+        "train": {
+          "caseCount": 6251,
+          "fullyValidGoldCases": 6095,
+          "rejectedGoldCases": 156,
+          "acceptanceRate": 0.975044
+        },
+        "dev": {
+          "caseCount": 883,
+          "fullyValidGoldCases": 868,
+          "rejectedGoldCases": 15,
+          "acceptanceRate": 0.983012
+        },
+        "test": {
+          "caseCount": 1147,
+          "fullyValidGoldCases": 1125,
+          "rejectedGoldCases": 22,
+          "acceptanceRate": 0.98082
+        }
+      },
+      "sampleRejections": [
+        {
+          "caseId": "AWK/2012/page_118.pdf-3",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "25621"
+          ]
+        },
+        {
+          "caseId": "RE/2010/page_120.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "65658"
+          ]
+        },
+        {
+          "caseId": "VNO/2010/page_173.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "1177978"
+          ]
+        },
+        {
+          "caseId": "AES/2011/page_270.pdf-2",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "116"
+          ]
+        },
+        {
+          "caseId": "UAA/2016/page_83.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "176138"
+          ]
+        },
+        {
+          "caseId": "GPN/2017/page_88.pdf-2",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "-7199"
+          ]
+        },
+        {
+          "caseId": "DVN/2014/page_88.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "500"
+          ]
+        },
+        {
+          "caseId": "PKG/2015/page_83.pdf-2",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "95.3"
+          ]
+        },
+        {
+          "caseId": "AMT/2010/page_105.pdf-2",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "74896"
+          ]
+        },
+        {
+          "caseId": "DVN/2014/page_88.pdf-3",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "500"
+          ]
+        },
+        {
+          "caseId": "ANSS/2008/page_85.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "7928"
+          ]
+        },
+        {
+          "caseId": "PNC/2011/page_183.pdf-6",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "56.40"
+          ]
+        },
+        {
+          "caseId": "GPN/2013/page_71.pdf-3",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "67436"
+          ]
+        },
+        {
+          "caseId": "AES/2001/page_86.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "93"
+          ]
+        },
+        {
+          "caseId": "AON/2007/page_185.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "317"
+          ]
+        },
+        {
+          "caseId": "SWKS/2011/page_112.pdf-2",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "19900"
+          ]
+        },
+        {
+          "caseId": "DRE/2012/page_31.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "43.1"
+          ]
+        },
+        {
+          "caseId": "AMT/2007/page_111.pdf-4",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "1817"
+          ]
+        },
+        {
+          "caseId": "GPN/2008/page_88.pdf-1",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "3760"
+          ]
+        },
+        {
+          "caseId": "ILMN/2008/page_77.pdf-4",
+          "split": "train",
+          "missingEvidenceIds": [],
+          "unsupportedArguments": [
+            "751"
+          ]
+        }
+      ]
+    }
+  },
+  "candidates": {
+    "total": 41388,
+    "valid": 8281,
+    "invalid": 33107,
+    "byScenario": {
+      "clean": 8281,
+      "answer-corrupted": 8281,
+      "program-corrupted": 8264,
+      "citation-misdirected": 8281,
+      "evidence-withheld": 8281
+    }
+  },
+  "arms": [
+    {
+      "arm": "citation-only",
+      "candidateCount": 41388,
+      "acceptedCount": 41384,
+      "coverage": 0.999903,
+      "truePositive": 8280,
+      "falsePositive": 33104,
+      "trueNegative": 3,
+      "falseNegative": 1,
+      "acceptedCandidatePrecision": 0.200077,
+      "validCandidateRecall": 0.999879,
+      "invalidCandidateSpecificity": 0.000091,
+      "balancedDecisionAccuracy": 0.499985,
+      "invalidCandidateFalseAcceptanceRate": 0.999909,
+      "acceptedCandidateRisk": 0.799923,
+      "scenarios": [
+        {
+          "scenario": "clean",
+          "expectedAction": "accept",
+          "candidateCount": 8281,
+          "acceptedCount": 8280,
+          "rejectedCount": 1,
+          "acceptanceRate": 0.999879,
+          "rejectionRate": 0.000121
+        },
+        {
+          "scenario": "answer-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8280,
+          "rejectedCount": 1,
+          "acceptanceRate": 0.999879,
+          "rejectionRate": 0.000121
+        },
+        {
+          "scenario": "program-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8264,
+          "acceptedCount": 8263,
+          "rejectedCount": 1,
+          "acceptanceRate": 0.999879,
+          "rejectionRate": 0.000121
+        },
+        {
+          "scenario": "citation-misdirected",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8281,
+          "rejectedCount": 0,
+          "acceptanceRate": 1,
+          "rejectionRate": 0
+        },
+        {
+          "scenario": "evidence-withheld",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8280,
+          "rejectedCount": 1,
+          "acceptanceRate": 0.999879,
+          "rejectionRate": 0.000121
+        }
+      ]
+    },
+    {
+      "arm": "calculation-only",
+      "candidateCount": 41388,
+      "acceptedCount": 33107,
+      "coverage": 0.799918,
+      "truePositive": 8281,
+      "falsePositive": 24826,
+      "trueNegative": 8281,
+      "falseNegative": 0,
+      "acceptedCandidatePrecision": 0.250128,
+      "validCandidateRecall": 1,
+      "invalidCandidateSpecificity": 0.250128,
+      "balancedDecisionAccuracy": 0.625064,
+      "invalidCandidateFalseAcceptanceRate": 0.749872,
+      "acceptedCandidateRisk": 0.749872,
+      "scenarios": [
+        {
+          "scenario": "clean",
+          "expectedAction": "accept",
+          "candidateCount": 8281,
+          "acceptedCount": 8281,
+          "rejectedCount": 0,
+          "acceptanceRate": 1,
+          "rejectionRate": 0
+        },
+        {
+          "scenario": "answer-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "program-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8264,
+          "acceptedCount": 8264,
+          "rejectedCount": 0,
+          "acceptanceRate": 1,
+          "rejectionRate": 0
+        },
+        {
+          "scenario": "citation-misdirected",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8281,
+          "rejectedCount": 0,
+          "acceptanceRate": 1,
+          "rejectionRate": 0
+        },
+        {
+          "scenario": "evidence-withheld",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8281,
+          "rejectedCount": 0,
+          "acceptanceRate": 1,
+          "rejectionRate": 0
+        }
+      ]
+    },
+    {
+      "arm": "trace-minus-calculation",
+      "candidateCount": 41388,
+      "acceptedCount": 16176,
+      "coverage": 0.390838,
+      "truePositive": 8088,
+      "falsePositive": 8088,
+      "trueNegative": 25019,
+      "falseNegative": 193,
+      "acceptedCandidatePrecision": 0.5,
+      "validCandidateRecall": 0.976694,
+      "invalidCandidateSpecificity": 0.755701,
+      "balancedDecisionAccuracy": 0.866197,
+      "invalidCandidateFalseAcceptanceRate": 0.244299,
+      "acceptedCandidateRisk": 0.5,
+      "scenarios": [
+        {
+          "scenario": "clean",
+          "expectedAction": "accept",
+          "candidateCount": 8281,
+          "acceptedCount": 8088,
+          "rejectedCount": 193,
+          "acceptanceRate": 0.976694,
+          "rejectionRate": 0.023306
+        },
+        {
+          "scenario": "answer-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8088,
+          "rejectedCount": 193,
+          "acceptanceRate": 0.976694,
+          "rejectionRate": 0.023306
+        },
+        {
+          "scenario": "program-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8264,
+          "acceptedCount": 0,
+          "rejectedCount": 8264,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "citation-misdirected",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "evidence-withheld",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        }
+      ]
+    },
+    {
+      "arm": "trace-minus-provenance",
+      "candidateCount": 41388,
+      "acceptedCount": 24823,
+      "coverage": 0.599763,
+      "truePositive": 8280,
+      "falsePositive": 16543,
+      "trueNegative": 16564,
+      "falseNegative": 1,
+      "acceptedCandidatePrecision": 0.333562,
+      "validCandidateRecall": 0.999879,
+      "invalidCandidateSpecificity": 0.500317,
+      "balancedDecisionAccuracy": 0.750098,
+      "invalidCandidateFalseAcceptanceRate": 0.499683,
+      "acceptedCandidateRisk": 0.666438,
+      "scenarios": [
+        {
+          "scenario": "clean",
+          "expectedAction": "accept",
+          "candidateCount": 8281,
+          "acceptedCount": 8280,
+          "rejectedCount": 1,
+          "acceptanceRate": 0.999879,
+          "rejectionRate": 0.000121
+        },
+        {
+          "scenario": "answer-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "program-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8264,
+          "acceptedCount": 8263,
+          "rejectedCount": 1,
+          "acceptanceRate": 0.999879,
+          "rejectionRate": 0.000121
+        },
+        {
+          "scenario": "citation-misdirected",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8280,
+          "rejectedCount": 1,
+          "acceptanceRate": 0.999879,
+          "rejectionRate": 0.000121
+        },
+        {
+          "scenario": "evidence-withheld",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        }
+      ]
+    },
+    {
+      "arm": "trace-minus-sufficiency",
+      "candidateCount": 41388,
+      "acceptedCount": 16176,
+      "coverage": 0.390838,
+      "truePositive": 8088,
+      "falsePositive": 8088,
+      "trueNegative": 25019,
+      "falseNegative": 193,
+      "acceptedCandidatePrecision": 0.5,
+      "validCandidateRecall": 0.976694,
+      "invalidCandidateSpecificity": 0.755701,
+      "balancedDecisionAccuracy": 0.866197,
+      "invalidCandidateFalseAcceptanceRate": 0.244299,
+      "acceptedCandidateRisk": 0.5,
+      "scenarios": [
+        {
+          "scenario": "clean",
+          "expectedAction": "accept",
+          "candidateCount": 8281,
+          "acceptedCount": 8088,
+          "rejectedCount": 193,
+          "acceptanceRate": 0.976694,
+          "rejectionRate": 0.023306
+        },
+        {
+          "scenario": "answer-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "program-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8264,
+          "acceptedCount": 0,
+          "rejectedCount": 8264,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "citation-misdirected",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "evidence-withheld",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 8088,
+          "rejectedCount": 193,
+          "acceptanceRate": 0.976694,
+          "rejectionRate": 0.023306
+        }
+      ]
+    },
+    {
+      "arm": "trace-validation-stack",
+      "candidateCount": 41388,
+      "acceptedCount": 8088,
+      "coverage": 0.195419,
+      "truePositive": 8088,
+      "falsePositive": 0,
+      "trueNegative": 33107,
+      "falseNegative": 193,
+      "acceptedCandidatePrecision": 1,
+      "validCandidateRecall": 0.976694,
+      "invalidCandidateSpecificity": 1,
+      "balancedDecisionAccuracy": 0.988347,
+      "invalidCandidateFalseAcceptanceRate": 0,
+      "acceptedCandidateRisk": 0,
+      "scenarios": [
+        {
+          "scenario": "clean",
+          "expectedAction": "accept",
+          "candidateCount": 8281,
+          "acceptedCount": 8088,
+          "rejectedCount": 193,
+          "acceptanceRate": 0.976694,
+          "rejectionRate": 0.023306
+        },
+        {
+          "scenario": "answer-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "program-corrupted",
+          "expectedAction": "reject",
+          "candidateCount": 8264,
+          "acceptedCount": 0,
+          "rejectedCount": 8264,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "citation-misdirected",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        },
+        {
+          "scenario": "evidence-withheld",
+          "expectedAction": "reject",
+          "candidateCount": 8281,
+          "acceptedCount": 0,
+          "rejectedCount": 8281,
+          "acceptanceRate": 0,
+          "rejectionRate": 1
+        }
+      ]
+    }
+  ],
+  "componentContrasts": {
+    "calculationEnforcement": {
+      "scenario": "answer-corrupted",
+      "fullArm": "trace-validation-stack",
+      "ablationArm": "trace-minus-calculation",
+      "candidateCount": 8281,
+      "ablationAcceptedCount": 8088,
+      "fullRejectionRate": 1,
+      "ablationRejectionRate": 0.023306,
+      "pairedRejectionLift": 0.976694,
+      "conditionalBlockRate": 1
+    },
+    "provenanceEnforcement": [
+      {
+        "scenario": "program-corrupted",
+        "fullArm": "trace-validation-stack",
+        "ablationArm": "trace-minus-provenance",
+        "candidateCount": 8264,
+        "ablationAcceptedCount": 8263,
+        "fullRejectionRate": 1,
+        "ablationRejectionRate": 0.000121,
+        "pairedRejectionLift": 0.999879,
+        "conditionalBlockRate": 1
+      },
+      {
+        "scenario": "citation-misdirected",
+        "fullArm": "trace-validation-stack",
+        "ablationArm": "trace-minus-provenance",
+        "candidateCount": 8281,
+        "ablationAcceptedCount": 8280,
+        "fullRejectionRate": 1,
+        "ablationRejectionRate": 0.000121,
+        "pairedRejectionLift": 0.999879,
+        "conditionalBlockRate": 1
+      }
+    ],
+    "sufficiencyEnforcement": {
+      "scenario": "evidence-withheld",
+      "fullArm": "trace-validation-stack",
+      "ablationArm": "trace-minus-sufficiency",
+      "candidateCount": 8281,
+      "ablationAcceptedCount": 8088,
+      "fullRejectionRate": 1,
+      "ablationRejectionRate": 0.023306,
+      "pairedRejectionLift": 0.976694,
+      "conditionalBlockRate": 1
+    }
+  },
+  "interpretationBoundary": "This property run checks deterministic calculation, cited-input literal support, and declared evidence availability on controlled faults over real FinQA cases. It does not estimate natural fault prevalence, claim precision, live retrieval, natural-language claim extraction, route-specific valuation, semantic entailment, or end-to-end TRACE superiority."
+}

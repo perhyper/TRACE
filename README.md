@@ -28,9 +28,13 @@ fair-value conclusion.
 - The post-v1 metric diagnosis and proposed successor design are recorded in
   `eval/benchmark/v2-design-proposal.md`; its complete design literature
   register is `references/benchmark-evaluation-literature.md`.
+- An exploratory public-data layer now pins FinQA by commit and checksum. It
+  includes a full-corpus deterministic property run and a 40-report,
+  gold-hidden, same-candidate LLM validation pilot. Neither is an unseen locked
+  test or an end-to-end superiority result.
 - Official contest rules have not been supplied. Contest-specific acceptance
   criteria remain explicitly `UNVERIFIED`.
-- No remote repository or deployment is configured.
+- The public source remote is configured; no deployment is configured.
 - Source PDFs, cached pages, secrets, scratch downloads, deployment files, and
   external-account artifacts must stay out of Git.
 
@@ -90,6 +94,12 @@ work:
 npm run trace -- validate-benchmark-freeze --freeze eval/benchmark/freeze.json --manifest eval/benchmark-manifest.json
 ```
 
+The authoritative command above passes only on the frozen v1 source state.
+Post-v1 feature branches intentionally change the frozen source/config tree
+and must fail authoritative validation. On such a branch, use
+`--mode exploratory` to diagnose the mismatch; do not update
+`eval/benchmark/freeze.json` or relabel the result as frozen v1.
+
 The locked test was run once after the freeze. Inspect the committed locked
 artifact instead of tuning from it:
 
@@ -121,6 +131,100 @@ abstention, and completeness measures over both baselines. Remaining locked
 weaknesses include one abstained route, one software case routed as a recent
 transaction, and several route-specific or post-cutoff abstention-reason
 mismatches. Those results are preserved without post-lock tuning.
+
+## Public FinQA Exploratory Evaluation
+
+The public FinQA layer tests bounded mechanisms on financial-report text and
+tables. It is separate from the frozen internal benchmark. Raw dataset bytes
+remain ignored; the repository contains only a pinned manifest, fetch helper,
+code, and compact result artifacts.
+
+Fetch the exact upstream commit and verify every split:
+
+```bash
+bash scripts/fetch-finqa.sh tmp/public-data/finqa
+```
+
+Run the full-corpus deterministic property evaluation:
+
+```bash
+npm run trace -- benchmark-finqa \
+  --dataset tmp/public-data/finqa \
+  --manifest eval/public-datasets/finqa/manifest.json \
+  --out eval/public-datasets/finqa/property-pilot-v1.json
+```
+
+The committed run covered all 8,281 questions from 2,789 reports
+(98.77 MiB across the three verified JSON splits). The executor reproduced all
+8,281 gold results. Of those cases, 8,088 passed the strict raw
+citation-and-literal-input contract; 193 preserve a known mismatch between
+FinQA's serialized gold evidence and individual raw table rows. Controlled
+fault rejection is a construction/property result, not natural error
+detection or product performance.
+
+The gold-hidden pilot can be regenerated with an authenticated Codex CLI:
+
+```bash
+npm run trace -- benchmark-finqa-llm \
+  --dataset tmp/public-data/finqa \
+  --manifest eval/public-datasets/finqa/manifest.json \
+  --out eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json \
+  --model gpt-5.5 \
+  --sample-size 40 \
+  --batch-size 1
+```
+
+The committed pilot first hashes reports, then selects one hash-ordered case
+from each of 40 distinct public-test reports. Each case uses a separate model
+call, so the report and generation-cluster units coincide and local source IDs
+cannot leak across cases. Gold answers, programs, and evidence labels were
+hidden from the generator, and each exact stored candidate was reused in both
+arms. The prompt prohibited tools, the subprocess used a read-only sandbox,
+and a fail-closed JSONL lifecycle validator observed zero non-message/reasoning
+items across all 40 calls. Raw event traces are not retained; their SHA-256
+hashes and event counts are.
+
+The candidate artifact and hash make deterministic rescoring byte-repeatable:
+
+```bash
+npm run trace -- benchmark-finqa-llm-rescore \
+  --dataset tmp/public-data/finqa \
+  --manifest eval/public-datasets/finqa/manifest.json \
+  --input eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json \
+  --out /tmp/trace-finqa-llm-rescore.json
+```
+
+The hosted `gpt-5.5` alias is not an immutable model snapshot, so regenerating
+the candidates is not expected to be byte-identical. FinQA labels are publicly
+available upstream, so possible model-training contamination is unknown.
+
+| Arm | Coverage | Correct accepted | Incorrect accepted | Accepted-answer accuracy | Total correct-answer rate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Raw generator | 1.000 | 20 | 20 | 0.500000 | 0.500000 |
+| Deterministically validated generator | 0.800 | 19 | 13 | 0.593750 | 0.475000 |
+
+Validation blocked 7 of 20 wrong answers and rejected 1 of 20 correct answers.
+Accepted-answer accuracy increased by `0.093750` while coverage decreased by
+`0.200000`; the paired 10,000-resample generation-cluster bootstrap 95%
+interval for the accuracy delta is `[0.018939, 0.185714]`. The interval uses
+40 independent report/model-call clusters. This is positive exploratory
+evidence that the deterministic gate improves selective answer precision for
+this stored candidate distribution, not proof that TRACE generates more
+correct answers: total correct-answer rate fell from `0.500000` to `0.475000`,
+with interval `[-0.075000, 0]` for that delta.
+
+The gate checks executable arithmetic, answer/program agreement, valid
+citation IDs, and literal support for every non-constant program input. Literal
+overlap is deliberately not called semantic entailment. Surviving errors show
+that an internally consistent but question-misaligned program can still pass;
+the one false rejection shows that strict literal provenance can reject a
+correct result when the source expresses inputs differently.
+
+The next external stages are long-PDF parsing and retrieval on UDA
+FinHybrid/TatHybrid, multi-table reasoning on MultiHiertt, natural
+answerability and refusal on MTRAG, dynamic/false-premise selective QA on
+CRAG, semantic-judge calibration on RAGTruth, and long-form research
+evaluation with ResearchRubrics/DRACO.
 
 ## Benchmark Artifacts
 

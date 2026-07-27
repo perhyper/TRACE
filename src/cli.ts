@@ -4,6 +4,9 @@ import { pathToFileURL } from "node:url";
 import { CliUsageError, parseTraceArgs, usage } from "./cli/args.js";
 import { runAnalyze } from "./commands/analyze.js";
 import { runBenchmark } from "./commands/benchmark.js";
+import { runBenchmarkFinQa } from "./commands/benchmark-finqa.js";
+import { runBenchmarkFinQaLlm } from "./commands/benchmark-finqa-llm.js";
+import { runBenchmarkFinQaLlmRescore } from "./commands/benchmark-finqa-llm-rescore.js";
 import { runValidateBenchmarkFreeze } from "./commands/validate-benchmark-freeze.js";
 import { runValidateBenchmarkManifest } from "./commands/validate-benchmark-manifest.js";
 
@@ -38,6 +41,12 @@ async function runTraceCommand(command: ReturnType<typeof parseTraceArgs>) {
       return runValidateBenchmarkFreeze(command);
     case "benchmark":
       return runBenchmark(command);
+    case "benchmark-finqa":
+      return runBenchmarkFinQa(command);
+    case "benchmark-finqa-llm":
+      return runBenchmarkFinQaLlm(command);
+    case "benchmark-finqa-llm-rescore":
+      return runBenchmarkFinQaLlmRescore(command);
   }
 }
 

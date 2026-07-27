@@ -1,7 +1,9 @@
 # TRACE benchmark v2 design proposal
 
-Status: design proposal, not frozen  
-Recorded: 2026-07-27  
+Status: design proposal with exploratory public pilots, not frozen
+
+Recorded: 2026-07-28
+
 Literature register: `references/benchmark-evaluation-literature.md`
 
 This proposal is a successor to the frozen v1 internal product-validation
@@ -247,6 +249,60 @@ The v1 locked cases and results have already been inspected. They may be used
 as development examples for v2, but they cannot serve as an unseen
 authoritative v2 locked test.
 
+## Public benchmark adoption ladder
+
+No single public dataset covers TRACE's retrieval, calculation, provenance,
+sufficiency, long-form synthesis, routing, and valuation claims. The v2
+program therefore assigns each dataset a bounded role instead of pooling
+incommensurable scores:
+
+| Stage | Public resource | Measurement role | Status |
+| --- | --- | --- | --- |
+| Mechanism/property | FinQA | Parser/executor compatibility and controlled calculation, citation, operand-support, and declared-availability faults | Implemented as an exploratory full-corpus property run; not a performance benchmark |
+| Gold-hidden generation pilot | FinQA public test | Same generated candidate scored before and after deterministic validation, with answer accuracy, coverage, wrong-answer blocking, false refusal, and evidence-ID precision/recall | Implemented on 40 report-disjoint, single-call cases; public and non-locked, with a positive exploratory selective-precision signal |
+| Long-document retrieval | UDA FinHybrid/TatHybrid | PDF parsing, retrieval Recall@k, all-required-evidence recall, answer accuracy, and retrieval-to-generation error attribution | Planned |
+| Multi-table reasoning | MultiHiertt | Cross-table supporting-fact recall, operand recall, program execution, and answer accuracy | Planned |
+| Natural insufficiency | MTRAG FiQA | Answerability, partially answerable and unanswerable behavior, false refusal, utility, and risk-coverage/AURC | Planned |
+| Dynamic and false-premise QA | CRAG finance | Correct, missing, and incorrect answer utility under changing facts and false premises | Planned |
+| Evaluator calibration | RAGTruth | Human-labelled hallucination precision, recall, FPR, and FNR for any semantic support judge | Planned |
+| Open-ended report quality | ResearchRubrics, DRACO, and a new TRACE-specific case set | Accuracy, critical recall, completeness, objectivity, citation support, route, abstention, and valuation semantics | Planned; requires a new preregistered locked set |
+
+FinQA's public train, development, and test splits have all been inspected and
+are usable only for exploratory development in this repository. They cannot be
+relabelled as an unseen v2 locked test, and possible model-training
+contamination is unknown. UDA's financial subsets derive from FinQA and
+TAT-QA, so source and derived examples must be grouped rather than counted as
+independent cases.
+
+The FinQA property run uses gold programs and gold supporting-fact identifiers
+to construct controlled mutations. A perfect controlled-fault rejection rate
+is therefore a property-test result, not an estimate of natural error
+prevalence, claim precision, retrieval quality, or end-to-end TRACE
+superiority. The gold-hidden generation pilot removes those labels from model
+input and reuses each exact candidate across control and validation decisions;
+gold remains evaluation-side only.
+
+The adopted gold-hidden pilot used one `gpt-5.5` candidate and one isolated
+model call per case on 40 report-disjoint public-test cases. The prompt
+prohibited tools; strict lifecycle validation of Codex CLI JSONL observed zero
+non-message/reasoning items. Raw accepted-answer accuracy was `0.500000` at
+`1.000000` coverage. Deterministic validation produced `0.593750` accuracy at
+`0.800000` coverage, blocking 7 of 20 wrong answers and rejecting 1 of 20
+correct answers. A paired 10,000-resample bootstrap over the 40 generation
+calls gave `[0.018939, 0.185714]` for the accepted-answer-accuracy delta
+(`0.093750`).
+
+This is positive exploratory evidence for selective precision on the stored
+candidate distribution, not an end-to-end or total-utility result. Total
+correct-answer rate changed by `-0.025000`, with interval `[-0.075000, 0]`.
+The gate's provenance check is deterministic literal-input overlap, not
+semantic entailment. Its surviving errors show that internal program
+consistency cannot substitute for question-to-program semantic validation;
+its false rejection shows that literal matching cannot safely stand alone
+when source wording or representation differs. Stored candidates rescore
+byte-for-byte through the dedicated CLI path, but the hosted model alias is
+not an immutable snapshot and candidate regeneration is not byte-repeatable.
+
 ## Minimum implementation sequence
 
 1. Build and human-validate the final-report claim extractor.
@@ -260,4 +316,3 @@ authoritative v2 locked test.
 7. Create, preregister, and freeze a new locked set.
 8. Run the new locked partition once and preserve all failures and
    disagreements.
-

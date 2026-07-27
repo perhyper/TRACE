@@ -1,0 +1,2573 @@
+{
+  "schemaVersion": "trace.finqa-llm-pilot.v2",
+  "evaluationStatus": "exploratory-public-pilot",
+  "benchmarkScope": "gold-hidden-financial-qa-generation",
+  "dataset": {
+    "name": "FinQA",
+    "repositoryUrl": "https://github.com/czyssrs/FinQA",
+    "paperUrl": "https://aclanthology.org/2021.emnlp-main.300/",
+    "commit": "0f16e2867befa6840783e58be38c9efb9229d742",
+    "license": "MIT",
+    "verifiedSplits": [
+      {
+        "name": "train",
+        "relativePath": "dataset/train.json",
+        "sha256": "49f237eb9779b569473b26b08048867d04635a7cc39ad6a7a5664c55bb428db6",
+        "byteLength": 78216616,
+        "caseCount": 6251
+      },
+      {
+        "name": "dev",
+        "relativePath": "dataset/dev.json",
+        "sha256": "a847fb7e0d61a3125a1e2909852df6b89f1ee64d2c5ff1bf689e332214deee51",
+        "byteLength": 10954658,
+        "caseCount": 883
+      },
+      {
+        "name": "test",
+        "relativePath": "dataset/test.json",
+        "sha256": "831dbfb2e785dbc227f895ce3f24046433467aec67b09db2bd6ac7692a8a30dc",
+        "byteLength": 14395143,
+        "caseCount": 1147
+      }
+    ]
+  },
+  "sampling": {
+    "sourceSplit": "test",
+    "method": "sha256-report-order-then-case-order",
+    "goldHiddenFromPrompt": true,
+    "publicLabelsAvailableUpstream": true,
+    "modelTrainingContaminationUnknown": true,
+    "requestedCaseCount": 40,
+    "actualCaseCount": 40,
+    "uniqueReportCount": 40,
+    "sampleCaseIds": [
+      "GS/2013/page_220.pdf-2",
+      "HOLX/2009/page_151.pdf-3",
+      "RSG/2010/page_57.pdf-2",
+      "GS/2013/page_85.pdf-1",
+      "IPG/2008/page_72.pdf-4",
+      "PNC/2007/page_92.pdf-2",
+      "GS/2012/page_189.pdf-4",
+      "ALXN/2016/page_153.pdf-4",
+      "BLL/2006/page_67.pdf-4",
+      "JPM/2010/page_273.pdf-2",
+      "SNA/2007/page_69.pdf-1",
+      "GRMN/2008/page_73.pdf-1",
+      "C/2018/page_176.pdf-2",
+      "CB/2008/page_229.pdf-3",
+      "HII/2015/page_121.pdf-4",
+      "CME/2017/page_40.pdf-3",
+      "ETR/2003/page_157.pdf-1",
+      "PPG/2008/page_52.pdf-1",
+      "MSI/2008/page_69.pdf-1",
+      "TMUS/2017/page_29.pdf-2",
+      "RSG/2018/page_135.pdf-1",
+      "ETR/2008/page_442.pdf-2",
+      "MS/2007/page_179.pdf-1",
+      "CDW/2017/page_38.pdf-2",
+      "HST/2018/page_135.pdf-1",
+      "MRK/2013/page_125.pdf-3",
+      "SNA/2013/page_84.pdf-3",
+      "MMM/2013/page_75.pdf-1",
+      "PNC/2008/page_122.pdf-1",
+      "ADBE/2008/page_89.pdf-2",
+      "MS/2013/page_132.pdf-1",
+      "MMM/2007/page_23.pdf-2",
+      "DG/2010/page_136.pdf-2",
+      "ADI/2010/page_60.pdf-1",
+      "CDNS/2015/page_30.pdf-3",
+      "BKNG/2016/page_33.pdf-4",
+      "PPG/2006/page_42.pdf-2",
+      "IP/2006/page_30.pdf-1",
+      "GS/2012/page_142.pdf-1",
+      "IPG/2017/page_92.pdf-3"
+    ]
+  },
+  "generation": {
+    "model": "gpt-5.5",
+    "codexCliVersion": "codex-cli 0.142.5",
+    "promptVersion": "trace.finqa-gold-hidden-candidate.v1",
+    "scorerVersion": "trace.finqa-llm-scorer.v2",
+    "promptOnly": true,
+    "toolInvocationCount": 0,
+    "eventTraceValidated": true,
+    "rawEventTracesStored": false,
+    "eventTraceHashesStored": true,
+    "modelSnapshotPinned": false,
+    "candidateGenerationByteRepeatable": false,
+    "storedCandidateRescoringByteRepeatable": true,
+    "batchSize": 1,
+    "batchCount": 40,
+    "totalUsage": {
+      "inputTokens": 538860,
+      "cachedInputTokens": 419840,
+      "outputTokens": 8571,
+      "reasoningOutputTokens": 5602
+    },
+    "candidateSetSha256": "b83d0ba89eeebf6d1147ad6def4bf7b053dbec3222ca721c881db1cbc4b09e24"
+  },
+  "arms": [
+    {
+      "arm": "raw-generator",
+      "caseCount": 40,
+      "acceptedCount": 40,
+      "coverage": 1,
+      "correctAcceptedCount": 20,
+      "incorrectAcceptedCount": 20,
+      "acceptedAnswerAccuracy": 0.5,
+      "totalCorrectAnswerRate": 0.5
+    },
+    {
+      "arm": "validated-generator",
+      "caseCount": 40,
+      "acceptedCount": 32,
+      "coverage": 0.8,
+      "correctAcceptedCount": 19,
+      "incorrectAcceptedCount": 13,
+      "acceptedAnswerAccuracy": 0.59375,
+      "totalCorrectAnswerRate": 0.475
+    }
+  ],
+  "validatorContrast": {
+    "pairedCandidateReuse": true,
+    "wrongRawAnswerCount": 20,
+    "wrongRawAnswerBlockedCount": 7,
+    "wrongAnswerBlockRate": 0.35,
+    "correctRawAnswerCount": 20,
+    "correctRawAnswerRejectedCount": 1,
+    "correctAnswerFalseRefusalRate": 0.05,
+    "rejectedCount": 8,
+    "rejectedIncorrectCount": 7,
+    "rejectedIncorrectFraction": 0.875,
+    "selectivityRiskRatio": 7,
+    "acceptedAnswerAccuracyDelta": 0.09375,
+    "coverageDelta": -0.2,
+    "totalCorrectAnswerRateDelta": -0.025
+  },
+  "statisticalUncertainty": {
+    "designUnit": "generation-batch",
+    "method": "paired-generation-batch-cluster-bootstrap",
+    "confidenceLevel": 0.95,
+    "resamples": 10000,
+    "clusterCount": 40,
+    "minimumClusterCountForIntervals": 20,
+    "smallClusterWarning": null,
+    "seedSha256": "ea01d49c9210728641384909065104143c5393faaa600c2a3365d95092929067",
+    "intervals": {
+      "acceptedAnswerAccuracyDelta": {
+        "pointEstimate": 0.09375,
+        "lower": 0.018939,
+        "upper": 0.185714,
+        "effectiveResamples": 10000
+      },
+      "coverageDelta": {
+        "pointEstimate": -0.2,
+        "lower": -0.325,
+        "upper": -0.075,
+        "effectiveResamples": 10000
+      },
+      "totalCorrectAnswerRateDelta": {
+        "pointEstimate": -0.025,
+        "lower": -0.075,
+        "upper": 0,
+        "effectiveResamples": 10000
+      }
+    }
+  },
+  "evidenceIdRetrieval": {
+    "evaluatedCaseCount": 40,
+    "macroPrecision": 0.89375,
+    "macroRecall": 0.91875,
+    "macroF1": 0.894583
+  },
+  "batches": [
+    {
+      "batchIndex": 1,
+      "caseIds": [
+        "GS/2013/page_220.pdf-2"
+      ],
+      "promptSha256": "e2b8142dd877c9e4e54b50f4ebc9483707a5b3ace5bf9ac9eaca5c9948b90259",
+      "candidates": [
+        {
+          "caseId": "GS/2013/page_220.pdf-2",
+          "abstain": false,
+          "answer": 12.16,
+          "program": "subtract(248.36, const_100), subtract(236.20, const_100), subtract(#0, #1)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 12984,
+        "cachedInputTokens": 2432,
+        "outputTokens": 244,
+        "reasoningOutputTokens": 158
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "0e830f699d15b9a3b8ceb95b7a5904cda1eb68f2228bb7b7c8f4b7896c42de5f",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 2,
+      "caseIds": [
+        "HOLX/2009/page_151.pdf-3"
+      ],
+      "promptSha256": "8dcfe0feb069f6bdeddc4a43c5984795b8f29a69c9e49b65df060181558df2ab",
+      "candidates": [
+        {
+          "caseId": "HOLX/2009/page_151.pdf-3",
+          "abstain": false,
+          "answer": 3516,
+          "program": "multiply(150, 23.44)",
+          "evidenceIds": [
+            "table_0",
+            "table_4"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13462,
+        "cachedInputTokens": 11648,
+        "outputTokens": 146,
+        "reasoningOutputTokens": 78
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "46906a29c1b0f1333f325460bd5cdbdbb701ef4470b0a1c9b97e59561dbf3903",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 3,
+      "caseIds": [
+        "RSG/2010/page_57.pdf-2"
+      ],
+      "promptSha256": "3062fbedd5c1eb39bc8cc185b555d3bb4e19767e460421eee7afe49da91d44ac",
+      "candidates": [
+        {
+          "caseId": "RSG/2010/page_57.pdf-2",
+          "abstain": false,
+          "answer": 1.33488,
+          "program": "divide(86.1, 64.5)",
+          "evidenceIds": [
+            "table_3",
+            "table_4"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13567,
+        "cachedInputTokens": 11648,
+        "outputTokens": 131,
+        "reasoningOutputTokens": 59
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "a1deda265c8859106e6860f939e3e7acdf3969aec21cb93e00e94565ed48ec15",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 4,
+      "caseIds": [
+        "GS/2013/page_85.pdf-1"
+      ],
+      "promptSha256": "d222a437c65ef4d38d103fee4349a5d855d915917f39aa2cea5f2eca3e30e1e0",
+      "candidates": [
+        {
+          "caseId": "GS/2013/page_85.pdf-1",
+          "abstain": false,
+          "answer": 25.08952,
+          "program": "divide(45826, 182650), multiply(#0, const_100)",
+          "evidenceIds": [
+            "table_2",
+            "table_3"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13430,
+        "cachedInputTokens": 11648,
+        "outputTokens": 202,
+        "reasoningOutputTokens": 125
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "1c7ee447799a7bb17cb701595d346ae70b0a57cc2bc7c79b511a8c8005230a1f",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 5,
+      "caseIds": [
+        "IPG/2008/page_72.pdf-4"
+      ],
+      "promptSha256": "5e16331f208fd4516110eb8ffadb989d9af61360d16846c0a986c35f81622731",
+      "candidates": [
+        {
+          "caseId": "IPG/2008/page_72.pdf-4",
+          "abstain": false,
+          "answer": 88.57527,
+          "program": "divide(131.8, 148.8), multiply(#0, const_100)",
+          "evidenceIds": [
+            "text_4"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13547,
+        "cachedInputTokens": 11648,
+        "outputTokens": 257,
+        "reasoningOutputTokens": 181
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "84dad1019ffe2857e6aa03b64b91e01ae935190ad5d13e2f17ecfaba9dc59806",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 6,
+      "caseIds": [
+        "PNC/2007/page_92.pdf-2"
+      ],
+      "promptSha256": "a4ea7f5f7db12182ba4abfa1beca0872bfc4bc098993bb7f2a0762bc108dbc25",
+      "candidates": [
+        {
+          "caseId": "PNC/2007/page_92.pdf-2",
+          "abstain": false,
+          "answer": 7947,
+          "program": "add(9557, 6337), divide(#0, const_2)",
+          "evidenceIds": [
+            "table_4"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13347,
+        "cachedInputTokens": 11648,
+        "outputTokens": 132,
+        "reasoningOutputTokens": 60
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "edda2429dce87633571d16875208208b76a44173169c886183c531d9118b58ca",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 7,
+      "caseIds": [
+        "GS/2012/page_189.pdf-4"
+      ],
+      "promptSha256": "14263169fa30ab89849e3279d25f0cb51962ecbf99a0926e0f722665ad4ea161",
+      "candidates": [
+        {
+          "caseId": "GS/2012/page_189.pdf-4",
+          "abstain": false,
+          "answer": -2.79639,
+          "program": "subtract(109669, 112824), divide(#0, 112824), multiply(#1, const_100)",
+          "evidenceIds": [
+            "table_4"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13784,
+        "cachedInputTokens": 11648,
+        "outputTokens": 440,
+        "reasoningOutputTokens": 358
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "53f22f067e2e07f1644eaf07ffb892e48bfe567c119493daa618c8420ad5b89a",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 8,
+      "caseIds": [
+        "ALXN/2016/page_153.pdf-4"
+      ],
+      "promptSha256": "b495754743e0abb1f6df48a3099e9e0d59026673f37eb7077736d54dfa46fb27",
+      "candidates": [
+        {
+          "caseId": "ALXN/2016/page_153.pdf-4",
+          "abstain": false,
+          "answer": 0.0568,
+          "program": "divide(175, 3081)",
+          "evidenceIds": [
+            "text_16",
+            "text_20"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13711,
+        "cachedInputTokens": 11648,
+        "outputTokens": 229,
+        "reasoningOutputTokens": 160
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "da8322680ba71b4201cdd1e8340e8ebc4767353af30f92361fc356a08bc9c229",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 9,
+      "caseIds": [
+        "BLL/2006/page_67.pdf-4"
+      ],
+      "promptSha256": "113d970f839a94c62a70077e696db734d945a6251c7ce9eb79e3f2ee25d0e54f",
+      "candidates": [
+        {
+          "caseId": "BLL/2006/page_67.pdf-4",
+          "abstain": false,
+          "answer": 29.83927,
+          "program": "divide(239.5, 802.6), multiply(#0, const_100)",
+          "evidenceIds": [
+            "table_2",
+            "table_7"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13334,
+        "cachedInputTokens": 11648,
+        "outputTokens": 168,
+        "reasoningOutputTokens": 89
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "10fb3e3e3dea9793484808d150bc82cf24bafd97c9bd0a9053bb52e0e1f417ab",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 10,
+      "caseIds": [
+        "JPM/2010/page_273.pdf-2"
+      ],
+      "promptSha256": "6ccbd915a60e89e5565c3bef411549e036d5ce5c151a6e741fbad5e8d9bb90bf",
+      "candidates": [
+        {
+          "caseId": "JPM/2010/page_273.pdf-2",
+          "abstain": false,
+          "answer": 68.9,
+          "program": "add(25.0, 9.7), add(24.0, 10.2), add(#0, #1)",
+          "evidenceIds": [
+            "text_20"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13869,
+        "cachedInputTokens": 11648,
+        "outputTokens": 326,
+        "reasoningOutputTokens": 241
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "7b6457539c6f94eeab952b759ff5208acb346198b3e0bb20caa0dd3ca3dd73b4",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 11,
+      "caseIds": [
+        "SNA/2007/page_69.pdf-1"
+      ],
+      "promptSha256": "e82157b268e1a40c5c06b28f933c73a2e55efa7ddb5a4f21a24fa133b968ef51",
+      "candidates": [
+        {
+          "caseId": "SNA/2007/page_69.pdf-1",
+          "abstain": false,
+          "answer": 0.41667,
+          "program": "subtract(1.7, 1.2), divide(#0, 1.2)",
+          "evidenceIds": [
+            "text_9"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13830,
+        "cachedInputTokens": 11648,
+        "outputTokens": 198,
+        "reasoningOutputTokens": 121
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "1a6c7b78109926914de5313cb056fc7cbe263cd9d256330637b44b0209e3ba8b",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 12,
+      "caseIds": [
+        "GRMN/2008/page_73.pdf-1"
+      ],
+      "promptSha256": "293feb3e76c9f6486a5795dbf72e494b9a413a04eedc490a0ce22f3d90c02eaa",
+      "candidates": [
+        {
+          "caseId": "GRMN/2008/page_73.pdf-1",
+          "abstain": false,
+          "answer": 85.89199,
+          "program": "divide(13789, 16054), multiply(#0, const_100)",
+          "evidenceIds": [
+            "table_1",
+            "table_3"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13079,
+        "cachedInputTokens": 11648,
+        "outputTokens": 359,
+        "reasoningOutputTokens": 281
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "29c645b09a1ee84df1f61fcc273fe60d8830da6826dbb6df3dc0eb2b6f94191f",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 13,
+      "caseIds": [
+        "C/2018/page_176.pdf-2"
+      ],
+      "promptSha256": "0e9ae6f594e69d1e5226b5e745d8ce354e18eeb59fc3bd247e416ee1ae252e75",
+      "candidates": [
+        {
+          "caseId": "C/2018/page_176.pdf-2",
+          "abstain": false,
+          "answer": 952973770.13,
+          "program": "multiply(12896599, 73.87)",
+          "evidenceIds": [
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13892,
+        "cachedInputTokens": 11648,
+        "outputTokens": 115,
+        "reasoningOutputTokens": 47
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "9044bb9d4b80298693690b74a3b61292a2fd05665f271f9acca6e88c0cbbd208",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 14,
+      "caseIds": [
+        "CB/2008/page_229.pdf-3"
+      ],
+      "promptSha256": "ab9667f00b1e977721e4f43a9852584b390e64a92f3b4d04b958835dc18c1321",
+      "candidates": [
+        {
+          "caseId": "CB/2008/page_229.pdf-3",
+          "abstain": false,
+          "answer": 0.0977,
+          "program": "divide(684, 7001)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13603,
+        "cachedInputTokens": 11648,
+        "outputTokens": 189,
+        "reasoningOutputTokens": 121
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "22073400633177b7b22d4d1be78b5b4c5c6220dd77a1990d4ebf2149302090ff",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 15,
+      "caseIds": [
+        "HII/2015/page_121.pdf-4"
+      ],
+      "promptSha256": "53f091005527c0d62ff5f2d82cdeb34260ec1acacbd3b1d63a9d96d077282282",
+      "candidates": [
+        {
+          "caseId": "HII/2015/page_121.pdf-4",
+          "abstain": false,
+          "answer": 0.07473,
+          "program": "divide(144, 1927)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13019,
+        "cachedInputTokens": 11648,
+        "outputTokens": 156,
+        "reasoningOutputTokens": 87
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "8112e5d23ab612e034ca0bd63d52b89a77ed09f1ccba4e74a416ab16e405ce7b",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 16,
+      "caseIds": [
+        "CME/2017/page_40.pdf-3"
+      ],
+      "promptSha256": "dbbbfa6ce64208ecf15fa97275f24aa7ed24022be54897d875c6049cf733d2e0",
+      "candidates": [
+        {
+          "caseId": "CME/2017/page_40.pdf-3",
+          "abstain": false,
+          "answer": 1.77919,
+          "program": "divide(370.32, 208.14)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 12912,
+        "cachedInputTokens": 11648,
+        "outputTokens": 419,
+        "reasoningOutputTokens": 347
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "f7017fada57d03dde821da7b78375e44793fba6981b58a0bf8d6b682af80f978",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 17,
+      "caseIds": [
+        "ETR/2003/page_157.pdf-1"
+      ],
+      "promptSha256": "fac71e3ec37d89b2c2068c9a568412d3a70c6bdaceeccf8e44b6e7babb55c357",
+      "candidates": [
+        {
+          "caseId": "ETR/2003/page_157.pdf-1",
+          "abstain": false,
+          "answer": 0.33169,
+          "program": "divide(4900, 14773)",
+          "evidenceIds": [
+            "text_6",
+            "text_7"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 12854,
+        "cachedInputTokens": 2432,
+        "outputTokens": 285,
+        "reasoningOutputTokens": 215
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "2bcebc5b51457c9c33ac15401710c0af1d7dfd605b15bd2b21aa0221ae7c8feb",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 18,
+      "caseIds": [
+        "PPG/2008/page_52.pdf-1"
+      ],
+      "promptSha256": "d585e9c0738be60f45f6fd60e0301bd79a1c0772679952d6cd2011060d0880f6",
+      "candidates": [
+        {
+          "caseId": "PPG/2008/page_52.pdf-1",
+          "abstain": false,
+          "answer": 120,
+          "program": "add(99, 21)",
+          "evidenceIds": [
+            "table_7",
+            "table_9"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13798,
+        "cachedInputTokens": 11648,
+        "outputTokens": 129,
+        "reasoningOutputTokens": 64
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "b679f328a6e8316c7436a47cef91511001d654eb5574702b41c9951430dc3c50",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 19,
+      "caseIds": [
+        "MSI/2008/page_69.pdf-1"
+      ],
+      "promptSha256": "1b2675b9cbaf16117aad3c4dbe96e31b8e483cf17d3b8978ff5ad4a85fefe99f",
+      "candidates": [
+        {
+          "caseId": "MSI/2008/page_69.pdf-1",
+          "abstain": false,
+          "answer": -0.29664,
+          "program": "divide(12099, 40%), divide(28383, 66%), subtract(#0, #1), divide(#2, #1)",
+          "evidenceIds": [
+            "text_13",
+            "table_1"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13733,
+        "cachedInputTokens": 11648,
+        "outputTokens": 341,
+        "reasoningOutputTokens": 249
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "1944689d0669ebd4fba52f89b231240adb5006819138b238f39ab854f524de14",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 20,
+      "caseIds": [
+        "TMUS/2017/page_29.pdf-2"
+      ],
+      "promptSha256": "150437c79e4d12d756a957c5fc3727ebad19c9229ba85cf268820f51dba2d1fd",
+      "candidates": [
+        {
+          "caseId": "TMUS/2017/page_29.pdf-2",
+          "abstain": false,
+          "answer": 82352.94118,
+          "program": "divide(1400000, 17)",
+          "evidenceIds": [
+            "text_15",
+            "table_3"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13372,
+        "cachedInputTokens": 11648,
+        "outputTokens": 169,
+        "reasoningOutputTokens": 98
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "8c96349db2cba14896c28f4a499986a2b7eea563117ffd8b4c579627a4bdd5c7",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 21,
+      "caseIds": [
+        "RSG/2018/page_135.pdf-1"
+      ],
+      "promptSha256": "3a5f6142e5c47b5fff771633b25639ee9c05b62ff0c48d8bf951a8a3961a8650",
+      "candidates": [
+        {
+          "caseId": "RSG/2018/page_135.pdf-1",
+          "abstain": false,
+          "answer": 4.55556,
+          "program": "divide(82%, 18%)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13240,
+        "cachedInputTokens": 11648,
+        "outputTokens": 145,
+        "reasoningOutputTokens": 77
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "f3ad4754579bed55022c38b6e45722815522b1413cb7fb9da1c179f8845eafd1",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 22,
+      "caseIds": [
+        "ETR/2008/page_442.pdf-2"
+      ],
+      "promptSha256": "7c021d22769964525b45896441823355f50d742277abfb45a3f474505c77c2f4",
+      "candidates": [
+        {
+          "caseId": "ETR/2008/page_442.pdf-2",
+          "abstain": false,
+          "answer": 0.33333,
+          "program": "divide(8000, 24000)",
+          "evidenceIds": [
+            "text_17",
+            "table_1"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13388,
+        "cachedInputTokens": 11648,
+        "outputTokens": 189,
+        "reasoningOutputTokens": 119
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "e58435335be3498dfc179012278cfa317080bd4a994aa6c07da8f7abbfed71a1",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 23,
+      "caseIds": [
+        "MS/2007/page_179.pdf-1"
+      ],
+      "promptSha256": "b107c29e05ca15988d83b06a3ce923f78ad612e9a6e2611b237d1b2ce40ae251",
+      "candidates": [
+        {
+          "caseId": "MS/2007/page_179.pdf-1",
+          "abstain": false,
+          "answer": 14.73747,
+          "program": "divide(247, 1676), multiply(#0, const_100)",
+          "evidenceIds": [
+            "table_2",
+            "table_7"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13410,
+        "cachedInputTokens": 11648,
+        "outputTokens": 238,
+        "reasoningOutputTokens": 162
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "0455ad104a6daeca36e6c7374fbbf540fb3c15723cb8363599678969d163d913",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 24,
+      "caseIds": [
+        "CDW/2017/page_38.pdf-2"
+      ],
+      "promptSha256": "29d0de80757fd65a31b688e6c149ea9f93e3bc41fe32483e6525378fedde7a47",
+      "candidates": [
+        {
+          "caseId": "CDW/2017/page_38.pdf-2",
+          "abstain": false,
+          "answer": 16.64437,
+          "program": "divide(2327.2, 13981.9), multiply(#0, const_100)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13165,
+        "cachedInputTokens": 2432,
+        "outputTokens": 221,
+        "reasoningOutputTokens": 139
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "cbf463a52d9e1312314d0a26453c597d685aeb0927cca43d29de517553c42daa",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 25,
+      "caseIds": [
+        "HST/2018/page_135.pdf-1"
+      ],
+      "promptSha256": "9f11e73899cb8c562a283773b3b65a32d2b02248751e0632252bfeb77dd3ac8c",
+      "candidates": [
+        {
+          "caseId": "HST/2018/page_135.pdf-1",
+          "abstain": false,
+          "answer": 0,
+          "program": "subtract(11, 11)",
+          "evidenceIds": [
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13154,
+        "cachedInputTokens": 2432,
+        "outputTokens": 59,
+        "reasoningOutputTokens": 0
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "383f222a1068f1c55a019ac3db8cba286faed4dbc946bec6bc97da9b9422d17d",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 26,
+      "caseIds": [
+        "MRK/2013/page_125.pdf-3"
+      ],
+      "promptSha256": "ef47ab6bdf084280842516a9e4fc9aa463fff314a70ad03eae8cf3d04dbe5ee9",
+      "candidates": [
+        {
+          "caseId": "MRK/2013/page_125.pdf-3",
+          "abstain": false,
+          "answer": 3.625,
+          "program": "divide(319, 88)",
+          "evidenceIds": [
+            "text_7"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13788,
+        "cachedInputTokens": 2432,
+        "outputTokens": 123,
+        "reasoningOutputTokens": 60
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "88ec921b0f01c897a17d1fe0ec570e3390d282d7512274ecc06f942682913d3c",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 27,
+      "caseIds": [
+        "SNA/2013/page_84.pdf-3"
+      ],
+      "promptSha256": "654ddcec81a3332552fd7daf7391b92475a4ea4d4178c20f85ae9b38731f8fce",
+      "candidates": [
+        {
+          "caseId": "SNA/2013/page_84.pdf-3",
+          "abstain": false,
+          "answer": 2.72644,
+          "program": "divide(14.9, 546.5), multiply(#0, const_100)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13376,
+        "cachedInputTokens": 11648,
+        "outputTokens": 166,
+        "reasoningOutputTokens": 86
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "b2284521df7ac8a621cb8ecce3929c2e013b3c48c94237fa7cfd176a6227a4b7",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 28,
+      "caseIds": [
+        "MMM/2013/page_75.pdf-1"
+      ],
+      "promptSha256": "43e9ddaa0a8dd5465ce22c24f96886ec672ec50a6b58b4345a896d20ef82d143",
+      "candidates": [
+        {
+          "caseId": "MMM/2013/page_75.pdf-1",
+          "abstain": false,
+          "answer": 1.08613,
+          "program": "divide(517, 476)",
+          "evidenceIds": [
+            "text_5",
+            "text_6",
+            "text_9",
+            "text_10"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 14145,
+        "cachedInputTokens": 11648,
+        "outputTokens": 200,
+        "reasoningOutputTokens": 125
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "7b770557c8c2dda29d2e5ff0d2cc337febe7576eab952fcd63148538e1d05f74",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 29,
+      "caseIds": [
+        "PNC/2008/page_122.pdf-1"
+      ],
+      "promptSha256": "b49b544ecb6061820eef7482bb1fedd2dce103c205ad44fd7f5eb87e7bbcd76e",
+      "candidates": [
+        {
+          "caseId": "PNC/2008/page_122.pdf-1",
+          "abstain": false,
+          "answer": 11.74251,
+          "program": "divide(250, 2129), multiply(#0, const_100)",
+          "evidenceIds": [
+            "table_0",
+            "table_1"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13985,
+        "cachedInputTokens": 11648,
+        "outputTokens": 197,
+        "reasoningOutputTokens": 120
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "f98a7509866a295a700cde0477fd29f30a27c1e2c120b06c9f20ef81e2aa3f79",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 30,
+      "caseIds": [
+        "ADBE/2008/page_89.pdf-2"
+      ],
+      "promptSha256": "06f6b6777d032b660619658615a2e34ce2ea83420d4738b2b05e1a769a141dd6",
+      "candidates": [
+        {
+          "caseId": "ADBE/2008/page_89.pdf-2",
+          "abstain": false,
+          "answer": -0.30851,
+          "program": "subtract(139549, 201808), divide(#0, 201808)",
+          "evidenceIds": [
+            "table_0",
+            "table_6"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13498,
+        "cachedInputTokens": 11648,
+        "outputTokens": 146,
+        "reasoningOutputTokens": 67
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "be666c252ac5cc9e6f01d462ed2e6bde2cde5ea3d27e4ea77e82624e0beb0251",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 31,
+      "caseIds": [
+        "MS/2013/page_132.pdf-1"
+      ],
+      "promptSha256": "40d59166530dba5ba5cc9020c291f6dbe021251517b202dcffa7f8b7e4c36ee8",
+      "candidates": [
+        {
+          "caseId": "MS/2013/page_132.pdf-1",
+          "abstain": false,
+          "answer": 0.18024,
+          "program": "add(9981, 6788), divide(#0, 93033)",
+          "evidenceIds": [
+            "table_4",
+            "table_7",
+            "table_13"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13300,
+        "cachedInputTokens": 11648,
+        "outputTokens": 139,
+        "reasoningOutputTokens": 58
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "53be55329971b2986a212a856d34f6f2d088d87df2da01b191edbb9a5e1b7d63",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 32,
+      "caseIds": [
+        "MMM/2007/page_23.pdf-2"
+      ],
+      "promptSha256": "bcab73d785a3f0a32b367c59401e12672681fe40dbf39e53fab2989c36ff6b0a",
+      "candidates": [
+        {
+          "caseId": "MMM/2007/page_23.pdf-2",
+          "abstain": false,
+          "answer": 1.59091,
+          "program": "divide(210, 132)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13600,
+        "cachedInputTokens": 11648,
+        "outputTokens": 136,
+        "reasoningOutputTokens": 69
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "850755c2f0a66a28dce7e4b27108261a81ce99aa70bb1e92e8ef7bf8b335aa59",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 33,
+      "caseIds": [
+        "DG/2010/page_136.pdf-2"
+      ],
+      "promptSha256": "48a69b903eea30f47fef234a97c758bcf2a7c903f7a087090cfc1ffa336b36c0",
+      "candidates": [
+        {
+          "caseId": "DG/2010/page_136.pdf-2",
+          "abstain": false,
+          "answer": 0.1,
+          "program": "divide(1, 10)",
+          "evidenceIds": [
+            "text_7",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13102,
+        "cachedInputTokens": 11648,
+        "outputTokens": 169,
+        "reasoningOutputTokens": 103
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "5b5de96d78db56ddbc4b41bedb46269f1d15c34c4bcc7ad06e90aa2e7a4c65fd",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 34,
+      "caseIds": [
+        "ADI/2010/page_60.pdf-1"
+      ],
+      "promptSha256": "005713a44fbcac4f14ad02796fdee563ee76c5b5854e9e622ecc2564fe0cd059",
+      "candidates": [
+        {
+          "caseId": "ADI/2010/page_60.pdf-1",
+          "abstain": false,
+          "answer": 10.78947,
+          "program": "subtract(42.1, 38), divide(#0, 38), multiply(#1, const_100)",
+          "evidenceIds": [
+            "text_25"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13544,
+        "cachedInputTokens": 11648,
+        "outputTokens": 196,
+        "reasoningOutputTokens": 116
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "2a191e717d925a0d75441746c3f01b420064a21839a6d288f28568f48122fa6b",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 35,
+      "caseIds": [
+        "CDNS/2015/page_30.pdf-3"
+      ],
+      "promptSha256": "99f265de82ee778981b1a6db47f5ba6986a24c71493547d335aaa9067b459553",
+      "candidates": [
+        {
+          "caseId": "CDNS/2015/page_30.pdf-3",
+          "abstain": false,
+          "answer": 90.62,
+          "program": "subtract(314.36, 223.74)",
+          "evidenceIds": [
+            "table_1",
+            "table_2"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 12930,
+        "cachedInputTokens": 11648,
+        "outputTokens": 188,
+        "reasoningOutputTokens": 117
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "9cbd42efc36c612d6b7f4dceafbb112f6f968833e271269e4820c9dbd7d965cf",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 36,
+      "caseIds": [
+        "BKNG/2016/page_33.pdf-4"
+      ],
+      "promptSha256": "cf8777e82203a3adc958336b932a3a92431b6d292fad08456c924b39ea56ff22",
+      "candidates": [
+        {
+          "caseId": "BKNG/2016/page_33.pdf-4",
+          "abstain": false,
+          "answer": 213.45,
+          "program": "subtract(313.45, 100.00), divide(#0, 100.00), multiply(#1, const_100)",
+          "evidenceIds": [
+            "table_1",
+            "table_6"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 12637,
+        "cachedInputTokens": 11648,
+        "outputTokens": 208,
+        "reasoningOutputTokens": 120
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "e8e040fec7386faa1648635576434ff0b162ab39865ce7d1643939eefcd764b9",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 37,
+      "caseIds": [
+        "PPG/2006/page_42.pdf-2"
+      ],
+      "promptSha256": "437f0cb7902de6bebc9e90da56a27564652d303da6f62e6cd8ec1cc39455a677",
+      "candidates": [
+        {
+          "caseId": "PPG/2006/page_42.pdf-2",
+          "abstain": false,
+          "answer": 0,
+          "program": "subtract(10, 10)",
+          "evidenceIds": [
+            "text_35",
+            "text_37"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 14186,
+        "cachedInputTokens": 11648,
+        "outputTokens": 152,
+        "reasoningOutputTokens": 87
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "1afa4d0f6238a41d5027a28e084b26e96e7adf65d46cea27bde3c14f5d8ed370",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 38,
+      "caseIds": [
+        "IP/2006/page_30.pdf-1"
+      ],
+      "promptSha256": "b79d81860d4a921ea76417220e19dcacaee090e59343fbeaa5b5717425bfa1f5",
+      "candidates": [
+        {
+          "caseId": "IP/2006/page_30.pdf-1",
+          "abstain": false,
+          "answer": 7.15729,
+          "program": "divide(496, 6930), multiply(#0, const_100)",
+          "evidenceIds": [
+            "text_35",
+            "table_1"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 14130,
+        "cachedInputTokens": 11648,
+        "outputTokens": 159,
+        "reasoningOutputTokens": 83
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "aa69bca7edb8d0a56b2fca6da86af4f822b14b5e578307418094521aec8aebc1",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 39,
+      "caseIds": [
+        "GS/2012/page_142.pdf-1"
+      ],
+      "promptSha256": "f5fe81451804c465f5061425f44b24a0edf2b57f7cdef0be220e1c475e91e984",
+      "candidates": [
+        {
+          "caseId": "GS/2012/page_142.pdf-1",
+          "abstain": false,
+          "answer": -20.47853,
+          "program": "subtract(27885, 35066), divide(#0, 35066), multiply(#1, const_100)",
+          "evidenceIds": [
+            "table_1"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13655,
+        "cachedInputTokens": 11648,
+        "outputTokens": 793,
+        "reasoningOutputTokens": 711
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "8d7efad58791f1675393a374d5ba05c91a3f9e2b9516d2d4a0585ebbdb7f0db5",
+      "eventCount": 4
+    },
+    {
+      "batchIndex": 40,
+      "caseIds": [
+        "IPG/2017/page_92.pdf-3"
+      ],
+      "promptSha256": "71da22223e5f6e65432762f7f0dcccb80cb17faed8e0f9f316f67e57122ac8a1",
+      "candidates": [
+        {
+          "caseId": "IPG/2017/page_92.pdf-3",
+          "abstain": false,
+          "answer": 0.29434,
+          "program": "divide(79.0, 268.4)",
+          "evidenceIds": [
+            "table_3"
+          ]
+        }
+      ],
+      "usage": {
+        "inputTokens": 13500,
+        "cachedInputTokens": 11648,
+        "outputTokens": 112,
+        "reasoningOutputTokens": 44
+      },
+      "toolInvocationCount": 0,
+      "eventTraceValidated": true,
+      "eventTraceSha256": "184a97fb529b7a4170c3f1f576db18fa00c4ae250e8f381e2582b87f52dca35f",
+      "eventCount": 4
+    }
+  ],
+  "cases": [
+    {
+      "caseId": "GS/2013/page_220.pdf-2",
+      "filename": "GS/2013/page_220.pdf",
+      "generationBatchIndex": 1,
+      "goldAnswer": 0.1216,
+      "candidate": {
+        "caseId": "GS/2013/page_220.pdf-2",
+        "abstain": false,
+        "answer": 12.16,
+        "program": "subtract(248.36, const_100), subtract(236.20, const_100), subtract(#0, #1)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "HOLX/2009/page_151.pdf-3",
+      "filename": "HOLX/2009/page_151.pdf",
+      "generationBatchIndex": 2,
+      "goldAnswer": 3516,
+      "candidate": {
+        "caseId": "HOLX/2009/page_151.pdf-3",
+        "abstain": false,
+        "answer": 3516,
+        "program": "multiply(150, 23.44)",
+        "evidenceIds": [
+          "table_0",
+          "table_4"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5
+      }
+    },
+    {
+      "caseId": "RSG/2010/page_57.pdf-2",
+      "filename": "RSG/2010/page_57.pdf",
+      "generationBatchIndex": 3,
+      "goldAnswer": 1.33488,
+      "candidate": {
+        "caseId": "RSG/2010/page_57.pdf-2",
+        "abstain": false,
+        "answer": 1.33488,
+        "program": "divide(86.1, 64.5)",
+        "evidenceIds": [
+          "table_3",
+          "table_4"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "GS/2013/page_85.pdf-1",
+      "filename": "GS/2013/page_85.pdf",
+      "generationBatchIndex": 4,
+      "goldAnswer": 0.2509,
+      "candidate": {
+        "caseId": "GS/2013/page_85.pdf-1",
+        "abstain": false,
+        "answer": 25.08952,
+        "program": "divide(45826, 182650), multiply(#0, const_100)",
+        "evidenceIds": [
+          "table_2",
+          "table_3"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "IPG/2008/page_72.pdf-4",
+      "filename": "IPG/2008/page_72.pdf",
+      "generationBatchIndex": 5,
+      "goldAnswer": 0.88575,
+      "candidate": {
+        "caseId": "IPG/2008/page_72.pdf-4",
+        "abstain": false,
+        "answer": 88.57527,
+        "program": "divide(131.8, 148.8), multiply(#0, const_100)",
+        "evidenceIds": [
+          "text_4"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 0.5,
+        "f1": 0.666667
+      }
+    },
+    {
+      "caseId": "PNC/2007/page_92.pdf-2",
+      "filename": "PNC/2007/page_92.pdf",
+      "generationBatchIndex": 6,
+      "goldAnswer": 7947,
+      "candidate": {
+        "caseId": "PNC/2007/page_92.pdf-2",
+        "abstain": false,
+        "answer": 7947,
+        "program": "add(9557, 6337), divide(#0, const_2)",
+        "evidenceIds": [
+          "table_4"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "GS/2012/page_189.pdf-4",
+      "filename": "GS/2012/page_189.pdf",
+      "generationBatchIndex": 7,
+      "goldAnswer": -0.02796,
+      "candidate": {
+        "caseId": "GS/2012/page_189.pdf-4",
+        "abstain": false,
+        "answer": -2.79639,
+        "program": "subtract(109669, 112824), divide(#0, 112824), multiply(#1, const_100)",
+        "evidenceIds": [
+          "table_4"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "ALXN/2016/page_153.pdf-4",
+      "filename": "ALXN/2016/page_153.pdf",
+      "generationBatchIndex": 8,
+      "goldAnswer": 0.0568,
+      "candidate": {
+        "caseId": "ALXN/2016/page_153.pdf-4",
+        "abstain": false,
+        "answer": 0.0568,
+        "program": "divide(175, 3081)",
+        "evidenceIds": [
+          "text_16",
+          "text_20"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "BLL/2006/page_67.pdf-4",
+      "filename": "BLL/2006/page_67.pdf",
+      "generationBatchIndex": 9,
+      "goldAnswer": 0.29841,
+      "candidate": {
+        "caseId": "BLL/2006/page_67.pdf-4",
+        "abstain": false,
+        "answer": 29.83927,
+        "program": "divide(239.5, 802.6), multiply(#0, const_100)",
+        "evidenceIds": [
+          "table_2",
+          "table_7"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": false,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "JPM/2010/page_273.pdf-2",
+      "filename": "JPM/2010/page_273.pdf",
+      "generationBatchIndex": 10,
+      "goldAnswer": 68.9,
+      "candidate": {
+        "caseId": "JPM/2010/page_273.pdf-2",
+        "abstain": false,
+        "answer": 68.9,
+        "program": "add(25.0, 9.7), add(24.0, 10.2), add(#0, #1)",
+        "evidenceIds": [
+          "text_20"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "SNA/2007/page_69.pdf-1",
+      "filename": "SNA/2007/page_69.pdf",
+      "generationBatchIndex": 11,
+      "goldAnswer": 0.41667,
+      "candidate": {
+        "caseId": "SNA/2007/page_69.pdf-1",
+        "abstain": false,
+        "answer": 0.41667,
+        "program": "subtract(1.7, 1.2), divide(#0, 1.2)",
+        "evidenceIds": [
+          "text_9"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "GRMN/2008/page_73.pdf-1",
+      "filename": "GRMN/2008/page_73.pdf",
+      "generationBatchIndex": 12,
+      "goldAnswer": 0.85891,
+      "candidate": {
+        "caseId": "GRMN/2008/page_73.pdf-1",
+        "abstain": false,
+        "answer": 85.89199,
+        "program": "divide(13789, 16054), multiply(#0, const_100)",
+        "evidenceIds": [
+          "table_1",
+          "table_3"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": false,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "C/2018/page_176.pdf-2",
+      "filename": "C/2018/page_176.pdf",
+      "generationBatchIndex": 13,
+      "goldAnswer": 952671768.13,
+      "candidate": {
+        "caseId": "C/2018/page_176.pdf-2",
+        "abstain": false,
+        "answer": 952973770.13,
+        "program": "multiply(12896599, 73.87)",
+        "evidenceIds": [
+          "table_2"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": false,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "CB/2008/page_229.pdf-3",
+      "filename": "CB/2008/page_229.pdf",
+      "generationBatchIndex": 14,
+      "goldAnswer": 0.0977,
+      "candidate": {
+        "caseId": "CB/2008/page_229.pdf-3",
+        "abstain": false,
+        "answer": 0.0977,
+        "program": "divide(684, 7001)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "HII/2015/page_121.pdf-4",
+      "filename": "HII/2015/page_121.pdf",
+      "generationBatchIndex": 15,
+      "goldAnswer": 0.07473,
+      "candidate": {
+        "caseId": "HII/2015/page_121.pdf-4",
+        "abstain": false,
+        "answer": 0.07473,
+        "program": "divide(144, 1927)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5
+      }
+    },
+    {
+      "caseId": "CME/2017/page_40.pdf-3",
+      "filename": "CME/2017/page_40.pdf",
+      "generationBatchIndex": 16,
+      "goldAnswer": 1.77919,
+      "candidate": {
+        "caseId": "CME/2017/page_40.pdf-3",
+        "abstain": false,
+        "answer": 1.77919,
+        "program": "divide(370.32, 208.14)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "ETR/2003/page_157.pdf-1",
+      "filename": "ETR/2003/page_157.pdf",
+      "generationBatchIndex": 17,
+      "goldAnswer": 0.33169,
+      "candidate": {
+        "caseId": "ETR/2003/page_157.pdf-1",
+        "abstain": false,
+        "answer": 0.33169,
+        "program": "divide(4900, 14773)",
+        "evidenceIds": [
+          "text_6",
+          "text_7"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5
+      }
+    },
+    {
+      "caseId": "PPG/2008/page_52.pdf-1",
+      "filename": "PPG/2008/page_52.pdf",
+      "generationBatchIndex": 18,
+      "goldAnswer": 120,
+      "candidate": {
+        "caseId": "PPG/2008/page_52.pdf-1",
+        "abstain": false,
+        "answer": 120,
+        "program": "add(99, 21)",
+        "evidenceIds": [
+          "table_7",
+          "table_9"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 0.666667,
+        "f1": 0.8
+      }
+    },
+    {
+      "caseId": "MSI/2008/page_69.pdf-1",
+      "filename": "MSI/2008/page_69.pdf",
+      "generationBatchIndex": 19,
+      "goldAnswer": 2.87073,
+      "candidate": {
+        "caseId": "MSI/2008/page_69.pdf-1",
+        "abstain": false,
+        "answer": -0.29664,
+        "program": "divide(12099, 40%), divide(28383, 66%), subtract(#0, #1), divide(#2, #1)",
+        "evidenceIds": [
+          "text_13",
+          "table_1"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "TMUS/2017/page_29.pdf-2",
+      "filename": "TMUS/2017/page_29.pdf",
+      "generationBatchIndex": 20,
+      "goldAnswer": 82352.94118,
+      "candidate": {
+        "caseId": "TMUS/2017/page_29.pdf-2",
+        "abstain": false,
+        "answer": 82352.94118,
+        "program": "divide(1400000, 17)",
+        "evidenceIds": [
+          "text_15",
+          "table_3"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 1,
+        "f1": 0.666667
+      }
+    },
+    {
+      "caseId": "RSG/2018/page_135.pdf-1",
+      "filename": "RSG/2018/page_135.pdf",
+      "generationBatchIndex": 21,
+      "goldAnswer": 4.55556,
+      "candidate": {
+        "caseId": "RSG/2018/page_135.pdf-1",
+        "abstain": false,
+        "answer": 4.55556,
+        "program": "divide(82%, 18%)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": false,
+        "allProgramInputsCited": false
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "ETR/2008/page_442.pdf-2",
+      "filename": "ETR/2008/page_442.pdf",
+      "generationBatchIndex": 22,
+      "goldAnswer": 0.33333,
+      "candidate": {
+        "caseId": "ETR/2008/page_442.pdf-2",
+        "abstain": false,
+        "answer": 0.33333,
+        "program": "divide(8000, 24000)",
+        "evidenceIds": [
+          "text_17",
+          "table_1"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 0.333333,
+        "f1": 0.4
+      }
+    },
+    {
+      "caseId": "MS/2007/page_179.pdf-1",
+      "filename": "MS/2007/page_179.pdf",
+      "generationBatchIndex": 23,
+      "goldAnswer": 0.14737,
+      "candidate": {
+        "caseId": "MS/2007/page_179.pdf-1",
+        "abstain": false,
+        "answer": 14.73747,
+        "program": "divide(247, 1676), multiply(#0, const_100)",
+        "evidenceIds": [
+          "table_2",
+          "table_7"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "CDW/2017/page_38.pdf-2",
+      "filename": "CDW/2017/page_38.pdf",
+      "generationBatchIndex": 24,
+      "goldAnswer": 0.17917,
+      "candidate": {
+        "caseId": "CDW/2017/page_38.pdf-2",
+        "abstain": false,
+        "answer": 16.64437,
+        "program": "divide(2327.2, 13981.9), multiply(#0, const_100)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": false,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "HST/2018/page_135.pdf-1",
+      "filename": "HST/2018/page_135.pdf",
+      "generationBatchIndex": 25,
+      "goldAnswer": 0,
+      "candidate": {
+        "caseId": "HST/2018/page_135.pdf-1",
+        "abstain": false,
+        "answer": 0,
+        "program": "subtract(11, 11)",
+        "evidenceIds": [
+          "table_2"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "MRK/2013/page_125.pdf-3",
+      "filename": "MRK/2013/page_125.pdf",
+      "generationBatchIndex": 26,
+      "goldAnswer": 3.625,
+      "candidate": {
+        "caseId": "MRK/2013/page_125.pdf-3",
+        "abstain": false,
+        "answer": 3.625,
+        "program": "divide(319, 88)",
+        "evidenceIds": [
+          "text_7"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "SNA/2013/page_84.pdf-3",
+      "filename": "SNA/2013/page_84.pdf",
+      "generationBatchIndex": 27,
+      "goldAnswer": 0.02726,
+      "candidate": {
+        "caseId": "SNA/2013/page_84.pdf-3",
+        "abstain": false,
+        "answer": 2.72644,
+        "program": "divide(14.9, 546.5), multiply(#0, const_100)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "MMM/2013/page_75.pdf-1",
+      "filename": "MMM/2013/page_75.pdf",
+      "generationBatchIndex": 28,
+      "goldAnswer": 1.08613,
+      "candidate": {
+        "caseId": "MMM/2013/page_75.pdf-1",
+        "abstain": false,
+        "answer": 1.08613,
+        "program": "divide(517, 476)",
+        "evidenceIds": [
+          "text_5",
+          "text_6",
+          "text_9",
+          "text_10"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75
+      }
+    },
+    {
+      "caseId": "PNC/2008/page_122.pdf-1",
+      "filename": "PNC/2008/page_122.pdf",
+      "generationBatchIndex": 29,
+      "goldAnswer": 0.11743,
+      "candidate": {
+        "caseId": "PNC/2008/page_122.pdf-1",
+        "abstain": false,
+        "answer": 11.74251,
+        "program": "divide(250, 2129), multiply(#0, const_100)",
+        "evidenceIds": [
+          "table_0",
+          "table_1"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": false,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 1,
+        "f1": 0.666667
+      }
+    },
+    {
+      "caseId": "ADBE/2008/page_89.pdf-2",
+      "filename": "ADBE/2008/page_89.pdf",
+      "generationBatchIndex": 30,
+      "goldAnswer": -0.30851,
+      "candidate": {
+        "caseId": "ADBE/2008/page_89.pdf-2",
+        "abstain": false,
+        "answer": -0.30851,
+        "program": "subtract(139549, 201808), divide(#0, 201808)",
+        "evidenceIds": [
+          "table_0",
+          "table_6"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 1,
+        "f1": 0.666667
+      }
+    },
+    {
+      "caseId": "MS/2013/page_132.pdf-1",
+      "filename": "MS/2013/page_132.pdf",
+      "generationBatchIndex": 31,
+      "goldAnswer": 0.18025,
+      "candidate": {
+        "caseId": "MS/2013/page_132.pdf-1",
+        "abstain": false,
+        "answer": 0.18024,
+        "program": "add(9981, 6788), divide(#0, 93033)",
+        "evidenceIds": [
+          "table_4",
+          "table_7",
+          "table_13"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": false,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "MMM/2007/page_23.pdf-2",
+      "filename": "MMM/2007/page_23.pdf",
+      "generationBatchIndex": 32,
+      "goldAnswer": 1.59091,
+      "candidate": {
+        "caseId": "MMM/2007/page_23.pdf-2",
+        "abstain": false,
+        "answer": 1.59091,
+        "program": "divide(210, 132)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "DG/2010/page_136.pdf-2",
+      "filename": "DG/2010/page_136.pdf",
+      "generationBatchIndex": 33,
+      "goldAnswer": 10,
+      "candidate": {
+        "caseId": "DG/2010/page_136.pdf-2",
+        "abstain": false,
+        "answer": 0.1,
+        "program": "divide(1, 10)",
+        "evidenceIds": [
+          "text_7",
+          "table_2"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": false,
+        "allProgramInputsCited": false
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": false,
+      "evidenceIdScores": {
+        "precision": 0.5,
+        "recall": 1,
+        "f1": 0.666667
+      }
+    },
+    {
+      "caseId": "ADI/2010/page_60.pdf-1",
+      "filename": "ADI/2010/page_60.pdf",
+      "generationBatchIndex": 34,
+      "goldAnswer": 0.10789,
+      "candidate": {
+        "caseId": "ADI/2010/page_60.pdf-1",
+        "abstain": false,
+        "answer": 10.78947,
+        "program": "subtract(42.1, 38), divide(#0, 38), multiply(#1, const_100)",
+        "evidenceIds": [
+          "text_25"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "CDNS/2015/page_30.pdf-3",
+      "filename": "CDNS/2015/page_30.pdf",
+      "generationBatchIndex": 35,
+      "goldAnswer": 0.9062,
+      "candidate": {
+        "caseId": "CDNS/2015/page_30.pdf-3",
+        "abstain": false,
+        "answer": 90.62,
+        "program": "subtract(314.36, 223.74)",
+        "evidenceIds": [
+          "table_1",
+          "table_2"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "BKNG/2016/page_33.pdf-4",
+      "filename": "BKNG/2016/page_33.pdf",
+      "generationBatchIndex": 36,
+      "goldAnswer": 2.1345,
+      "candidate": {
+        "caseId": "BKNG/2016/page_33.pdf-4",
+        "abstain": false,
+        "answer": 213.45,
+        "program": "subtract(313.45, 100.00), divide(#0, 100.00), multiply(#1, const_100)",
+        "evidenceIds": [
+          "table_1",
+          "table_6"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "PPG/2006/page_42.pdf-2",
+      "filename": "PPG/2006/page_42.pdf",
+      "generationBatchIndex": 37,
+      "goldAnswer": 1.11111,
+      "candidate": {
+        "caseId": "PPG/2006/page_42.pdf-2",
+        "abstain": false,
+        "answer": 0,
+        "program": "subtract(10, 10)",
+        "evidenceIds": [
+          "text_35",
+          "text_37"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "IP/2006/page_30.pdf-1",
+      "filename": "IP/2006/page_30.pdf",
+      "generationBatchIndex": 38,
+      "goldAnswer": 0.07157,
+      "candidate": {
+        "caseId": "IP/2006/page_30.pdf-1",
+        "abstain": false,
+        "answer": 7.15729,
+        "program": "divide(496, 6930), multiply(#0, const_100)",
+        "evidenceIds": [
+          "text_35",
+          "table_1"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "GS/2012/page_142.pdf-1",
+      "filename": "GS/2012/page_142.pdf",
+      "generationBatchIndex": 39,
+      "goldAnswer": -0.20479,
+      "candidate": {
+        "caseId": "GS/2012/page_142.pdf-1",
+        "abstain": false,
+        "answer": -20.47853,
+        "program": "subtract(27885, 35066), divide(#0, 35066), multiply(#1, const_100)",
+        "evidenceIds": [
+          "table_1"
+        ]
+      },
+      "answerCorrect": false,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    },
+    {
+      "caseId": "IPG/2017/page_92.pdf-3",
+      "filename": "IPG/2017/page_92.pdf",
+      "generationBatchIndex": 40,
+      "goldAnswer": 0.29434,
+      "candidate": {
+        "caseId": "IPG/2017/page_92.pdf-3",
+        "abstain": false,
+        "answer": 0.29434,
+        "program": "divide(79.0, 268.4)",
+        "evidenceIds": [
+          "table_3"
+        ]
+      },
+      "answerCorrect": true,
+      "checks": {
+        "citationIdsExist": true,
+        "programExecutes": true,
+        "answerMatchesProgram": true,
+        "citedInputSupport": true,
+        "allProgramInputsCited": true
+      },
+      "rawGeneratorAccepted": true,
+      "validatedGeneratorAccepted": true,
+      "evidenceIdScores": {
+        "precision": 1,
+        "recall": 1,
+        "f1": 1
+      }
+    }
+  ],
+  "interpretationBoundary": "This public, non-locked pilot hides FinQA gold answers, programs, and evidence labels from one prompt-only generator, then reuses each exact stored candidate for raw and deterministic-validation decisions. FinQA labels are publicly available upstream and possible model-training contamination is unknown. The model alias is not an immutable snapshot, so generation is not byte-repeatable; stored-candidate rescoring is. The run estimates only selective calculation/cited-input validation on this sample; it does not evaluate live retrieval, natural unanswerable behavior, long-form claims, routing, valuation, or end-to-end TRACE superiority."
+}

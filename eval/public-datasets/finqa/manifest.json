@@ -1,0 +1,29 @@
+{
+  "schemaVersion": "trace.public-dataset-manifest.v1",
+  "dataset": "FinQA",
+  "repositoryUrl": "https://github.com/czyssrs/FinQA",
+  "paperUrl": "https://aclanthology.org/2021.emnlp-main.300/",
+  "commit": "0f16e2867befa6840783e58be38c9efb9229d742",
+  "license": "MIT",
+  "expectedReportCount": 2789,
+  "splits": [
+    {
+      "name": "train",
+      "relativePath": "dataset/train.json",
+      "sha256": "49f237eb9779b569473b26b08048867d04635a7cc39ad6a7a5664c55bb428db6",
+      "expectedCaseCount": 6251
+    },
+    {
+      "name": "dev",
+      "relativePath": "dataset/dev.json",
+      "sha256": "a847fb7e0d61a3125a1e2909852df6b89f1ee64d2c5ff1bf689e332214deee51",
+      "expectedCaseCount": 883
+    },
+    {
+      "name": "test",
+      "relativePath": "dataset/test.json",
+      "sha256": "831dbfb2e785dbc227f895ce3f24046433467aec67b09db2bd6ac7692a8a30dc",
+      "expectedCaseCount": 1147
+    }
+  ]
+}

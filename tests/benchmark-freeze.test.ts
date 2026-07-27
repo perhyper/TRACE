@@ -42,12 +42,8 @@ async function writeCorruptFreezeRecord(): Promise<string> {
 }
 
 describe("benchmark freeze validation", () => {
-  it("loads the freeze record and validates current locked-test boundary hashes", async () => {
+  it("preserves the frozen v1 record and detects post-freeze source development", async () => {
     const record = await loadBenchmarkFreezeRecordFromJsonFile(freezePath);
-    const result = await runValidateBenchmarkFreeze({
-      command: "validate-benchmark-freeze",
-      freeze: freezePath
-    });
 
     expect(record).toMatchObject({
       schemaVersion: "trace.benchmark-freeze.v1",
@@ -59,11 +55,29 @@ describe("benchmark freeze validation", () => {
     expect(record.lockedTestPolicy.noTuningStatement).toContain(
       "may not drive source, fixture, scoring, config, or weight changes"
     );
-    expect(result.status).toBe("valid");
-    expect(result.authority).toBe("authoritative");
-    expect(result.mismatches).toEqual([]);
+
+    await expect(
+      runValidateBenchmarkFreeze({
+        command: "validate-benchmark-freeze",
+        freeze: freezePath
+      })
+    ).rejects.toBeInstanceOf(BenchmarkFreezeValidationError);
+
+    const result = await runValidateBenchmarkFreeze({
+      command: "validate-benchmark-freeze",
+      freeze: freezePath,
+      mode: "exploratory"
+    });
+
+    expect(result.status).toBe("exploratory-non-authoritative");
+    expect(result.authority).toBe("non-authoritative-exploratory");
+    expect(result.mismatches.map((mismatch) => mismatch.id)).toEqual([
+      "benchmarkSourceAndConfig"
+    ]);
     expect(result.comparisons).toHaveLength(7);
-    expect(result.comparisons.every((comparison) => comparison.matches)).toBe(true);
+    expect(
+      result.comparisons.filter((comparison) => comparison.matches)
+    ).toHaveLength(6);
   });
 
   it("refuses authoritative locked-test validation when frozen hashes differ", async () => {
