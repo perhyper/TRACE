@@ -1,0 +1,540 @@
+{
+  "schemaVersion": "trace.adaptive-web-rag-comparison.v1",
+  "status": "exploratory-development-only",
+  "recordedDate": "2026-07-28",
+  "provenance": {
+    "benchmarkDefinitionCommit": "e3d44c6b3c9930c4775e753831adb279c1ea4908",
+    "baselineSystemCommit": "e3d44c6b3c9930c4775e753831adb279c1ea4908",
+    "postFixSystemCommit": "9411e57d3a4f0b42821ff5f3ba66ed8aa578224f",
+    "fixture": {
+      "path": "fixtures/research/benchmark/adaptive-web-rag-v1.json",
+      "sha256": "c7e303bafe2161ac08136feb990968b105cb1f21a2390cc573e7dc47b4438db4"
+    },
+    "harness": {
+      "path": "tests/benchmark-adaptive-web-rag.test.ts",
+      "sha256": "3347a96ba21bad4d7d1f2e5b1d6653ac3f70002331330d761ad71fd878c4ed6e"
+    },
+    "manifest": {
+      "path": "eval/benchmark-manifest.json",
+      "sha256": "b2ef8a7504b7747286aa24daec1f571bef9d531920a797eb83ac2f8dff0943ca"
+    },
+    "corpusHash": "sha256:f74d961a7a12995c5678a794640f8e3326804b972ffeca488e2a84d64f11ac53",
+    "benchmarkDefinitionChangedBetweenRuns": false,
+    "frozenV1Changed": false
+  },
+  "reproduction": {
+    "command": "TRACE_RAG_BENCHMARK_REPORT=1 npm test -- --run tests/benchmark-adaptive-web-rag.test.ts",
+    "resultPrefix": "ADAPTIVE_WEB_RAG_BENCHMARK_RESULT=",
+    "baselineRequiresCommit": "e3d44c6b3c9930c4775e753831adb279c1ea4908",
+    "postFixRequiresCommit": "9411e57d3a4f0b42821ff5f3ba66ed8aa578224f"
+  },
+  "design": {
+    "caseCount": 6,
+    "caseStateCodes": {
+      "C": "expected route selected",
+      "A": "route abstained",
+      "W": "a non-expected route selected"
+    },
+    "primaryPair": [
+      "static-no-recovery",
+      "adaptive"
+    ],
+    "perCaseEqualBudget": {
+      "tasks": 3,
+      "budgetUnits": 12
+    },
+    "staticSchedule": {
+      "maxRounds": 1,
+      "maxTasksPerRound": 3,
+      "allowedStages": [
+        "initial"
+      ]
+    },
+    "adaptiveSchedule": {
+      "maxRounds": 3,
+      "maxTasksPerRound": 1,
+      "maxRecoveriesPerMissingInformation": 2
+    },
+    "corpusClass": "curated-fixed-development",
+    "fullBundleAnswerabilityCorrectCases": [
+      "dev-biotech-grail-2020",
+      "dev-biotech-mammoth-2021",
+      "dev-fintech-chime-2025",
+      "dev-fintech-monzo-2025",
+      "dev-saas-figma-2022",
+      "dev-saas-linear-2023"
+    ],
+    "claimPrecisionScored": false,
+    "valuationCorrectnessScored": false,
+    "liveWebScored": false
+  },
+  "runs": {
+    "baseline": {
+      "systemCommit": "e3d44c6b3c9930c4775e753831adb279c1ea4908",
+      "arms": {
+        "seed-only": {
+          "routeCorrect": 2,
+          "routeAbstained": 4,
+          "routeIncorrect": 0,
+          "coverage": 0.333333,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 4,
+            "denominator": 6,
+            "rate": 0.666667
+          },
+          "tasks": 0,
+          "budgetUnits": 0,
+          "documents": 0
+        },
+        "one-shot": {
+          "routeCorrect": 3,
+          "routeAbstained": 3,
+          "routeIncorrect": 0,
+          "coverage": 0.5,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 3,
+            "denominator": 6,
+            "rate": 0.5
+          },
+          "tasks": 6,
+          "budgetUnits": 24,
+          "documents": 1,
+          "searchCalls": 6
+        },
+        "static-no-recovery": {
+          "routeCorrect": 3,
+          "routeAbstained": 3,
+          "routeIncorrect": 0,
+          "coverage": 0.5,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 3,
+            "denominator": 6,
+            "rate": 0.5
+          },
+          "tasks": 18,
+          "budgetUnits": 72,
+          "documents": 1,
+          "searchCalls": 18
+        },
+        "adaptive": {
+          "routeCorrect": 4,
+          "routeAbstained": 2,
+          "routeIncorrect": 0,
+          "coverage": 0.666667,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 2,
+            "denominator": 6,
+            "rate": 0.333333
+          },
+          "tasks": 18,
+          "budgetUnits": 72,
+          "documents": 2,
+          "searchCalls": 18
+        }
+      },
+      "caseStates": {
+        "dev-biotech-grail-2020": {
+          "seed-only": "A",
+          "one-shot": "A",
+          "static-no-recovery": "A",
+          "adaptive": "A"
+        },
+        "dev-biotech-mammoth-2021": {
+          "seed-only": "C",
+          "one-shot": "C",
+          "static-no-recovery": "C",
+          "adaptive": "C"
+        },
+        "dev-fintech-chime-2025": {
+          "seed-only": "A",
+          "one-shot": "C",
+          "static-no-recovery": "C",
+          "adaptive": "C"
+        },
+        "dev-fintech-monzo-2025": {
+          "seed-only": "A",
+          "one-shot": "A",
+          "static-no-recovery": "A",
+          "adaptive": "C"
+        },
+        "dev-saas-figma-2022": {
+          "seed-only": "C",
+          "one-shot": "C",
+          "static-no-recovery": "C",
+          "adaptive": "C"
+        },
+        "dev-saas-linear-2023": {
+          "seed-only": "A",
+          "one-shot": "A",
+          "static-no-recovery": "A",
+          "adaptive": "A"
+        }
+      },
+      "retrievalAudit": {
+        "one-shot": {
+          "activeRounds": 1,
+          "stageCounts": {
+            "initial": 6,
+            "recovery-1": 0,
+            "recovery-2": 0
+          },
+          "recoveryTasks": 0,
+          "recoveryDocuments": 0,
+          "attemptedUrlsTotal": 1,
+          "attemptedUrlsUnique": 1,
+          "duplicateAttempts": 0,
+          "heldOutDocumentsAcquired": 1
+        },
+        "static-no-recovery": {
+          "activeRoundsPerCase": 1,
+          "stageCounts": {
+            "initial": 18,
+            "recovery-1": 0,
+            "recovery-2": 0
+          },
+          "recoveryTasks": 0,
+          "recoveryDocuments": 0,
+          "attemptedUrlsTotal": 1,
+          "attemptedUrlsUnique": 1,
+          "duplicateAttempts": 0,
+          "heldOutDocumentsAcquired": 1
+        },
+        "adaptive": {
+          "activeRoundsPerCase": 3,
+          "stageCounts": {
+            "initial": 12,
+            "recovery-1": 6,
+            "recovery-2": 0
+          },
+          "recoveryTasks": 6,
+          "recoveryDocuments": 1,
+          "recoveryDocumentYield": 0.166667,
+          "recovery2ReachedCases": 0,
+          "attemptedUrlsTotal": 2,
+          "attemptedUrlsUnique": 2,
+          "duplicateAttempts": 0,
+          "heldOutDocumentsAcquired": 2
+        }
+      }
+    },
+    "postFix": {
+      "systemCommit": "9411e57d3a4f0b42821ff5f3ba66ed8aa578224f",
+      "arms": {
+        "seed-only": {
+          "routeCorrect": 2,
+          "routeAbstained": 4,
+          "routeIncorrect": 0,
+          "coverage": 0.333333,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 4,
+            "denominator": 6,
+            "rate": 0.666667
+          },
+          "tasks": 0,
+          "budgetUnits": 0,
+          "documents": 0
+        },
+        "one-shot": {
+          "routeCorrect": 4,
+          "routeAbstained": 2,
+          "routeIncorrect": 0,
+          "coverage": 0.666667,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 2,
+            "denominator": 6,
+            "rate": 0.333333
+          },
+          "tasks": 6,
+          "budgetUnits": 24,
+          "documents": 2,
+          "searchCalls": 6
+        },
+        "static-no-recovery": {
+          "routeCorrect": 4,
+          "routeAbstained": 2,
+          "routeIncorrect": 0,
+          "coverage": 0.666667,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 2,
+            "denominator": 6,
+            "rate": 0.333333
+          },
+          "tasks": 18,
+          "budgetUnits": 72,
+          "documents": 2,
+          "searchCalls": 18
+        },
+        "adaptive": {
+          "routeCorrect": 6,
+          "routeAbstained": 0,
+          "routeIncorrect": 0,
+          "coverage": 1,
+          "selectedRouteRisk": 0,
+          "answerabilityConditionedAbstention": {
+            "count": 0,
+            "denominator": 6,
+            "rate": 0
+          },
+          "tasks": 18,
+          "budgetUnits": 72,
+          "documents": 6,
+          "searchCalls": 18
+        }
+      },
+      "caseStates": {
+        "dev-biotech-grail-2020": {
+          "seed-only": "A",
+          "one-shot": "A",
+          "static-no-recovery": "A",
+          "adaptive": "C"
+        },
+        "dev-biotech-mammoth-2021": {
+          "seed-only": "C",
+          "one-shot": "C",
+          "static-no-recovery": "C",
+          "adaptive": "C"
+        },
+        "dev-fintech-chime-2025": {
+          "seed-only": "A",
+          "one-shot": "C",
+          "static-no-recovery": "C",
+          "adaptive": "C"
+        },
+        "dev-fintech-monzo-2025": {
+          "seed-only": "A",
+          "one-shot": "A",
+          "static-no-recovery": "A",
+          "adaptive": "C"
+        },
+        "dev-saas-figma-2022": {
+          "seed-only": "C",
+          "one-shot": "C",
+          "static-no-recovery": "C",
+          "adaptive": "C"
+        },
+        "dev-saas-linear-2023": {
+          "seed-only": "A",
+          "one-shot": "C",
+          "static-no-recovery": "C",
+          "adaptive": "C"
+        }
+      },
+      "retrievalAudit": {
+        "one-shot": {
+          "activeRounds": 1,
+          "stageCounts": {
+            "initial": 6,
+            "recovery-1": 0,
+            "recovery-2": 0
+          },
+          "recoveryTasks": 0,
+          "recoveryDocuments": 0,
+          "attemptedUrlsTotal": 2,
+          "attemptedUrlsUnique": 2,
+          "duplicateAttempts": 0,
+          "heldOutDocumentsAcquired": 2
+        },
+        "static-no-recovery": {
+          "activeRoundsPerCase": 1,
+          "stageCounts": {
+            "initial": 18,
+            "recovery-1": 0,
+            "recovery-2": 0
+          },
+          "recoveryTasks": 0,
+          "recoveryDocuments": 0,
+          "attemptedUrlsTotal": 2,
+          "attemptedUrlsUnique": 2,
+          "duplicateAttempts": 0,
+          "heldOutDocumentsAcquired": 2
+        },
+        "adaptive": {
+          "activeRoundsPerCase": 3,
+          "stageCounts": {
+            "initial": 6,
+            "recovery-1": 6,
+            "recovery-2": 6
+          },
+          "recoveryTasks": 12,
+          "recoveryDocuments": 4,
+          "recoveryDocumentYield": 0.333333,
+          "recovery2ReachedCases": 6,
+          "attemptedUrlsTotal": 6,
+          "attemptedUrlsUnique": 6,
+          "duplicateAttempts": 0,
+          "heldOutDocumentsAcquired": 6
+        }
+      }
+    }
+  },
+  "paired": {
+    "baselineStaticVsAdaptive": {
+      "transitionMatrix": {
+        "C": {
+          "C": 3,
+          "A": 0,
+          "W": 0
+        },
+        "A": {
+          "C": 1,
+          "A": 2,
+          "W": 0
+        },
+        "W": {
+          "C": 0,
+          "A": 0,
+          "W": 0
+        }
+      },
+      "caseIdsByTransition": {
+        "C->C": [
+          "dev-biotech-mammoth-2021",
+          "dev-fintech-chime-2025",
+          "dev-saas-figma-2022"
+        ],
+        "A->C": [
+          "dev-fintech-monzo-2025"
+        ],
+        "A->A": [
+          "dev-biotech-grail-2020",
+          "dev-saas-linear-2023"
+        ]
+      },
+      "netCorrect": 1,
+      "netAbstained": -1,
+      "newWrongRoute": 0
+    },
+    "postFixStaticVsAdaptive": {
+      "transitionMatrix": {
+        "C": {
+          "C": 4,
+          "A": 0,
+          "W": 0
+        },
+        "A": {
+          "C": 2,
+          "A": 0,
+          "W": 0
+        },
+        "W": {
+          "C": 0,
+          "A": 0,
+          "W": 0
+        }
+      },
+      "caseIdsByTransition": {
+        "C->C": [
+          "dev-biotech-mammoth-2021",
+          "dev-fintech-chime-2025",
+          "dev-saas-figma-2022",
+          "dev-saas-linear-2023"
+        ],
+        "A->C": [
+          "dev-biotech-grail-2020",
+          "dev-fintech-monzo-2025"
+        ]
+      },
+      "netCorrect": 2,
+      "netAbstained": -2,
+      "newWrongRoute": 0
+    },
+    "baselineToPostFixAdaptive": {
+      "transitionMatrix": {
+        "C": {
+          "C": 4,
+          "A": 0,
+          "W": 0
+        },
+        "A": {
+          "C": 2,
+          "A": 0,
+          "W": 0
+        },
+        "W": {
+          "C": 0,
+          "A": 0,
+          "W": 0
+        }
+      },
+      "caseIdsByTransition": {
+        "C->C": [
+          "dev-biotech-mammoth-2021",
+          "dev-fintech-chime-2025",
+          "dev-fintech-monzo-2025",
+          "dev-saas-figma-2022"
+        ],
+        "A->C": [
+          "dev-biotech-grail-2020",
+          "dev-saas-linear-2023"
+        ]
+      },
+      "netCorrect": 2,
+      "netAbstained": -2,
+      "newWrongRoute": 0
+    },
+    "baselineToPostFixStatic": {
+      "transitionMatrix": {
+        "C": {
+          "C": 3,
+          "A": 0,
+          "W": 0
+        },
+        "A": {
+          "C": 1,
+          "A": 2,
+          "W": 0
+        },
+        "W": {
+          "C": 0,
+          "A": 0,
+          "W": 0
+        }
+      },
+      "caseIdsByTransition": {
+        "C->C": [
+          "dev-biotech-mammoth-2021",
+          "dev-fintech-chime-2025",
+          "dev-saas-figma-2022"
+        ],
+        "A->C": [
+          "dev-saas-linear-2023"
+        ],
+        "A->A": [
+          "dev-biotech-grail-2020",
+          "dev-fintech-monzo-2025"
+        ]
+      },
+      "netCorrect": 1,
+      "netAbstained": -1,
+      "newWrongRoute": 0
+    },
+    "descriptiveDifferenceInDifferences": {
+      "correctCount": 1,
+      "correctRate": 0.166667,
+      "abstentionCount": -1,
+      "wrongRouteCount": 0,
+      "interpretation": "The adaptive-minus-static correct-count gap increased from one case at baseline to two cases post-fix. This is descriptive only because both arms use the production query generator and the six development cases were already inspected."
+    }
+  },
+  "externalRetrievalContext": {
+    "resource": "MTRAG FiQA",
+    "record": "eval/benchmark/v2-design-proposal.md#exploratory-mtrag-fiqa-retrieval-smoke",
+    "directTracePlannerScore": false
+  },
+  "limitations": [
+    "The six development cases and their source records were already inspected; this is not a locked or statistically powered generalization test.",
+    "Each case has one curated held-out document projected from shortExcerpt and observedFacts, with no same-entity distractor or live-web ranking noise.",
+    "Full-bundle route correctness is an answerability sentinel for this curated fixture, not proof that the source is naturally discoverable on the web.",
+    "A zero wrong-route count measures only route selection. Claim support, cutoff-safe report generation, valuation correctness, and total unsafe-selection risk are not scored here.",
+    "Static runs three initial queries in one round while adaptive runs one query in each of three rounds; they have equal task and budget ceilings but different feedback and latency profiles.",
+    "Both static and adaptive queries are produced by the production planner, so the pre/post difference-in-differences is descriptive rather than a pure query-generator-independent causal estimate.",
+    "The fixed-corpus score must not be combined with a live Brave run or the external MTRAG rewrite smoke."
+  ]
+}
