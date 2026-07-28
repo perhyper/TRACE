@@ -21,6 +21,12 @@ import type {
   ResearchConnectorResult,
   ResearchTask
 } from "../src/research/contracts.js";
+import {
+  autonomousWebConfigSchema,
+  braveWebSearchConnectorId,
+  braveWebSearchQuerySchema,
+  createAutonomousWebPlanner
+} from "../src/research/web-planner.js";
 
 const target = {
   legalName: "Example Software Ltd",
@@ -530,6 +536,81 @@ describe("bounded research loop", () => {
       executions.map((execution) => execution.queryFingerprint)
     ).size).toBe(3);
     expect(result.rounds[3]?.plannedTaskIds).toEqual([]);
+  });
+
+  it("makes an autonomous initial, rewrite, and source expansion reachable under the default budget", async () => {
+    const gaps = ["retention", "pricing", "growth", "customers"].map(
+      (dimension) =>
+        ({
+          id: `missing-software-saas-${dimension}`,
+          topic: `SaaS ${dimension}`,
+          description: `A ${dimension} fact is required.`,
+          consequence: "Enterprise value cannot be calculated.",
+          requiredFor: ["enterprise-value"]
+        }) satisfies MissingInformation
+    );
+    const webConnector: ResearchConnector = {
+      id: braveWebSearchConnectorId,
+      sourceType: "web",
+      execute: (_task, context) =>
+        Promise.resolve({
+          status: "failed",
+          failure: {
+            stage: "extraction",
+            code: "no-results",
+            note: "The query returned no eligible documents.",
+            retryable: false,
+            attemptedAt: context.now
+          }
+        })
+    };
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: gaps,
+      planner: createAutonomousWebPlanner(
+        autonomousWebConfigSchema.parse({
+          provider: "brave"
+        })
+      ),
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[webConnector.id, webConnector]]),
+      policy: {
+        maxRounds: 3,
+        maxTasks: 3,
+        maxTasksPerRound: 4,
+        maxBudgetUnits: 12,
+        maxRecoveriesPerMissingInformation: 2
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+    const executions = result.rounds.flatMap((round) => round.executions);
+    const queries = executions.map((execution) =>
+      braveWebSearchQuerySchema.parse(execution.task.query)
+    );
+
+    expect(result.tasksExecuted).toBe(3);
+    expect(result.budgetUnitsConsumed).toBe(12);
+    expect(queries.map((query) => query.stage)).toEqual([
+      "initial",
+      "recovery-1",
+      "recovery-2"
+    ]);
+    expect(
+      new Set(
+        executions.map(
+          (execution) => execution.task.missingInformationId
+        )
+      ).size
+    ).toBe(1);
+    expect(executions[1]?.task.recovery?.parentTaskId).toBe(
+      executions[0]?.task.id
+    );
+    expect(executions[2]?.task.recovery?.parentTaskId).toBe(
+      executions[1]?.task.id
+    );
   });
 
   it("blocks an identical query even when recovery changes connector and task fingerprint", async () => {

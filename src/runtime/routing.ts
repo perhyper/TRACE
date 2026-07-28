@@ -19,6 +19,15 @@ export interface RoutingGateResult {
   readonly route: RouteDecision;
 }
 
+export type ResearchRouteHint = Extract<
+  AnalysisRoute,
+  | "financial-services"
+  | "software-saas"
+  | "marketplace"
+  | "biotech-rnpv"
+  | "asset-based"
+>;
+
 type CriterionStatus = SufficiencyCriterion["status"];
 
 interface EvidenceMatch {
@@ -191,6 +200,31 @@ export function selectAnalysisRoute(ledger: EvidenceLedger): RoutingGateResult {
   };
 }
 
+export function inferResearchRouteHint(
+  ledger: EvidenceLedger
+): ResearchRouteHint | undefined {
+  const rankedSignals = buildRouteSignals(ledger.evidence)
+    .filter(
+      (signal): signal is RouteSignal & { readonly route: ResearchRouteHint } =>
+        isResearchRouteHint(signal.route) &&
+        signal.score > 0 &&
+        (signal.route !== "financial-services" ||
+          hasCriticalFinancialServicesEvidence(signal))
+    )
+    .sort(compareRouteSignalsByScore);
+  const selected = rankedSignals[0];
+  const runnerUp = rankedSignals[1];
+
+  if (
+    selected === undefined ||
+    (runnerUp !== undefined && runnerUp.score === selected.score)
+  ) {
+    return undefined;
+  }
+
+  return selected.route;
+}
+
 export function scoreEvidenceSufficiency(ledger: EvidenceLedger): Sufficiency {
   const evidenceIds = sortedEvidenceIds(ledger.evidence);
   const entityEvidence = matchTargetIdentityEvidence(ledger);
@@ -357,6 +391,16 @@ function chooseSelectedRoute(signals: readonly RouteSignal[]): AnalysisRoute {
 
 function isPrimarySectorRoute(route: AnalysisRoute): boolean {
   return (
+    route === "software-saas" ||
+    route === "marketplace" ||
+    route === "biotech-rnpv" ||
+    route === "asset-based"
+  );
+}
+
+function isResearchRouteHint(route: AnalysisRoute): route is ResearchRouteHint {
+  return (
+    route === "financial-services" ||
     route === "software-saas" ||
     route === "marketplace" ||
     route === "biotech-rnpv" ||

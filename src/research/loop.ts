@@ -134,8 +134,13 @@ export async function runBoundedResearchLoop(
         ledger,
         missingInformation,
         round,
+        remainingRounds: policy.maxRounds - round + 1,
         remainingBudgetUnits,
         remainingTaskSlots,
+        remainingTasksThisRound: Math.min(
+          policy.maxTasksPerRound,
+          remainingTaskSlots
+        ),
         remainingDocumentSlots,
         remainingEvidenceRecordSlots,
         remainingDurationMs: Math.max(

@@ -5,10 +5,17 @@ import { z } from "zod";
 import type {
   MissingInformation
 } from "../domain/schemas.js";
+import {
+  inferResearchRouteHint
+} from "../runtime/routing.js";
+import type {
+  ResearchRouteHint
+} from "../runtime/routing.js";
 import type {
   ResearchPlanContext,
   ResearchPlanner,
-  ResearchTask
+  ResearchTask,
+  ResearchTaskExecution
 } from "./contracts.js";
 import {
   researchQueryFingerprint,
@@ -102,12 +109,13 @@ export function planAutonomousWebTasks(
   }
 
   const budgetCost = 1 + config.maxResultsPerQuery;
-  const maximumTasks = Math.max(0, Math.min(
+  const maximumTasksThisRound = Math.max(0, Math.min(
     context.remainingTaskSlots,
+    context.remainingTasksThisRound ?? context.remainingTaskSlots,
     Math.floor(context.remainingBudgetUnits / budgetCost)
   ));
 
-  if (maximumTasks === 0) {
+  if (maximumTasksThisRound === 0) {
     return [];
   }
 
@@ -119,14 +127,10 @@ export function planAutonomousWebTasks(
       .filter((query): query is string => query !== undefined)
       .map(normalizeQueryForUniqueness)
   );
-  const tasks: ResearchTask[] = [];
+  const candidates: WebTaskCandidate[] = [];
   const missingInformation = [...context.missingInformation].sort(compareGaps);
 
   for (const gap of missingInformation) {
-    if (tasks.length >= maximumTasks) {
-      break;
-    }
-
     const recoveryContext = recoveryContextForGap(gap, context);
 
     if (recoveryContext === undefined) {
@@ -192,10 +196,136 @@ export function planAutonomousWebTasks(
       continue;
     }
 
-    tasks.push(task);
+    const history = webHistoryForGap(gap, context);
+
+    candidates.push({
+      task,
+      remainingStages: remainingLineageStages(history.length, context),
+      firstAttemptIndex: firstAttemptIndex(history, context),
+      isContinuation: history.length > 0
+    });
   }
 
-  return tasks.sort(compareTasks);
+  return selectWebLineageCohort(
+    candidates,
+    context,
+    maximumTasksThisRound
+  );
+}
+
+interface WebTaskCandidate {
+  readonly task: ResearchTask;
+  readonly remainingStages: number;
+  readonly firstAttemptIndex: number;
+  readonly isContinuation: boolean;
+}
+
+function webHistoryForGap(
+  gap: MissingInformation,
+  context: ResearchPlanContext
+): readonly ResearchTaskExecution[] {
+  return (context.attemptHistory ?? []).filter(
+    (execution) =>
+      execution.task.missingInformationId === gap.id &&
+      execution.task.connectorId === braveWebSearchConnectorId
+  );
+}
+
+function remainingLineageStages(
+  completedStages: number,
+  context: ResearchPlanContext
+): number {
+  const maximumRecoveries =
+    context.maxRecoveriesPerMissingInformation ?? 2;
+  const unattemptedStages = Math.max(
+    1,
+    1 + maximumRecoveries - completedStages
+  );
+  const remainingRounds = Math.max(1, context.remainingRounds ?? 1);
+
+  return Math.min(unattemptedStages, remainingRounds);
+}
+
+function firstAttemptIndex(
+  history: readonly ResearchTaskExecution[],
+  context: ResearchPlanContext
+): number {
+  const firstAttempt = history[0];
+
+  if (firstAttempt === undefined) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  return (context.attemptHistory ?? []).indexOf(firstAttempt);
+}
+
+function selectWebLineageCohort(
+  candidates: readonly WebTaskCandidate[],
+  context: ResearchPlanContext,
+  maximumTasksThisRound: number
+): ResearchTask[] {
+  const ordered = [...candidates].sort(compareWebTaskCandidates);
+  const selected: WebTaskCandidate[] = [];
+  let reservedBudgetUnits = 0;
+  let reservedTaskSlots = 0;
+
+  for (const candidate of ordered) {
+    if (selected.length >= maximumTasksThisRound) {
+      break;
+    }
+
+    const lineageBudgetUnits =
+      candidate.remainingStages * candidate.task.budgetCost;
+
+    if (
+      reservedBudgetUnits + lineageBudgetUnits >
+        context.remainingBudgetUnits ||
+      reservedTaskSlots + candidate.remainingStages >
+        context.remainingTaskSlots
+    ) {
+      continue;
+    }
+
+    selected.push(candidate);
+    reservedBudgetUnits += lineageBudgetUnits;
+    reservedTaskSlots += candidate.remainingStages;
+  }
+
+  if (selected.length === 0) {
+    const bestEffort = ordered.find(
+      (candidate) =>
+        candidate.task.budgetCost <= context.remainingBudgetUnits &&
+        context.remainingTaskSlots > 0
+    );
+
+    return bestEffort === undefined ? [] : [bestEffort.task];
+  }
+
+  return selected.map((candidate) => candidate.task).sort(compareTasks);
+}
+
+function compareWebTaskCandidates(
+  left: WebTaskCandidate,
+  right: WebTaskCandidate
+): number {
+  if (left.isContinuation !== right.isContinuation) {
+    return left.isContinuation ? -1 : 1;
+  }
+
+  const priority = right.task.priority - left.task.priority;
+
+  if (priority !== 0) {
+    return priority;
+  }
+
+  if (left.firstAttemptIndex !== right.firstAttemptIndex) {
+    return left.firstAttemptIndex - right.firstAttemptIndex;
+  }
+
+  return compareStrings(
+    left.task.missingInformationId,
+    right.task.missingInformationId
+  );
 }
 
 function recoveryContextForGap(
@@ -302,8 +432,8 @@ function buildStageQuery(
     target.legalName,
     target.aliases ?? []
   );
-  const route = routeProfile(gap);
-  const gapKeywords = keywordsForGap(gap);
+  const route = queryProfile(gap, context);
+  const gapKeywords = queryTermsForGap(gap);
 
   switch (stage) {
     case "initial":
@@ -344,66 +474,145 @@ interface RouteProfile {
   readonly expansionTerms: readonly string[];
 }
 
-function routeProfile(gap: MissingInformation): RouteProfile {
+type QueryProfileName = ResearchRouteHint | "recent-transaction" | "neutral";
+
+function queryProfile(
+  gap: MissingInformation,
+  context: ResearchPlanContext
+): RouteProfile {
+  if (isGenericResearchGap(gap)) {
+    return routeProfile(inferResearchRouteHint(context.ledger) ?? "neutral");
+  }
+
   const text = gapText(gap);
 
   if (/\b(?:saas|software|arr|recurring revenue|subscription)\b/iu.test(text)) {
-    return {
-      initialTerms: ["ARR", "revenue growth", "audited filing"],
-      recoveryTerms: ["subscription revenue", "cloud metrics", "filing"],
-      expansionTerms: ["peer comparables", "market multiple", "customer metrics"]
-    };
+    return routeProfile("software-saas");
   }
 
   if (/\b(?:marketplace|gmv|gtv|take rate|platform)\b/iu.test(text)) {
-    return {
-      initialTerms: ["GMV", "take rate", "net revenue", "filing"],
-      recoveryTerms: ["transaction volume", "platform revenue", "accounts"],
-      expansionTerms: ["peer comparables", "unit economics", "market data"]
-    };
+    return routeProfile("marketplace");
   }
 
   if (/\b(?:biotech|clinical|trial|pipeline|rnpv|ptrs|program)\b/iu.test(text)) {
-    return {
-      initialTerms: ["clinical trial", "pipeline", "NCT", "regulatory record"],
-      recoveryTerms: ["study sponsor", "trial phase", "program rights"],
-      expansionTerms: ["FDA", "ClinicalTrials.gov", "peer reviewed", "licensing"]
-    };
+    return routeProfile("biotech-rnpv");
   }
 
   if (/\b(?:asset|nav|real estate|mineral|portfolio|liabilit)\b/iu.test(text)) {
-    return {
-      initialTerms: ["net asset value", "appraisal", "liabilities", "filing"],
-      recoveryTerms: ["portfolio valuation", "encumbrances", "accounts"],
-      expansionTerms: ["property registry", "independent appraisal", "asset peers"]
-    };
+    return routeProfile("asset-based");
   }
 
   if (/\b(?:financial|bank|fintech|book equity|net income|deposit)\b/iu.test(text)) {
-    return {
-      initialTerms: ["audited financial statements", "book equity", "net income"],
-      recoveryTerms: ["bank filing", "capital accounts", "annual report"],
-      expansionTerms: ["regulator", "peer bank", "price to book", "capital ratio"]
-    };
+    return routeProfile("financial-services");
   }
 
   if (/\b(?:transaction|secondary|share sale|tender|headline valuation)\b/iu.test(text)) {
-    return {
-      initialTerms: ["secondary share sale", "valuation", "official announcement"],
-      recoveryTerms: ["tender offer", "fundraising", "transaction filing"],
-      expansionTerms: ["investor announcement", "legal filing", "deal report"]
-    };
+    return routeProfile("recent-transaction");
   }
 
-  return {
-    initialTerms: ["audited financial statements", "revenue", "filing"],
-    recoveryTerms: ["annual report", "company accounts", "operating metrics"],
-    expansionTerms: ["regulator", "company registry", "peer comparables"]
-  };
+  return routeProfile("neutral");
+}
+
+function routeProfile(profile: QueryProfileName): RouteProfile {
+  switch (profile) {
+    case "software-saas":
+      return {
+        initialTerms: ["software", "SaaS", "subscription", "product"],
+        recoveryTerms: ["developer tools", "paid plans", "customer use cases", "cloud"],
+        expansionTerms: ["company blog", "product launch", "pricing page", "industry source"]
+      };
+    case "marketplace":
+      return {
+        initialTerms: ["marketplace", "GMV", "take rate", "platform"],
+        recoveryTerms: ["buyers", "sellers", "transaction volume", "platform revenue"],
+        expansionTerms: ["company blog", "unit economics", "market data", "industry source"]
+      };
+    case "biotech-rnpv":
+      return {
+        initialTerms: ["biotechnology", "CRISPR", "clinical trial", "pipeline"],
+        recoveryTerms: ["diagnostics", "therapeutics", "study sponsor", "trial phase"],
+        expansionTerms: ["FDA", "ClinicalTrials.gov", "peer reviewed", "licensing"]
+      };
+    case "asset-based":
+      return {
+        initialTerms: ["net asset value", "portfolio assets", "appraisal", "liabilities"],
+        recoveryTerms: ["portfolio valuation", "encumbrances", "accounts"],
+        expansionTerms: ["property registry", "independent appraisal", "asset peers"]
+      };
+    case "financial-services":
+      return {
+        initialTerms: ["bank", "banking services", "customer deposits", "operating metrics"],
+        recoveryTerms: ["bank filing", "capital accounts", "annual report"],
+        expansionTerms: ["regulator", "peer bank", "price to book", "capital ratio"]
+      };
+    case "recent-transaction":
+      return {
+        initialTerms: ["secondary share sale", "valuation", "official announcement"],
+        recoveryTerms: ["tender offer", "fundraising", "transaction filing"],
+        expansionTerms: ["investor announcement", "legal filing", "deal report"]
+      };
+    case "neutral":
+      return {
+        initialTerms: ["business model", "product", "services", "pricing", "customers"],
+        recoveryTerms: [
+          "product overview",
+          "customer use cases",
+          "company profile",
+          "prospectus",
+          "Form S-1"
+        ],
+        expansionTerms: ["company newsroom", "investor presentation", "regulator", "registry", "industry source"]
+      };
+  }
+}
+
+function isGenericResearchGap(gap: MissingInformation): boolean {
+  return (
+    gap.requiredFor.includes("routing") ||
+    gap.requiredFor.includes("sufficiency") ||
+    gap.requiredFor.includes("entity-resolution")
+  );
+}
+
+function queryTermsForGap(gap: MissingInformation): string[] {
+  const stableText = `${gap.id}\n${gap.topic}`;
+
+  if (gap.requiredFor.includes("entity-resolution")) {
+    return ["legal name", "company registry", "company number"];
+  }
+
+  if (/\broute[- ]defining\b|\bbusiness[- ]model\b/iu.test(stableText)) {
+    return ["business model", "product", "services", "pricing", "customers"];
+  }
+
+  if (/\bfinancial\b|\boperating\b/iu.test(stableText)) {
+    return ["operating metrics", "revenue", "customers", "business model"];
+  }
+
+  if (/\bmeasurement[- ]date\b|\beligible\b|\bcutoff\b/iu.test(stableText)) {
+    return ["official company source", "annual report", "filing date"];
+  }
+
+  if (/\bsource quality\b|\bauthority\b|\bauthoritative\b/iu.test(stableText)) {
+    return ["official source", "annual report", "regulatory filing"];
+  }
+
+  if (/\bcap(?:italization)? table\b|\bequity bridge\b/iu.test(stableText)) {
+    return ["capitalization", "cash", "debt", "share count"];
+  }
+
+  if (
+    gap.requiredFor.includes("routing") ||
+    gap.requiredFor.includes("sufficiency")
+  ) {
+    return ["business model", "product", "services", "official source"];
+  }
+
+  return keywordsForGap(gap);
 }
 
 function keywordsForGap(gap: MissingInformation): string[] {
-  const tokens = `${gap.topic} ${gap.description}`
+  const tokens = `${gap.id} ${gap.topic}`
     .normalize("NFKC")
     .toLowerCase()
     .match(/[\p{L}\p{N}][\p{L}\p{N}./-]*/gu) ?? [];
@@ -428,6 +637,10 @@ function keywordsForGap(gap: MissingInformation): string[] {
   return selected;
 }
 
+/*
+ * Generic sufficiency prose is deliberately excluded from query construction:
+ * it describes why evidence is missing, not the target facts worth retrieving.
+ */
 const gapStopWords = new Set([
   "and",
   "are",
@@ -482,8 +695,20 @@ function quoted(value: string): string {
 }
 
 function boundedQuery(parts: readonly string[]): string {
+  const seenParts = new Set<string>();
   const words = parts
-    .flatMap((part) => part.trim().split(/\s+/gu))
+    .flatMap((part) => {
+      const trimmed = part.trim();
+      const normalized = normalizeQueryForUniqueness(trimmed);
+
+      if (normalized.length === 0 || seenParts.has(normalized)) {
+        return [];
+      }
+
+      seenParts.add(normalized);
+
+      return trimmed.split(/\s+/gu);
+    })
     .filter((word) => word.length > 0);
   const selected: string[] = [];
   let characterCount = 0;

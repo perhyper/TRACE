@@ -212,8 +212,10 @@ export interface ResearchPlanContext {
   readonly ledger: EvidenceLedger;
   readonly missingInformation: readonly MissingInformation[];
   readonly round: number;
+  readonly remainingRounds?: number;
   readonly remainingBudgetUnits: number;
   readonly remainingTaskSlots: number;
+  readonly remainingTasksThisRound?: number;
   readonly remainingDocumentSlots?: number;
   readonly remainingEvidenceRecordSlots?: number;
   readonly remainingDurationMs?: number;
