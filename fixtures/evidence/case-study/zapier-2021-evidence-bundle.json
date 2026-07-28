@@ -1,0 +1,176 @@
+{
+  "schemaVersion": "trace.evidence-bundle.v1",
+  "target": {
+    "legalName": "Zapier, Inc.",
+    "jurisdiction": "US",
+    "identifiers": [
+      {
+        "scheme": "other",
+        "value": "zapier.com",
+        "jurisdiction": "US"
+      }
+    ],
+    "aliases": [
+      "Zapier"
+    ],
+    "identityConfidence": "resolved"
+  },
+  "measurementDate": "2021-03-23",
+  "decisionMode": "full-analysis",
+  "sourceRecords": [
+    {
+      "id": "zapier-2021-03-08-forbes-profile",
+      "sourceUrl": "https://www.forbes.com/sites/alexkonrad/2021/03/08/zapier-bootstraps-to-5-billion-valuation/",
+      "sourceTitle": "Zapier's CEO Reveals How His Automation Startup Reached A USD 5 Billion Valuation",
+      "retrievedDate": "2026-07-28",
+      "publishedDate": "2021-03-08",
+      "effectiveDate": "2021-03-08",
+      "sourceClass": "news",
+      "epistemicClass": "observed",
+      "locator": "Forbes, Alex Konrad, 8 Mar 2021",
+      "shortExcerpt": "Forbes reported Zapier's automation-software business, more than USD 140m ARR, profitability, and a January secondary share sale at a USD 5bn headline valuation.",
+      "observedFacts": [
+        {
+          "id": "zapier-business-model",
+          "statement": "Forbes described Zapier as an automation software startup that connects applications.",
+          "epistemicClass": "observed",
+          "subjectRole": "target",
+          "value": "automation software connecting applications",
+          "period": {
+            "instantDate": "2021-03-08"
+          }
+        },
+        {
+          "id": "zapier-arr-march-2021",
+          "statement": "Forbes reported that Zapier had passed USD 140 million in annualized recurring revenue by 2021-03-08.",
+          "epistemicClass": "observed",
+          "metric": "annual-recurring-revenue",
+          "subjectRole": "target",
+          "value": 140,
+          "unit": "USD millions",
+          "period": {
+            "instantDate": "2021-03-08"
+          }
+        },
+        {
+          "id": "zapier-arr-growth-minimum",
+          "statement": "Calculated minimum ARR growth of 40 percent from Forbes' USD 100 million last-summer observation to more than USD 140 million by 2021-03-08; this is not represented as a full-year YoY rate.",
+          "epistemicClass": "calculated",
+          "metric": "revenue-growth",
+          "subjectRole": "target",
+          "value": 40,
+          "unit": "percent",
+          "period": {
+            "instantDate": "2021-03-08"
+          }
+        },
+        {
+          "id": "zapier-secondary-headline-valuation",
+          "statement": "Forbes reported that Sequoia and Steadfast Financial bought shares from original investors in a January 2021 secondary share sale at a USD 5 billion headline valuation.",
+          "epistemicClass": "observed",
+          "metric": "company-valuation",
+          "subjectRole": "target",
+          "value": 5,
+          "unit": "USD billions headline valuation",
+          "period": {
+            "startDate": "2021-01-01",
+            "endDate": "2021-01-31"
+          }
+        },
+        {
+          "id": "zapier-profitable",
+          "statement": "Forbes reported that Zapier had been profitable for years by 2021-03-08.",
+          "epistemicClass": "observed",
+          "subjectRole": "target",
+          "value": true,
+          "period": {
+            "instantDate": "2021-03-08"
+          }
+        },
+        {
+          "id": "zapier-bessemer-original-shareholder",
+          "statement": "Forbes, citing PitchBook, listed Bessemer Venture Partners among Zapier's original shareholders.",
+          "epistemicClass": "observed",
+          "subjectRole": "target",
+          "value": true,
+          "period": {
+            "instantDate": "2021-03-08"
+          }
+        },
+        {
+          "id": "zapier-app-coverage",
+          "statement": "Forbes reported that Zapier connected more than 3,000 applications and had more than 300 application partners.",
+          "epistemicClass": "observed",
+          "subjectRole": "target",
+          "value": "3,000+ connected apps and 300+ app partners",
+          "period": {
+            "instantDate": "2021-03-08"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bessemer-2021-03-10-state-of-cloud",
+      "sourceUrl": "https://www.bvp.com/atlas/state-of-the-cloud-2021",
+      "sourceTitle": "State of the Cloud 2021",
+      "retrievedDate": "2026-07-28",
+      "publishedDate": "2021-03-10",
+      "effectiveDate": "2021-03-10",
+      "sourceClass": "expert-analysis",
+      "epistemicClass": "observed",
+      "locator": "Bessemer Venture Partners, State of the Cloud 2021",
+      "shortExcerpt": "Bessemer reported a 15x median 2020 Cloud 100 ARR multiple and described usage-based pricing as associated with higher retention and premium public-market valuations.",
+      "observedFacts": [
+        {
+          "id": "cloud-100-median-arr-multiple",
+          "statement": "Bessemer reported on 2021-03-10 that the median 2020 Cloud 100 enterprise value to ARR multiple was about 15x.",
+          "epistemicClass": "observed",
+          "metric": "ev-arr-multiple",
+          "subjectRole": "market",
+          "value": 15,
+          "unit": "x",
+          "period": {
+            "instantDate": "2021-03-10"
+          }
+        },
+        {
+          "id": "cloud-100-average-arr-multiple",
+          "statement": "Bessemer reported that the average 2020 Cloud 100 ARR multiple was 23x.",
+          "epistemicClass": "observed",
+          "subjectRole": "market",
+          "value": 23,
+          "unit": "x",
+          "period": {
+            "instantDate": "2021-03-10"
+          }
+        },
+        {
+          "id": "usage-based-pricing-premium",
+          "statement": "Bessemer reported that usage-based pricing companies typically showed higher net dollar retention and premium public-market valuations.",
+          "epistemicClass": "observed",
+          "subjectRole": "market",
+          "value": "higher retention and premium valuation association",
+          "period": {
+            "instantDate": "2021-03-10"
+          }
+        }
+      ]
+    }
+  ],
+  "failedNotes": [
+    {
+      "id": "zapier-equity-bridge-and-security-rights-unavailable",
+      "stage": "extraction",
+      "sourceTitle": "Zapier public pre-cutoff source set",
+      "attemptedAt": "2026-07-28T13:59:31Z",
+      "note": "Pre-cutoff public evidence did not disclose compatible cash, debt, cap-table, dilution, share-right, or preference facts; TRACE must keep enterprise value, total equity value, and security-level fair value separate."
+    },
+    {
+      "id": "sacra-report-held-out",
+      "stage": "access",
+      "sourceTitle": "Sacra: Zapier, The USD 7B Netflix of Productivity",
+      "attemptedAt": "2026-07-28T13:59:31Z",
+      "note": "The 2021-03-24 comparison report is deliberately excluded because it post-dates the 2021-03-23 measurement cutoff and serves only as held-out human-expert output."
+    }
+  ]
+}
