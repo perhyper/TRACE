@@ -5,10 +5,10 @@ Last reviewed: 2026-07-28
 ## Authority boundary
 
 No official contest announcement, rules, scoring rubric, submission template,
-or execution-environment specification has been supplied. The implementation
-brief in `TRACE_IMPLEMENTATION_AGENT_PROMPT.md` is a user-authored product and
-research brief, not an official contest document. TRACE must not present the
-criteria below as confirmed contest requirements.
+or execution-environment specification has been supplied. The original
+user-authored implementation brief was supplied outside this repository; it is
+a product and research brief, not an official contest document. TRACE must not
+present the criteria below as confirmed contest requirements.
 
 Before any official-contest submission build, obtain and archive links or
 copies of the official materials, record their publication/version dates, and
@@ -16,12 +16,13 @@ replace every `UNVERIFIED` item below with a cited pass/fail criterion.
 
 ## Internal benchmark boundary
 
-TRACE now has a frozen internal product-validation benchmark:
-`trace-internal-benchmark-lock-2026-07-26-v1` in
-`eval/benchmark-manifest.json`. That benchmark is valid only for local product
-validation under the documented manifest, fixture, annotation, freeze, scoring,
-and change-control rules in `eval/evaluation-protocol.md` and
-`eval/benchmark/change-control.md`.
+TRACE has two distinct internal evaluation tracks: the frozen private-company
+benchmark `trace-internal-benchmark-lock-2026-07-26-v1` in
+`eval/benchmark-manifest.json`, and the registered FinQA/MTRAG benchmark v2.
+The former is governed by `eval/evaluation-protocol.md` and
+`eval/benchmark/change-control.md`; the latter by
+`eval/benchmark/official-v2/preregistration-v2.md`. Both are local
+product-validation evidence only.
 
 Internal benchmark validity is separate from official contest compliance. The
 internal benchmark does not verify contest artifact type, runtime limits,
@@ -65,8 +66,8 @@ binding project targets unless later evidence supports a documented change.
 
 ## Internal benchmark status
 
-The internal benchmark now locks one non-scored Revolut demo case and exactly
-12 scored real-public-data cases for local product validation. This completed
-the internal benchmark lock, freeze, and once-only locked-test run, but it does
-not resolve the official contest boundary above. Official contest materials
-are still required before any contest-readiness or contest-compliance claim.
+The frozen v1 benchmark locks one non-scored Revolut demo and 12 scored
+real-public-data cases. Registered v2 covers 120 FinQA reports plus an MTRAG
+FiQA retrieval track; its confirmatory run did not establish overall TRACE
+superiority. See `eval/benchmark/official-v2/official-results-v2.md`. Neither
+track resolves the official contest boundary above.

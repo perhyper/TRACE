@@ -1,4 +1,5 @@
 import {
+  activeAnswerPolicyVersion,
   activeAnswerSchema
 } from "../domain/schemas.js";
 import type {
@@ -15,10 +16,12 @@ import type {
   ValuationOutput
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
-import type { ReportRuntimeResult } from "../reports/report.js";
 import {
   buildCohortPriorConclusion
 } from "../runtime/cohort-prior.js";
+import type {
+  ReportRuntimeResult
+} from "../runtime/contracts.js";
 import {
   reviewRuntimeResult
 } from "../runtime/reviewer.js";
@@ -29,14 +32,9 @@ import {
   inferResearchRouteHint,
   selectBestEffortAnalysisRoute
 } from "../runtime/routing.js";
-
-export const activeAnswerPolicyVersion =
-  "trace-active-answer-policy-2026-07-28-v1" as const;
-
-export interface ActiveAnswerOutputPaths {
-  readonly activeAnswerJson: string;
-  readonly activeAnswerMarkdown: string;
-}
+import {
+  valuationConclusions
+} from "../runtime/valuation.js";
 
 export function composeActiveAnswer(
   analysis: ReportRuntimeResult
@@ -650,17 +648,6 @@ function renderList(
   return values.length === 0
     ? [`${prefix}- None.`]
     : values.map((value) => `${prefix}- ${value}`);
-}
-
-function valuationConclusions(
-  valuation: ValuationOutput
-): ValuationConclusion[] {
-  return [
-    valuation.headlineValuation,
-    valuation.enterpriseValue,
-    valuation.totalEquityValue,
-    valuation.securityLevelFairValue
-  ];
 }
 
 function nonInsufficientRoute(

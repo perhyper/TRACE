@@ -611,15 +611,13 @@ function selectStaticAnchors(
       (anchor) => anchor.source.publishedDate <= measurementDate
     )
   );
-  const eligible = cutoffEligible;
-
   if (targetStage === "unknown") {
-    const preferred = eligible.filter(
+    const preferred = cutoffEligible.filter(
       (anchor) =>
         anchor.route === route || anchor.route === undefined
     );
     const stagePool =
-      preferred.length > 0 ? preferred : eligible;
+      preferred.length > 0 ? preferred : cutoffEligible;
 
     return uniqueSortedStages(stagePool.map((anchor) => anchor.stage))
       .flatMap((stage) => {
@@ -649,7 +647,7 @@ function selectStaticAnchors(
       .sort(compareAnchors);
   }
 
-  const ranked = eligible
+  const ranked = cutoffEligible
     .map((anchor) => ({
       anchor,
       score:

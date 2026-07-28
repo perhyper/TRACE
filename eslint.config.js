@@ -9,8 +9,7 @@ export default [
       "eslint.config.js",
       "examples/output/**",
       "node_modules/**",
-      "tmp/**",
-      "eval/runs/**"
+      "tmp/**"
     ]
   },
   js.configs.recommended,

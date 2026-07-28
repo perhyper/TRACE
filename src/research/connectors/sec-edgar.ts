@@ -16,7 +16,7 @@ import type {
   ResearchTask
 } from "../contracts.js";
 
-const secCompanyFactsQuerySchema = z
+export const secCompanyFactsQuerySchema = z
   .object({
     kind: z.literal("sec-companyfacts"),
     cik: z.union([

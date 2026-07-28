@@ -28,7 +28,7 @@ import type {
 } from "../src/providers/evidence-bundle.js";
 import type {
   ReportRuntimeResult
-} from "../src/reports/report.js";
+} from "../src/runtime/contracts.js";
 import type {
   ResearchLoopResult,
   ResearchTaskExecution

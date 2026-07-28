@@ -20,7 +20,7 @@ import type {
 } from "../contracts.js";
 import { evidenceBundleSourceRecordSchema } from "../../providers/evidence-bundle.js";
 
-const clinicalTrialQuerySchema = z
+export const clinicalTrialQuerySchema = z
   .object({
     kind: z.literal("clinical-trial-by-nct"),
     nctId: z

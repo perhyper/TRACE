@@ -9,7 +9,6 @@ __pycache__/
 .env.*
 !.env.example
 tmp/
-eval/runs/*
-!eval/runs/.gitkeep
+submission/tex/build/
 examples/output/*
 !examples/output/.gitkeep

@@ -12,6 +12,7 @@ import type {
   MoneyRange,
   ObservedFact,
   SourceClass,
+  ValuationConclusion,
   ValuationField,
   ValuationOutput
 } from "../domain/schemas.js";
@@ -122,6 +123,17 @@ const limitationPatterns = [
     text: "Transaction discounts are not disclosed."
   }
 ];
+
+export function valuationConclusions(
+  valuation: ValuationOutput
+): readonly ValuationConclusion[] {
+  return [
+    valuation.headlineValuation,
+    valuation.enterpriseValue,
+    valuation.totalEquityValue,
+    valuation.securityLevelFairValue
+  ];
+}
 
 export function valueFromRecentSecondaryTransaction(
   ledger: EvidenceLedger,

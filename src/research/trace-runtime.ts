@@ -1,7 +1,6 @@
 import type {
   ActiveAnswerRoute,
-  MissingInformation,
-  ValuationConclusion
+  MissingInformation
 } from "../domain/schemas.js";
 import {
   evidenceBundleSchema,
@@ -12,7 +11,7 @@ import type {
 } from "../providers/evidence-bundle.js";
 import type {
   ReportRuntimeResult
-} from "../reports/report.js";
+} from "../runtime/contracts.js";
 import {
   runTraceAnalyzer
 } from "../runtime/analyzer.js";
@@ -22,6 +21,9 @@ import {
 import {
   selectBestEffortAnalysisRoute
 } from "../runtime/routing.js";
+import {
+  valuationConclusions
+} from "../runtime/valuation.js";
 import {
   runBoundedResearchLoop
 } from "./loop.js";
@@ -79,7 +81,7 @@ export async function runAdaptiveTraceResearch(
 export function collectTraceMissingInformation(
   analysis: ReportRuntimeResult
 ): MissingInformation[] {
-  const valuationMissingInformation = valuationConclusions(analysis)
+  const valuationMissingInformation = valuationConclusions(analysis.valuation)
     .flatMap((conclusion) =>
       conclusion.status === "abstained"
         ? conclusion.abstention.missingInformation
@@ -112,7 +114,7 @@ export function collectTraceMissingInformation(
 function cohortPriorMissingInformation(
   analysis: ReportRuntimeResult
 ): MissingInformation[] {
-  const hasConcludedRange = valuationConclusions(analysis).some(
+  const hasConcludedRange = valuationConclusions(analysis.valuation).some(
     (conclusion) => conclusion.status === "concluded"
   );
   const needsFallback =
@@ -159,17 +161,6 @@ function workingCohortRoute(
     provisional.selectedRoute === "insufficient-evidence"
     ? "general-private-company"
     : provisional.selectedRoute;
-}
-
-function valuationConclusions(
-  analysis: ReportRuntimeResult
-): readonly ValuationConclusion[] {
-  return [
-    analysis.valuation.headlineValuation,
-    analysis.valuation.enterpriseValue,
-    analysis.valuation.totalEquityValue,
-    analysis.valuation.securityLevelFairValue
-  ];
 }
 
 function compareStrings(left: string, right: string): number {

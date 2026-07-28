@@ -7,7 +7,7 @@ import type {
   ValuationOutput
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
-import type { ReportRuntimeResult } from "../reports/report.js";
+import type { ReportRuntimeResult } from "./contracts.js";
 import { reviewRuntimeResult } from "./reviewer.js";
 import { valueWithRoutePlugin } from "./routes/registry.js";
 import { selectAnalysisRoute } from "./routing.js";

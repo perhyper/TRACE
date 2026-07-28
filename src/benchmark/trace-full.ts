@@ -24,9 +24,11 @@ import {
   renderMarkdownReport
 } from "../reports/report.js";
 import type {
-  ReportOutputPaths,
-  ReportRuntimeResult
+  ReportOutputPaths
 } from "../reports/report.js";
+import type {
+  ReportRuntimeResult
+} from "../runtime/contracts.js";
 import {
   benchmarkCaseInputSchema,
   benchmarkRunnerNameSchema,

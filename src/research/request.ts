@@ -3,15 +3,12 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 
 import {
-  factSubjectRoleSchema,
-  isoDateSchema,
-  sourceClassSchema
-} from "../domain/schemas.js";
-import {
-  ClinicalTrialsStudyConnector
+  ClinicalTrialsStudyConnector,
+  clinicalTrialQuerySchema
 } from "./connectors/clinical-trials.js";
 import {
-  ResearchDocumentConnector
+  ResearchDocumentConnector,
+  documentUrlQuerySchema
 } from "./connectors/document.js";
 import {
   BraveWebSearchConnector
@@ -20,7 +17,8 @@ import type {
   BraveWebSearchConnectorOptions
 } from "./connectors/web-search.js";
 import {
-  SecEdgarCompanyFactsConnector
+  SecEdgarCompanyFactsConnector,
+  secCompanyFactsQuerySchema
 } from "./connectors/sec-edgar.js";
 import {
   researchLoopPolicySchema
@@ -52,48 +50,16 @@ const sourceOptionsSchema = z
   })
   .strict();
 
-const genericDocumentSourceClassSchema = sourceClassSchema.exclude([
-  "audited-filing",
-  "regulatory-filing",
-  "government",
-  "legal-record",
-  "market-data"
-]);
-
-const documentSourceSchema = sourceOptionsSchema
-  .extend({
-    kind: z.literal("document-url"),
-    url: z.url(),
-    sourceClass: genericDocumentSourceClassSchema,
-    subjectRole: factSubjectRoleSchema.default("target"),
-    title: nonEmptyStringSchema.max(240).optional(),
-    publishedDate: isoDateSchema.optional(),
-    effectiveDate: isoDateSchema.optional()
-  })
+const documentSourceSchema = documentUrlQuerySchema
+  .extend(sourceOptionsSchema.shape)
   .strict();
 
-const secSourceSchema = sourceOptionsSchema
-  .extend({
-    kind: z.literal("sec-companyfacts"),
-    cik: z.union([
-      z.string().trim().regex(/^(?:CIK)?\d{1,10}$/iu),
-      z.number().int().nonnegative().max(9_999_999_999)
-    ]),
-    userAgent: nonEmptyStringSchema.max(240),
-    subjectRole: factSubjectRoleSchema.default("target")
-  })
+const secSourceSchema = secCompanyFactsQuerySchema
+  .extend(sourceOptionsSchema.shape)
   .strict();
 
-const clinicalTrialSourceSchema = sourceOptionsSchema
-  .extend({
-    kind: z.literal("clinical-trial-by-nct"),
-    nctId: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .regex(/^NCT\d{8}$/u),
-    subjectRole: factSubjectRoleSchema.default("target")
-  })
+const clinicalTrialSourceSchema = clinicalTrialQuerySchema
+  .extend(sourceOptionsSchema.shape)
   .strict();
 
 export const plannedResearchSourceSchema = z.discriminatedUnion("kind", [

@@ -461,9 +461,21 @@ export const activeAnswerRouteSchema = z
   })
   .strict();
 
+export const activeAnswerPolicyVersion =
+  "trace-active-answer-policy-2026-07-28-v1" as const;
 export const activeAnswerPolicyVersionSchema = z.literal(
-  "trace-active-answer-policy-2026-07-28-v1"
+  activeAnswerPolicyVersion
 );
+
+const activeAnswerSourceReferenceSchema = z
+  .object({
+    id: evidenceIdSchema,
+    title: nonEmptyStringSchema.max(240),
+    url: z.url(),
+    publishedDate: isoDateSchema,
+    asOfDescription: nonEmptyStringSchema.max(500)
+  })
+  .strict();
 
 const activeAnswerRangeConclusionSchema = z
   .object({
@@ -480,18 +492,7 @@ const activeAnswerRangeConclusionSchema = z
       z.literal("cohort-prior")
     ]),
     evidenceIds: z.array(evidenceIdSchema),
-    sourceReferences: z
-      .array(
-        z
-          .object({
-            id: evidenceIdSchema,
-            title: nonEmptyStringSchema.max(240),
-            url: z.url(),
-            publishedDate: isoDateSchema,
-            asOfDescription: nonEmptyStringSchema.max(500)
-          })
-          .strict()
-      ),
+    sourceReferences: z.array(activeAnswerSourceReferenceSchema),
     cohort: z
       .object({
         industryRoute: activeAnswerRouteSchema.shape.route,
@@ -666,18 +667,7 @@ const activeAnswerQualitativeConclusionSchema = z
     field: valuationFieldSchema,
     statement: nonEmptyStringSchema.max(2_000),
     evidenceIds: z.array(evidenceIdSchema),
-    sourceReferences: z
-      .array(
-        z
-          .object({
-            id: evidenceIdSchema,
-            title: nonEmptyStringSchema.max(240),
-            url: z.url(),
-            publishedDate: isoDateSchema,
-            asOfDescription: nonEmptyStringSchema.max(500)
-          })
-          .strict()
-      ),
+    sourceReferences: z.array(activeAnswerSourceReferenceSchema),
     assumptions: z.array(nonEmptyStringSchema.max(1_000)),
     limitations: z.array(nonEmptyStringSchema.max(1_000))
   })

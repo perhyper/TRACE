@@ -142,6 +142,20 @@ describe("TRACE planned research request", () => {
         ]
       })
     ).toThrow();
+
+    expect(() =>
+      traceResearchPlanSchema.parse({
+        schemaVersion: "trace.research-plan.v1",
+        sources: [
+          {
+            id: "bad-sec-user-agent",
+            kind: "sec-companyfacts",
+            cik: "320193",
+            userAgent: "x"
+          }
+        ]
+      })
+    ).toThrow();
   });
 
   it("allows autonomous web research without explicit sources and applies safe defaults", () => {

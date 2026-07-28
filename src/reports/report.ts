@@ -17,19 +17,16 @@ import type {
   Review,
   RouteDecision,
   RunMetadata,
-  Sufficiency,
   ValuationConclusion,
   ValuationOutput
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
-
-export interface ReportRuntimeResult {
-  readonly ledger: EvidenceLedger;
-  readonly sufficiency: Sufficiency;
-  readonly route: RouteDecision;
-  readonly valuation: ValuationOutput;
-  readonly review: Review;
-}
+import type {
+  ReportRuntimeResult
+} from "../runtime/contracts.js";
+import {
+  valuationConclusions
+} from "../runtime/valuation.js";
 
 export interface ReportCompositionInput extends ReportRuntimeResult {
   readonly run: RunMetadata;
@@ -438,11 +435,7 @@ function formatMoneyRange(range: MoneyRange): string {
 }
 
 function formatMoneyAmount(amount: MoneyAmount): string {
-  return `${amount.currency} ${formatNumber(amount.amount)} ${amount.scale}`;
-}
-
-function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : String(value);
+  return `${amount.currency} ${String(amount.amount)} ${amount.scale}`;
 }
 
 function formatScore(score: number): string {
@@ -468,15 +461,6 @@ function labelForValuationField(field: ValuationConclusion["field"]): string {
 
 function validationWarnings(ledger: EvidenceLedger): string[] {
   return ledger.warnings.map((warning) => warning.message).sort(compareStrings);
-}
-
-function valuationConclusions(valuation: ValuationOutput): ValuationConclusion[] {
-  return [
-    valuation.headlineValuation,
-    valuation.enterpriseValue,
-    valuation.totalEquityValue,
-    valuation.securityLevelFairValue
-  ];
 }
 
 function runtimeResultHash(input: ReportRuntimeResult, runtimeVersion: string): string {

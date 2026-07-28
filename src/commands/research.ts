@@ -2,12 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
-  composeActiveAnswer,
-  renderActiveAnswerMarkdown,
-  serializeActiveAnswerJson
-} from "../answers/answer.js";
-import type {
-  ActiveAnswerOutputPaths
+  composeActiveAnswer
 } from "../answers/answer.js";
 import type {
   ResearchCommand
@@ -21,14 +16,15 @@ import {
 import {
   composeExecutionLog,
   composeReport,
-  deterministicRunId,
-  renderMarkdownReport,
-  serializeExecutionLog,
-  serializeReportJson
+  deterministicRunId
 } from "../reports/report.js";
 import type {
-  ReportOutputPaths
-} from "../reports/report.js";
+  AnalysisArtifactPaths
+} from "../reports/artifacts.js";
+import {
+  analysisArtifactPaths,
+  writeAnalysisArtifacts
+} from "../reports/artifacts.js";
 import {
   buildPlannedResearchRuntime,
   loadTraceResearchPlan
@@ -68,8 +64,7 @@ export interface ResearchRunResult {
 }
 
 export interface ResearchOutputPaths
-  extends ReportOutputPaths,
-    ActiveAnswerOutputPaths {
+  extends AnalysisArtifactPaths {
   readonly enrichedEvidenceBundle: string;
   readonly researchLog: string;
 }
@@ -107,7 +102,8 @@ export async function runResearch(
   const version = options.runtimeVersion ?? defaultTraceRuntimeVersion;
   const runId = deterministicRunId(runtimeResult, version);
   const completedAtDate = currentDate(options);
-  const outputPaths = researchOutputPaths(command.out);
+  const analysisPaths = analysisArtifactPaths(command.out);
+  const outputPaths = researchOutputPaths(command.out, analysisPaths);
   const run = runMetadataSchema.parse({
     runId,
     runtimeVersion: version,
@@ -133,13 +129,7 @@ export async function runResearch(
     ...runtimeResult,
     run,
     inputPath: command.input,
-    outputPaths: {
-      jsonReport: outputPaths.jsonReport,
-      markdownReport: outputPaths.markdownReport,
-      executionLog: outputPaths.executionLog,
-      activeAnswerJson: outputPaths.activeAnswerJson,
-      activeAnswerMarkdown: outputPaths.activeAnswerMarkdown
-    },
+    outputPaths: analysisPaths,
     activeAnswer
   });
   const research = adaptiveResult.research;
@@ -166,29 +156,17 @@ export async function runResearch(
 
   await mkdir(command.out, { recursive: true });
   await Promise.all([
-    writeFile(outputPaths.jsonReport, serializeReportJson(report), "utf8"),
-    writeFile(outputPaths.markdownReport, renderMarkdownReport(report), "utf8"),
-    writeFile(
-      outputPaths.executionLog,
-      serializeExecutionLog(executionLog),
-      "utf8"
-    ),
+    writeAnalysisArtifacts(analysisPaths, {
+      report,
+      executionLog,
+      activeAnswer
+    }),
     writeFile(
       outputPaths.enrichedEvidenceBundle,
       serializeJson(research.bundle),
       "utf8"
     ),
-    writeFile(outputPaths.researchLog, serializeJson(researchLog), "utf8"),
-    writeFile(
-      outputPaths.activeAnswerJson,
-      serializeActiveAnswerJson(activeAnswer),
-      "utf8"
-    ),
-    writeFile(
-      outputPaths.activeAnswerMarkdown,
-      renderActiveAnswerMarkdown(activeAnswer),
-      "utf8"
-    )
+    writeFile(outputPaths.researchLog, serializeJson(researchLog), "utf8")
   ]);
 
   return {
@@ -228,19 +206,12 @@ function analysisSummary(
   };
 }
 
-function researchOutputPaths(outputDirectory: string): ResearchOutputPaths {
+function researchOutputPaths(
+  outputDirectory: string,
+  analysisPaths: AnalysisArtifactPaths
+): ResearchOutputPaths {
   return {
-    jsonReport: join(outputDirectory, "report.json"),
-    markdownReport: join(outputDirectory, "report.md"),
-    executionLog: join(outputDirectory, "execution-log.json"),
-    activeAnswerJson: join(
-      outputDirectory,
-      "active-answer.json"
-    ),
-    activeAnswerMarkdown: join(
-      outputDirectory,
-      "active-answer.md"
-    ),
+    ...analysisPaths,
     enrichedEvidenceBundle: join(
       outputDirectory,
       "enriched-evidence-bundle.json"

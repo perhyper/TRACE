@@ -1,13 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir } from "node:fs/promises";
 
 import {
-  composeActiveAnswer,
-  renderActiveAnswerMarkdown,
-  serializeActiveAnswerJson
-} from "../answers/answer.js";
-import type {
-  ActiveAnswerOutputPaths
+  composeActiveAnswer
 } from "../answers/answer.js";
 import type { AnalyzeCommand } from "../cli/args.js";
 import { runMetadataSchema } from "../domain/schemas.js";
@@ -17,18 +11,19 @@ import {
 import {
   composeExecutionLog,
   composeReport,
-  deterministicRunId,
-  renderMarkdownReport,
-  serializeExecutionLog,
-  serializeReportJson
+  deterministicRunId
 } from "../reports/report.js";
-import type { ReportOutputPaths } from "../reports/report.js";
+import {
+  analysisArtifactPaths,
+  writeAnalysisArtifacts
+} from "../reports/artifacts.js";
+import type {
+  AnalysisArtifactPaths
+} from "../reports/artifacts.js";
 import {
   defaultTraceRuntimeVersion,
   runTraceAnalyzer
 } from "../runtime/analyzer.js";
-
-const runtimeVersion = defaultTraceRuntimeVersion;
 
 export interface AnalyzeRunOptions {
   readonly now?: () => Date;
@@ -46,9 +41,7 @@ export interface AnalyzeRunResult {
   readonly outputs: AnalyzeOutputPaths;
 }
 
-export interface AnalyzeOutputPaths
-  extends ReportOutputPaths,
-    ActiveAnswerOutputPaths {}
+export type AnalyzeOutputPaths = AnalysisArtifactPaths;
 
 export async function runAnalyze(
   command: AnalyzeCommand,
@@ -57,10 +50,10 @@ export async function runAnalyze(
   const startedAtDate = currentDate(options);
   const ledger = await loadEvidenceLedgerFromJsonFile(command.input);
   const runtimeResult = runTraceAnalyzer(ledger);
-  const version = options.runtimeVersion ?? runtimeVersion;
+  const version = options.runtimeVersion ?? defaultTraceRuntimeVersion;
   const runId = deterministicRunId(runtimeResult, version);
   const completedAtDate = currentDate(options);
-  const outputPaths = reportOutputPaths(command.out);
+  const outputPaths = analysisArtifactPaths(command.out);
   const activeAnswer = composeActiveAnswer(runtimeResult);
   const run = runMetadataSchema.parse({
     runId,
@@ -87,29 +80,11 @@ export async function runAnalyze(
   });
 
   await mkdir(command.out, { recursive: true });
-  await Promise.all([
-    writeFile(outputPaths.jsonReport, serializeReportJson(report), "utf8"),
-    writeFile(
-      outputPaths.markdownReport,
-      renderMarkdownReport(report),
-      "utf8"
-    ),
-    writeFile(
-      outputPaths.executionLog,
-      serializeExecutionLog(executionLog),
-      "utf8"
-    ),
-    writeFile(
-      outputPaths.activeAnswerJson,
-      serializeActiveAnswerJson(activeAnswer),
-      "utf8"
-    ),
-    writeFile(
-      outputPaths.activeAnswerMarkdown,
-      renderActiveAnswerMarkdown(activeAnswer),
-      "utf8"
-    )
-  ]);
+  await writeAnalysisArtifacts(outputPaths, {
+    report,
+    executionLog,
+    activeAnswer
+  });
 
   return {
     command: command.command,
@@ -125,19 +100,6 @@ export async function runAnalyze(
 
 function currentDate(options: AnalyzeRunOptions): Date {
   return options.now?.() ?? new Date();
-}
-
-function reportOutputPaths(outputDirectory: string): AnalyzeOutputPaths {
-  return {
-    jsonReport: join(outputDirectory, "report.json"),
-    markdownReport: join(outputDirectory, "report.md"),
-    executionLog: join(outputDirectory, "execution-log.json"),
-    activeAnswerJson: join(outputDirectory, "active-answer.json"),
-    activeAnswerMarkdown: join(
-      outputDirectory,
-      "active-answer.md"
-    )
-  };
 }
 
 function formatAnalyzeCommand(command: AnalyzeCommand): string {

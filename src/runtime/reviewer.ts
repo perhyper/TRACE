@@ -10,6 +10,9 @@ import type {
   ValuationOutput
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
+import {
+  valuationConclusions
+} from "./valuation.js";
 
 export interface RuntimeReviewInput {
   readonly ledger: EvidenceLedger;
@@ -521,15 +524,6 @@ function valuationMissingInformation(valuation: ValuationOutput): MissingInforma
       conclusion.status === "abstained" ? conclusion.abstention.missingInformation : []
     )
   );
-}
-
-function valuationConclusions(valuation: ValuationOutput): ValuationConclusion[] {
-  return [
-    valuation.headlineValuation,
-    valuation.enterpriseValue,
-    valuation.totalEquityValue,
-    valuation.securityLevelFairValue
-  ];
 }
 
 function expectedValuationFields() {

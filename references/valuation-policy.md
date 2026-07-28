@@ -38,17 +38,16 @@ arithmetic in code.
 ## Active-answer escalation and cohort prior
 
 `trace.report.v1` remains the strict regression oracle. `trace.answer.v1`
-projects the same run into an always-answered surface in this order:
+projects the same run into an answered surface without overwriting that strict
+result:
 
-1. verified route-plugin range;
-2. structurally valid provisional route-plugin range;
-3. cohort-prior headline range;
-4. conditional qualitative conclusion when no cutoff-safe numeric anchor
-   exists.
-
-When strict sufficiency is insufficient, an available cohort prior takes
-precedence over a provisional target-route number. The strict result is never
-overwritten.
+- when strict sufficiency is adequate, prefer a verified route-plugin range,
+  then a structurally valid provisional range;
+- when strict sufficiency is insufficient, prefer a cutoff-safe cohort prior
+  for the headline field over a provisional target-route headline;
+- retain any structurally valid non-headline provisional ranges; and
+- use conditional qualitative conclusions wherever no cutoff-safe numeric
+  range remains.
 
 The cohort engine may use only:
 
@@ -162,11 +161,3 @@ unsupported fields with missing-information records. The active answer maps
 those fields to explicit conditional qualitative conclusions while preserving
 the same gaps and warnings. A cohort prior is schema-restricted to
 `headline-valuation`.
-
-## First-slice application
-
-For the Revolut first slice described in `references/data-sources.md`, the USD
-75 billion company-reported secondary transaction is treated as a recent
-headline calibration input. It does not establish enterprise value, total
-equity value, or security-level fair value without additional evidence about
-share rights, preferences, dilution, and the cap table.
