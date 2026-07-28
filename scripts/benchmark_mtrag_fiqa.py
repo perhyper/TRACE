@@ -220,8 +220,8 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         type=Path,
         required=True,
         help=(
-            "Pre-provisioned Python interpreter containing pandas and "
-            "pytrec_eval. The runner never installs dependencies."
+            "Pre-provisioned Python interpreter containing pandas, "
+            "pytrec_eval, and tqdm. The runner never installs dependencies."
         ),
     )
     return parser.parse_args(argv)
@@ -680,6 +680,7 @@ dependencies = {}
 for module_name, distribution_name in (
     ("pandas", "pandas"),
     ("pytrec_eval", "pytrec_eval"),
+    ("tqdm", "tqdm"),
 ):
     importlib.import_module(module_name)
     version = importlib.metadata.version(distribution_name)
@@ -703,8 +704,9 @@ print(json.dumps({
     )
     if process.returncode != 0:
         raise BenchmarkError(
-            "Evaluator Python preflight failed; provision pandas and "
-            "pytrec_eval before running (the runner never installs them): "
+            "Evaluator Python preflight failed; provision pandas, "
+            "pytrec_eval, and tqdm before running "
+            "(the runner never installs them): "
             f"{process.stderr.strip() or process.stdout.strip()}"
         )
     try:
@@ -718,7 +720,7 @@ print(json.dumps({
     dependencies = value.get("dependencies")
     if (
         not isinstance(dependencies, dict)
-        or set(dependencies) != {"pandas", "pytrec_eval"}
+        or set(dependencies) != {"pandas", "pytrec_eval", "tqdm"}
         or any(
             not isinstance(version, str) or not version
             for version in dependencies.values()
@@ -762,6 +764,7 @@ print(json.dumps({
         "dependencies": {
             "pandas": dependencies["pandas"],
             "pytrec_eval": dependencies["pytrec_eval"],
+            "tqdm": dependencies["tqdm"],
         },
     }
 

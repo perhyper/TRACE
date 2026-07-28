@@ -250,8 +250,8 @@ ablation effects are measured on the frozen natural candidates in Track A.
 - The artifact records the TRACE freeze identity, TRACE run commit, and frozen
   MTRAG runner SHA-256 in addition to the upstream MTRAG commit.
 - The official evaluator runs under a caller-provided isolated Python
-  interpreter with dependency versions recorded; non-finite or out-of-range
-  Recall/nDCG values fail closed.
+  interpreter with pandas, pytrec_eval, and tqdm versions recorded;
+  non-finite or out-of-range Recall/nDCG values fail closed.
 - Point metrics: official Recall@1/3/5 and nDCG@1/3/5.
 - Primary retrieval metric: Recall@5. Key secondary: nDCG@5.
 - Inference: deterministic 10,000-resample paired bootstrap by conversation,

@@ -186,7 +186,8 @@ const resultSchema = z.object({
       isolatedFlag: z.literal("-I"),
       dependencies: z.object({
         pandas: z.literal("2.2.3-fixture"),
-        pytrec_eval: z.literal("0.5-fixture")
+        pytrec_eval: z.literal("0.5-fixture"),
+        tqdm: z.literal("4.67.1-fixture")
       })
     })
   }),
@@ -389,7 +390,8 @@ print(json.dumps(result, sort_keys=True))
         pythonVersion: z.string(),
         dependencies: z.object({
           pandas: z.string(),
-          pytrec_eval: z.string()
+          pytrec_eval: z.string(),
+          tqdm: z.string()
         })
       })
       .parse(JSON.parse(result.stdout) as unknown);
@@ -397,7 +399,8 @@ print(json.dumps(result, sort_keys=True))
       pythonVersion: "3.9.19",
       dependencies: {
         pandas: "2.2.3-fixture",
-        pytrec_eval: "0.5-fixture"
+        pytrec_eval: "0.5-fixture",
+        tqdm: "4.67.1-fixture"
       }
     });
   });
@@ -1011,7 +1014,8 @@ async function writeEvaluatorPython(root: string): Promise<string> {
     basePrefix: "/fixture/base-python",
     dependencies: {
       pandas: "2.2.3-fixture",
-      pytrec_eval: "0.5-fixture"
+      pytrec_eval: "0.5-fixture",
+      tqdm: "4.67.1-fixture"
     }
   });
   await writeFile(
