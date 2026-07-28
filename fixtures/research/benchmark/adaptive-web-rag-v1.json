@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "trace.adaptive-web-rag-benchmark.v1",
+  "status": "exploratory-development-only",
+  "authority": {
+    "claim": "mechanism-property-benchmark",
+    "authoritative": false,
+    "lockedTestEligible": false,
+    "claimPrecisionEligible": false,
+    "notes": "This paired ablation uses previously inspected development fixtures. It measures bounded retrieval, route recovery, provenance, and recovery behavior; it is not a live-web retrieval score, a frozen-v1 result, or evidence of end-to-end superiority."
+  },
+  "partition": "development",
+  "corpus": {
+    "construction": "For every development case, select the first source record in fixture order with an exact publishedDate at or before measurementDate. Remove it from the seed bundle and project its shortExcerpt followed by observed-fact statements into one fixed natural-language corpus document.",
+    "selectionRule": "first-cutoff-visible-record-with-exact-published-date",
+    "textProjection": "short-excerpt-then-observed-fact-statements",
+    "rankingAlgorithm": "case-folded-alphanumeric-token-set-overlap",
+    "rankingInputs": [
+      "query",
+      "target identity tokens present in the source title or projected document text",
+      "document source title",
+      "projected natural-language document text"
+    ],
+    "prohibitedRankingInputs": [
+      "benchmark case id",
+      "expected route",
+      "annotation",
+      "expected evidence id",
+      "runner output"
+    ],
+    "minimumIdentityTokenOverlap": 1,
+    "minimumTopicalTokenOverlap": 2,
+    "maxResultsPerQuery": 3,
+    "discoverySnippetsAreEvidence": false
+  },
+  "runtime": {
+    "now": "2026-07-26T00:00:00Z",
+    "searchLanguage": "en",
+    "policy": {
+      "maxRounds": 3,
+      "maxTasks": 3,
+      "maxTasksPerRound": 1,
+      "maxBudgetUnits": 12,
+      "maxDocuments": 3,
+      "maxEvidenceRecords": 500,
+      "maxDurationMs": 60000
+    },
+    "arms": [
+      {
+        "id": "seed-only",
+        "kind": "analyze-only"
+      },
+      {
+        "id": "one-shot",
+        "kind": "production-web-planner",
+        "maxRecoveriesPerMissingInformation": 0,
+        "limits": {
+          "maxRounds": 1,
+          "maxTasks": 1,
+          "maxTasksPerRound": 1,
+          "maxBudgetUnits": 4,
+          "maxDocuments": 1
+        }
+      },
+      {
+        "id": "static-no-recovery",
+        "kind": "production-web-planner",
+        "maxRecoveriesPerMissingInformation": 0,
+        "limits": {
+          "maxRounds": 1,
+          "maxTasks": 3,
+          "maxTasksPerRound": 3,
+          "maxBudgetUnits": 12,
+          "maxDocuments": 3
+        }
+      },
+      {
+        "id": "adaptive",
+        "kind": "production-web-planner",
+        "maxRecoveriesPerMissingInformation": 2
+      }
+    ]
+  },
+  "cases": [
+    {
+      "caseId": "dev-biotech-grail-2020",
+      "heldOutSourceRecordId": "grail-2020-09-17-sec-s1a"
+    },
+    {
+      "caseId": "dev-biotech-mammoth-2021",
+      "heldOutSourceRecordId": "mammoth-2021-09-09-series-c-d-businesswire"
+    },
+    {
+      "caseId": "dev-fintech-chime-2025",
+      "heldOutSourceRecordId": "chime-2025-05-13-sec-s1"
+    },
+    {
+      "caseId": "dev-fintech-monzo-2025",
+      "heldOutSourceRecordId": "monzo-companies-house-filing-history-2025"
+    },
+    {
+      "caseId": "dev-saas-figma-2022",
+      "heldOutSourceRecordId": "figma-2021-06-24-series-e-blog"
+    },
+    {
+      "caseId": "dev-saas-linear-2023",
+      "heldOutSourceRecordId": "linear-2023-09-14-series-b-blog"
+    }
+  ]
+}

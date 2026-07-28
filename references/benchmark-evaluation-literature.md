@@ -79,6 +79,14 @@ an independent quality evaluation.
 | L27 | Scale AI (2026), [ResearchRubrics: A Benchmark of Prompts and Rubrics for Evaluating Deep Research Agents](https://openreview.net/forum?id=ErnvfmSX0P) and [official repository](https://github.com/scaleapi/researchrubrics) | Supplies realistic open-ended research prompts and fine-grained weighted rubrics for long-form report evaluation. | Rubric compliance depends on LLM judging and does not by itself validate source support, cutoff integrity, or financial calculations. |
 | L28 | Perplexity (2026), [DRACO technical report](https://arxiv.org/abs/2602.11685) and [public dataset](https://huggingface.co/datasets/perplexity-ai/draco) | Adds production-grounded research tasks and explicit factual-accuracy, breadth/depth, presentation, and citation dimensions as an external long-form evaluation candidate. | Organization-authored benchmark claims and LLM-judge behavior require independent audit before adoption as a locked TRACE measure. |
 
+## Adaptive retrieval and selective prediction
+
+| ID | Literature or official resource | Design contribution | Boundary or caution |
+| --- | --- | --- | --- |
+| L29 | Geifman and El-Yaniv (2019), [SelectiveNet: A Deep Neural Network with an Integrated Reject Option](https://proceedings.mlr.press/v97/geifman19a.html) | Establishes selective prediction as a risk-versus-coverage problem rather than a standalone abstention-rate target. TRACE should report selected-case route or valuation risk, coverage, false abstention, and unsafe selection together when comparing one-shot and adaptive-recovery arms. | SelectiveNet trains a neural reject option on classification and regression tasks; it does not validate TRACE's deterministic sufficiency score as calibrated confidence or define the asymmetric loss for private-company decisions. |
+| L30 | Traub et al. (2024), [Overcoming Common Flaws in the Evaluation of Selective Classification Systems](https://proceedings.nips.cc/paper_files/paper/2024/hash/047c84ec50bd8ea29349b996fc64af4b-Abstract-Conference.html) | Motivates a multi-threshold summary of undetected failure risk, using AUGRC as a candidate complement to fixed-point false-abstention and unsafe-selection rates after TRACE has calibrated and frozen an ordinal selection score. | AUGRC requires an appropriate loss and meaningful ordering score; TRACE must not manufacture a curve from recovery-count settings or treat an uncalibrated sufficiency score as confidence. |
+| L31 | Wei et al. (2025), [BrowseComp: A Simple Yet Challenging Benchmark for Browsing Agents](https://arxiv.org/abs/2504.12516), [official release](https://openai.com/index/browsecomp/), and [reference implementation](https://github.com/openai/simple-evals) | Supplies a difficult, budget-sensitive smoke test for persistent and strategically changing web-search paths. It motivates TRACE fixtures in which a bounded query rewrite or source expansion, rather than an identical retry, is needed to find a hidden supporting source. | BrowseComp uses stable, short, single-answer questions and its authors state that transfer to open-ended user tasks is unclear; the public set is contamination-prone, and reported BrowseComp gains cannot establish financial grounding, route correctness, or adaptive-workflow causality in TRACE. |
+
 ## Supporting official resource
 
 - Google DeepMind, [FACTS Grounding: A new benchmark for evaluating the
@@ -95,7 +103,7 @@ an independent quality evaluation.
 | Validate extraction coverage and decontextualization | L02 |
 | Grounded precision plus importance-aware critical recall | L01, L03, L04, L07, L18 |
 | Separate citation coverage, retrievability, relevance, support, and authority | L05, L09, L10, L18, L19 |
-| Score deflection and risk across coverage levels | L03, L08, L15 |
+| Score deflection and risk across coverage levels | L03, L08, L15, L29, L30 |
 | Separate deterministic checks from semantic judging | L10, L13, L14, L19 |
 | Human-calibrate judges and report directional errors | L10, L11, L12, L13, L14, L15 |
 | Preserve audit disputes during development and freeze a versioned release | L15, L16, L17 |
@@ -103,6 +111,7 @@ an independent quality evaluation.
 | Validate deterministic calculation and literal provenance on public financial data | L20, L21, L22 |
 | Separate long-document retrieval from downstream reasoning | L07, L22, L23 |
 | Calibrate semantic judges on human hallucination labels | L10, L13, L14, L24 |
-| Measure insufficiency, false refusal, and risk-coverage | L08, L26 |
+| Measure insufficiency, false refusal, and risk-coverage | L08, L26, L29, L30 |
 | Evaluate dynamic facts and false-premise selective QA | L25 |
 | Evaluate open-ended report completeness without replacing grounding checks | L18, L27, L28 |
+| Evaluate bounded adaptive search paths separately from repeated identical queries | L07, L25, L31 |
