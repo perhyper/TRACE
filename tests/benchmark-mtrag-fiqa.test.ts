@@ -163,6 +163,9 @@ const resultSchema = z.object({
     officialTools: z.object({
       pythonExecutable: z.string(),
       pythonIsolatedFlag: z.literal("-I"),
+      pythonBytecodePolicy: z.literal(
+        "disabled-with--B-and-sys.dont_write_bytecode"
+      ),
       pythonScriptLauncher: z.literal(
         "isolated-runpy-with-pinned-script-parent-only"
       ),
@@ -439,6 +442,7 @@ spec.loader.exec_module(module)
 subprocess.run([
     sys.argv[2],
     "-I",
+    "-B",
     "-c",
     module.EVALUATOR_SCRIPT_LAUNCHER,
     sys.argv[3],
@@ -469,6 +473,9 @@ subprocess.run([
     expect(await readFile(outputPath, "utf8")).toBe(
       "sibling-imported-under-isolation"
     );
+    expect(
+      existsSync(join(scriptDirectory, "__pycache__"))
+    ).toBe(false);
   });
 
   it.each([

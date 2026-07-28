@@ -52,6 +52,7 @@ import runpy
 import sys
 
 script = pathlib.Path(sys.argv[1]).resolve(strict=True)
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(script.parent))
 sys.argv = [str(script), *sys.argv[2:]]
 runpy.run_path(str(script), run_name="__main__")
@@ -1421,6 +1422,7 @@ def run_official_evaluation(
         [
             str(evaluator_python),
             "-I",
+            "-B",
             "-c",
             EVALUATOR_SCRIPT_LAUNCHER,
             str(format_checker),
@@ -1442,6 +1444,7 @@ def run_official_evaluation(
         [
             str(evaluator_python),
             "-I",
+            "-B",
             "-c",
             EVALUATOR_SCRIPT_LAUNCHER,
             str(official_evaluator),
@@ -1869,6 +1872,9 @@ def _run_benchmark_core(
                         "reportedExecutable"
                     ],
                     "pythonIsolatedFlag": "-I",
+                    "pythonBytecodePolicy": (
+                        "disabled-with--B-and-sys.dont_write_bytecode"
+                    ),
                     "pythonScriptLauncher": (
                         "isolated-runpy-with-pinned-script-parent-only"
                     ),
