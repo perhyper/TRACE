@@ -1,17 +1,17 @@
 {
   "schemaVersion": "trace.official-benchmark-freeze.v1",
-  "benchmarkId": "trace-internal-finqa-2026-07-28-v1",
+  "benchmarkId": "trace-internal-finqa-2026-07-28-v2",
   "status": "frozen-before-registered-generation",
-  "definitionCommit": "0fbca4e321f704b6fdbc6895667b7ea9d0f466aa",
-  "definitionTree": "db2045eecf75e2848a0825fba9a734130a4265be",
+  "definitionCommit": "e31f0420203afefcf47a4b0de22fddd6728dd553",
+  "definitionTree": "f041800cbae7bb0a0c8f7cada7c349941844869d",
   "freezeManifestPath": "eval/benchmark/official-v2/freeze.json",
-  "finQaConfigPath": "eval/benchmark/official-v2/finqa-config.json",
-  "preregistrationPath": "eval/benchmark/official-v2/preregistration.md",
+  "finQaConfigPath": "eval/benchmark/official-v2/finqa-config-v2.json",
+  "preregistrationPath": "eval/benchmark/official-v2/preregistration-v2.md",
   "frozenPathSetAlgorithm": "trace.freeze-tree-hash.v1",
   "frozenPaths": [
     "eval/benchmark/adaptive-web-rag-comparison-v1.json",
-    "eval/benchmark/official-v2/finqa-config.json",
-    "eval/benchmark/official-v2/preregistration.md",
+    "eval/benchmark/official-v2/finqa-config-v2.json",
+    "eval/benchmark/official-v2/preregistration-v2.md",
     "eval/benchmark/v2-design-proposal.md",
     "eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json",
     "eval/public-datasets/finqa/manifest.json",
@@ -25,7 +25,7 @@
     "tsconfig.json"
   ],
   "frozenFileCount": 120,
-  "frozenPathSetSha256": "c8969288b31a9d2a477dc6962b82b7b4dd4a49ea4c017042d58b44089fbcc080",
+  "frozenPathSetSha256": "cef3dcce4a87ccf32271c11db7b7d1322df42891b842aa3315ede3fc7be8ca14",
   "allowedHeadDelta": [
     "eval/benchmark/official-v2/freeze.json"
   ],
