@@ -6,6 +6,9 @@ import type {
   MissingInformation
 } from "../domain/schemas.js";
 import {
+  inferTargetCohortFundingStage
+} from "../runtime/cohort-prior.js";
+import {
   inferResearchRouteHint
 } from "../runtime/routing.js";
 import type {
@@ -73,6 +76,8 @@ export const braveWebSearchQuerySchema = z
   .object({
     kind: z.literal("autonomous-web-search"),
     provider: z.literal("brave"),
+    intent: z.enum(["target-gap", "peer-cohort"]).default("target-gap"),
+    subjectRole: z.enum(["target", "market"]).default("target"),
     query: boundedSearchQuerySchema,
     stage: autonomousWebStageSchema,
     maxResults: z.number().int().min(1).max(20),
@@ -149,6 +154,8 @@ export function planAutonomousWebTasks(
     const parsedQuery = braveWebSearchQuerySchema.parse({
       kind: "autonomous-web-search",
       provider: config.provider,
+      intent: isCohortGap(gap) ? "peer-cohort" : "target-gap",
+      subjectRole: isCohortGap(gap) ? "market" : "target",
       query: queryText,
       stage,
       maxResults: config.maxResultsPerQuery,
@@ -163,6 +170,8 @@ export function planAutonomousWebTasks(
     const query: ResearchTask["query"] = {
       kind: parsedQuery.kind,
       provider: parsedQuery.provider,
+      intent: parsedQuery.intent,
+      subjectRole: parsedQuery.subjectRole,
       query: parsedQuery.query,
       stage: parsedQuery.stage,
       maxResults: parsedQuery.maxResults,
@@ -435,6 +444,14 @@ function buildStageQuery(
   const route = queryProfile(gap, context);
   const gapKeywords = queryTermsForGap(gap);
 
+  if (isCohortGap(gap)) {
+    return buildCohortStageQuery(
+      stage,
+      route,
+      inferTargetCohortFundingStage(context.ledger)
+    );
+  }
+
   switch (stage) {
     case "initial":
       return boundedQuery([
@@ -468,6 +485,44 @@ function buildStageQuery(
   }
 }
 
+function buildCohortStageQuery(
+  stage: AutonomousWebStage,
+  route: RouteProfile,
+  fundingStage: ReturnType<typeof inferTargetCohortFundingStage>
+): string {
+  const stageTerms =
+    fundingStage === "unknown"
+      ? ["funding stage", "seed Series A Series B Series C"]
+      : [fundingStage.replaceAll("-", " "), "funding round"];
+
+  switch (stage) {
+    case "initial":
+      return boundedQuery([
+        ...route.initialTerms,
+        ...stageTerms,
+        "comparable private companies",
+        "financing valuations"
+      ]);
+    case "recovery-1":
+      return boundedQuery([
+        ...route.recoveryTerms,
+        ...stageTerms,
+        "similar startups",
+        "pre-money post-money valuation",
+        "priced round"
+      ]);
+    case "recovery-2":
+      return boundedQuery([
+        ...route.expansionTerms,
+        ...stageTerms,
+        "private market valuation benchmarks",
+        "industry stage cohort",
+        "median valuation",
+        "public data"
+      ]);
+  }
+}
+
 interface RouteProfile {
   readonly initialTerms: readonly string[];
   readonly recoveryTerms: readonly string[];
@@ -480,6 +535,12 @@ function queryProfile(
   gap: MissingInformation,
   context: ResearchPlanContext
 ): RouteProfile {
+  if (isCohortGap(gap)) {
+    return routeProfile(
+      inferResearchRouteHint(context.ledger) ?? "neutral"
+    );
+  }
+
   if (isGenericResearchGap(gap)) {
     return routeProfile(inferResearchRouteHint(context.ledger) ?? "neutral");
   }
@@ -574,8 +635,21 @@ function isGenericResearchGap(gap: MissingInformation): boolean {
   );
 }
 
+function isCohortGap(gap: MissingInformation): boolean {
+  return gap.id === "missing-peer-cohort-prior";
+}
+
 function queryTermsForGap(gap: MissingInformation): string[] {
   const stableText = `${gap.id}\n${gap.topic}`;
+
+  if (isCohortGap(gap)) {
+    return [
+      "comparable private companies",
+      "funding stage",
+      "valuation cohort",
+      "median valuation"
+    ];
+  }
 
   if (gap.requiredFor.includes("entity-resolution")) {
     return ["legal name", "company registry", "company number"];
@@ -769,6 +843,10 @@ function webQueryText(task: ResearchTask): string | undefined {
 function priorityForGap(gap: MissingInformation): number {
   if (gap.requiredFor.includes("entity-resolution")) {
     return 100;
+  }
+
+  if (isCohortGap(gap)) {
+    return 92;
   }
 
   if (

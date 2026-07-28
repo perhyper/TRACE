@@ -79,6 +79,8 @@ export const epistemicClassSchema = z.enum([
 ]);
 
 export const factMetricSchema = z.enum([
+  "company-valuation",
+  "employee-count",
   "annual-recurring-revenue",
   "revenue",
   "revenue-growth",
@@ -442,6 +444,324 @@ export const reviewSchema = z
   })
   .strict();
 
+export const activeAnswerRouteSchema = z
+  .object({
+    route: z.enum([
+      "financial-services",
+      "software-saas",
+      "marketplace",
+      "biotech-rnpv",
+      "asset-based",
+      "recent-transaction",
+      "general-private-company"
+    ]),
+    basis: z.enum(["verified", "provisional", "fallback"]),
+    rationale: nonEmptyStringSchema.max(1_500),
+    evidenceIds: z.array(evidenceIdSchema)
+  })
+  .strict();
+
+export const activeAnswerPolicyVersionSchema = z.literal(
+  "trace-active-answer-policy-2026-07-28-v1"
+);
+
+const activeAnswerRangeConclusionSchema = z
+  .object({
+    support: z.enum([
+      "verified-range",
+      "provisional-range",
+      "cohort-range"
+    ]),
+    field: valuationFieldSchema,
+    statement: nonEmptyStringSchema.max(2_000),
+    range: moneyRangeSchema,
+    method: z.union([
+      valuationBasisSchema.shape.method,
+      z.literal("cohort-prior")
+    ]),
+    evidenceIds: z.array(evidenceIdSchema),
+    sourceReferences: z
+      .array(
+        z
+          .object({
+            id: evidenceIdSchema,
+            title: nonEmptyStringSchema.max(240),
+            url: z.url(),
+            publishedDate: isoDateSchema,
+            asOfDescription: nonEmptyStringSchema.max(500)
+          })
+          .strict()
+      ),
+    cohort: z
+      .object({
+        industryRoute: activeAnswerRouteSchema.shape.route,
+        inferredStage: z.enum([
+          "pre-seed",
+          "seed",
+          "series-a",
+          "series-b",
+          "series-c",
+          "series-d-plus",
+          "unknown"
+        ]),
+        anchorCount: z.number().int().positive(),
+        comparisonDimensions: z.array(
+          z.enum([
+            "industry",
+            "funding-stage",
+            "scale",
+            "geography",
+            "broad-market"
+          ])
+        ).min(1),
+        members: z.array(
+          z
+            .object({
+              label: nonEmptyStringSchema.max(240),
+              value: moneyAmountSchema,
+              evidenceId: evidenceIdSchema.optional(),
+              factId: evidenceIdSchema.optional(),
+              sourceReferenceId: evidenceIdSchema.optional(),
+              sourceQuality: z.enum(["high", "medium", "low"]),
+              similarityScore: z.number().min(0).max(1)
+            })
+            .strict()
+        ).min(1),
+        rangePolicy: nonEmptyStringSchema.max(1_000)
+      })
+      .strict()
+      .optional(),
+    assumptions: z.array(nonEmptyStringSchema.max(1_000)),
+    limitations: z.array(nonEmptyStringSchema.max(1_000))
+  })
+  .strict()
+  .superRefine((conclusion, context) => {
+    const isCohortRange = conclusion.support === "cohort-range";
+
+    if (
+      isCohortRange &&
+      conclusion.cohort === undefined
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["cohort"],
+        message: "A cohort range requires cohort metadata"
+      });
+    }
+
+    if (
+      !isCohortRange &&
+      conclusion.cohort !== undefined
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["cohort"],
+        message: "Only a cohort range may include cohort metadata"
+      });
+    }
+
+    if (
+      !isCohortRange &&
+      conclusion.evidenceIds.length === 0
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["evidenceIds"],
+        message: "A non-cohort range requires ledger evidence"
+      });
+    }
+
+    if (isCohortRange !== (conclusion.method === "cohort-prior")) {
+      context.addIssue({
+        code: "custom",
+        path: ["method"],
+        message:
+          "Cohort-range support and the cohort-prior method must be used together"
+      });
+    }
+
+    if (conclusion.cohort === undefined) {
+      return;
+    }
+
+    if (conclusion.field !== "headline-valuation") {
+      context.addIssue({
+        code: "custom",
+        path: ["field"],
+        message:
+          "A cohort prior may only support the headline-valuation field"
+      });
+    }
+
+    if (conclusion.cohort.anchorCount !== conclusion.cohort.members.length) {
+      context.addIssue({
+        code: "custom",
+        path: ["cohort", "anchorCount"],
+        message: "Cohort anchor count must equal the number of members"
+      });
+    }
+
+    const sourceReferenceIds = new Set(
+      conclusion.sourceReferences.map((source) => source.id)
+    );
+    const normalizedLabels = new Set<string>();
+
+    for (const [index, member] of conclusion.cohort.members.entries()) {
+      const hasLedgerProvenance =
+        member.evidenceId !== undefined && member.factId !== undefined;
+      const hasSourceProvenance = member.sourceReferenceId !== undefined;
+
+      if (hasLedgerProvenance === hasSourceProvenance) {
+        context.addIssue({
+          code: "custom",
+          path: ["cohort", "members", index],
+          message:
+            "Each cohort member requires exactly one ledger or source-reference provenance"
+        });
+      }
+
+      if (
+        member.sourceReferenceId !== undefined &&
+        !sourceReferenceIds.has(member.sourceReferenceId)
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["cohort", "members", index, "sourceReferenceId"],
+          message: "Cohort member references an unknown source reference"
+        });
+      }
+
+      const normalizedLabel = member.label
+        .normalize("NFKC")
+        .toLowerCase()
+        .replace(/\s+/gu, " ")
+        .trim();
+
+      if (normalizedLabels.has(normalizedLabel)) {
+        context.addIssue({
+          code: "custom",
+          path: ["cohort", "members", index, "label"],
+          message: "Cohort member labels must be unique"
+        });
+      }
+
+      normalizedLabels.add(normalizedLabel);
+    }
+
+    if (
+      conclusion.evidenceIds.length === 0 &&
+      conclusion.sourceReferences.length === 0
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["sourceReferences"],
+        message: "A cohort range requires ledger or external provenance"
+      });
+    }
+  });
+
+const activeAnswerQualitativeConclusionSchema = z
+  .object({
+    support: z.literal("qualitative"),
+    field: valuationFieldSchema,
+    statement: nonEmptyStringSchema.max(2_000),
+    evidenceIds: z.array(evidenceIdSchema),
+    sourceReferences: z
+      .array(
+        z
+          .object({
+            id: evidenceIdSchema,
+            title: nonEmptyStringSchema.max(240),
+            url: z.url(),
+            publishedDate: isoDateSchema,
+            asOfDescription: nonEmptyStringSchema.max(500)
+          })
+          .strict()
+      ),
+    assumptions: z.array(nonEmptyStringSchema.max(1_000)),
+    limitations: z.array(nonEmptyStringSchema.max(1_000))
+  })
+  .strict();
+
+export const activeAnswerConclusionSchema = z.discriminatedUnion("support", [
+  activeAnswerRangeConclusionSchema,
+  activeAnswerQualitativeConclusionSchema
+]);
+
+export const activeAnswerValidationWarningSchema = z
+  .object({
+    stage: z.enum(["strict-runtime", "active-answer"]),
+    findingId: evidenceIdSchema,
+    severity: z.enum(["warning", "fail"]),
+    category: reviewFindingSchema.shape.category,
+    message: nonEmptyStringSchema.max(1_000),
+    evidenceIds: z.array(evidenceIdSchema),
+    missingInformation: z.array(missingInformationSchema)
+  })
+  .strict();
+
+export const activeAnswerSchema = z
+  .object({
+    schemaVersion: z.literal("trace.answer.v1"),
+    policyVersion: activeAnswerPolicyVersionSchema,
+    company: companyIdentitySchema,
+    measurementDate: isoDateSchema,
+    status: z.literal("answered"),
+    mode: z.enum(["supported", "best-effort"]),
+    route: activeAnswerRouteSchema,
+    conclusions: z.array(activeAnswerConclusionSchema).length(4),
+    confidence: z
+      .object({
+        level: z.enum(["high", "medium", "low"]),
+        evidenceCoverageScore: z.number().min(0).max(1),
+        rationale: z.array(nonEmptyStringSchema.max(1_000)).min(1)
+      })
+      .strict(),
+    assumptions: z.array(nonEmptyStringSchema.max(1_000)),
+    unresolvedValidationWarnings: z.array(
+      activeAnswerValidationWarningSchema
+    ),
+    missingInformation: z.array(missingInformationSchema)
+  })
+  .strict()
+  .superRefine((answer, context) => {
+    const expectedFields = [
+      "headline-valuation",
+      "enterprise-value",
+      "total-equity-value",
+      "security-level-fair-value"
+    ] as const;
+
+    for (const [index, expectedField] of expectedFields.entries()) {
+      if (answer.conclusions[index]?.field !== expectedField) {
+        context.addIssue({
+          code: "custom",
+          path: ["conclusions", index, "field"],
+          message: `Expected active-answer field ${expectedField}`
+        });
+      }
+    }
+
+    for (const [conclusionIndex, conclusion] of answer.conclusions.entries()) {
+      for (const [sourceIndex, source] of conclusion.sourceReferences.entries()) {
+        if (source.publishedDate > answer.measurementDate) {
+          context.addIssue({
+            code: "custom",
+            path: [
+              "conclusions",
+              conclusionIndex,
+              "sourceReferences",
+              sourceIndex,
+              "publishedDate"
+            ],
+            message:
+              "Active-answer source references must not postdate the measurement date"
+          });
+        }
+      }
+    }
+  });
+
 export const runMetadataSchema = z
   .object({
     runId: nonEmptyStringSchema.max(160),
@@ -475,7 +795,7 @@ export const reportSchema = z
     company: companyIdentitySchema,
     measurementDate: isoDateSchema,
     decisionMode: decisionModeSchema,
-    evidence: z.array(evidenceRecordSchema).min(1),
+    evidence: z.array(evidenceRecordSchema),
     sufficiency: sufficiencySchema,
     route: routeDecisionSchema,
     valuation: valuationOutputSchema,
@@ -496,7 +816,9 @@ export const executionLogSchema = z
       .object({
         jsonReport: nonEmptyStringSchema.max(500),
         markdownReport: nonEmptyStringSchema.max(500),
-        executionLog: nonEmptyStringSchema.max(500)
+        executionLog: nonEmptyStringSchema.max(500),
+        activeAnswerJson: nonEmptyStringSchema.max(500).optional(),
+        activeAnswerMarkdown: nonEmptyStringSchema.max(500).optional()
       })
       .strict(),
     startedAt: isoDateTimeSchema,
@@ -507,7 +829,8 @@ export const executionLogSchema = z
     deterministicIdentifiers: z
       .object({
         evidenceLedgerHash: nonEmptyStringSchema.max(80),
-        runtimeResultHash: nonEmptyStringSchema.max(80)
+        runtimeResultHash: nonEmptyStringSchema.max(80),
+        activeAnswerHash: nonEmptyStringSchema.max(80).optional()
       })
       .strict()
   })
@@ -546,6 +869,14 @@ export type ValuationConclusion = z.infer<typeof valuationConclusionSchema>;
 export type ValuationOutput = z.infer<typeof valuationOutputSchema>;
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
 export type Review = z.infer<typeof reviewSchema>;
+export type ActiveAnswerRoute = z.infer<typeof activeAnswerRouteSchema>;
+export type ActiveAnswerConclusion = z.infer<
+  typeof activeAnswerConclusionSchema
+>;
+export type ActiveAnswerValidationWarning = z.infer<
+  typeof activeAnswerValidationWarningSchema
+>;
+export type ActiveAnswer = z.infer<typeof activeAnswerSchema>;
 export type RunMetadata = z.infer<typeof runMetadataSchema>;
 export type ReportSections = z.infer<typeof reportSectionsSchema>;
 export type Report = z.infer<typeof reportSchema>;

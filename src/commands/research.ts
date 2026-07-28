@@ -1,6 +1,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import {
+  composeActiveAnswer,
+  renderActiveAnswerMarkdown,
+  serializeActiveAnswerJson
+} from "../answers/answer.js";
+import type {
+  ActiveAnswerOutputPaths
+} from "../answers/answer.js";
 import type {
   ResearchCommand
 } from "../cli/args.js";
@@ -50,15 +58,18 @@ export interface ResearchRunResult {
   readonly input: string;
   readonly plan: string;
   readonly out: string;
-  readonly status: "completed" | "partial" | "blocked";
+  readonly status: "completed" | "partial";
   readonly runId: string;
   readonly reviewStatus: "passed" | "warnings" | "failed";
+  readonly answerMode: "supported" | "best-effort";
   readonly researchStopReason: string;
   readonly tasksExecuted: number;
   readonly outputs: ResearchOutputPaths;
 }
 
-export interface ResearchOutputPaths extends ReportOutputPaths {
+export interface ResearchOutputPaths
+  extends ReportOutputPaths,
+    ActiveAnswerOutputPaths {
   readonly enrichedEvidenceBundle: string;
   readonly researchLog: string;
 }
@@ -92,6 +103,7 @@ export async function runResearch(
     now: () => currentDate(options).toISOString()
   });
   const runtimeResult = adaptiveResult.finalAnalysis;
+  const activeAnswer = composeActiveAnswer(runtimeResult);
   const version = options.runtimeVersion ?? defaultTraceRuntimeVersion;
   const runId = deterministicRunId(runtimeResult, version);
   const completedAtDate = currentDate(options);
@@ -124,8 +136,11 @@ export async function runResearch(
     outputPaths: {
       jsonReport: outputPaths.jsonReport,
       markdownReport: outputPaths.markdownReport,
-      executionLog: outputPaths.executionLog
-    }
+      executionLog: outputPaths.executionLog,
+      activeAnswerJson: outputPaths.activeAnswerJson,
+      activeAnswerMarkdown: outputPaths.activeAnswerMarkdown
+    },
+    activeAnswer
   });
   const research = adaptiveResult.research;
 
@@ -163,7 +178,17 @@ export async function runResearch(
       serializeJson(research.bundle),
       "utf8"
     ),
-    writeFile(outputPaths.researchLog, serializeJson(researchLog), "utf8")
+    writeFile(outputPaths.researchLog, serializeJson(researchLog), "utf8"),
+    writeFile(
+      outputPaths.activeAnswerJson,
+      serializeActiveAnswerJson(activeAnswer),
+      "utf8"
+    ),
+    writeFile(
+      outputPaths.activeAnswerMarkdown,
+      renderActiveAnswerMarkdown(activeAnswer),
+      "utf8"
+    )
   ]);
 
   return {
@@ -172,13 +197,12 @@ export async function runResearch(
     plan: command.plan,
     out: command.out,
     status:
-      runtimeResult.review.status === "failed"
-        ? "blocked"
-        : research.remainingMissingInformation.length > 0
-          ? "partial"
-          : "completed",
+      research.remainingMissingInformation.length > 0
+        ? "partial"
+        : "completed",
     runId,
     reviewStatus: runtimeResult.review.status,
+    answerMode: activeAnswer.mode,
     researchStopReason: research.stopReason,
     tasksExecuted: research.tasksExecuted,
     outputs: outputPaths
@@ -209,6 +233,14 @@ function researchOutputPaths(outputDirectory: string): ResearchOutputPaths {
     jsonReport: join(outputDirectory, "report.json"),
     markdownReport: join(outputDirectory, "report.md"),
     executionLog: join(outputDirectory, "execution-log.json"),
+    activeAnswerJson: join(
+      outputDirectory,
+      "active-answer.json"
+    ),
+    activeAnswerMarkdown: join(
+      outputDirectory,
+      "active-answer.md"
+    ),
     enrichedEvidenceBundle: join(
       outputDirectory,
       "enriched-evidence-bundle.json"

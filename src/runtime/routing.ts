@@ -200,6 +200,49 @@ export function selectAnalysisRoute(ledger: EvidenceLedger): RoutingGateResult {
   };
 }
 
+export function selectBestEffortAnalysisRoute(
+  ledger: EvidenceLedger
+): Extract<RouteDecision, { status: "selected" }> | undefined {
+  const evidenceIds = sortedEvidenceIds(ledger.evidence);
+
+  if (evidenceIds.length === 0) {
+    return undefined;
+  }
+
+  const signals = buildRouteSignals(ledger.evidence);
+  const selectedRoute = chooseSelectedRoute(signals);
+  const candidates = buildSelectedDecisionCandidates(
+    selectedRoute,
+    signals,
+    evidenceIds
+  );
+  const selectedCandidate = candidates.find(
+    (candidate) => candidate.route === selectedRoute
+  );
+
+  if (
+    selectedCandidate === undefined ||
+    selectedCandidate.reasons.length === 0
+  ) {
+    return undefined;
+  }
+
+  const route = {
+    status: "selected",
+    selectedRoute,
+    selectedReasons: selectedCandidate.reasons,
+    candidates,
+    rejectedRoutes: candidates.filter(
+      (candidate) => candidate.status === "rejected"
+    )
+  } satisfies Extract<RouteDecision, { status: "selected" }>;
+
+  return routeDecisionSchema.parse(route) as Extract<
+    RouteDecision,
+    { status: "selected" }
+  >;
+}
+
 export function inferResearchRouteHint(
   ledger: EvidenceLedger
 ): ResearchRouteHint | undefined {

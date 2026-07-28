@@ -1,4 +1,5 @@
 import type {
+  ActiveAnswerRoute,
   MissingInformation,
   ValuationConclusion
 } from "../domain/schemas.js";
@@ -15,6 +16,12 @@ import type {
 import {
   runTraceAnalyzer
 } from "../runtime/analyzer.js";
+import {
+  countEligibleLedgerCohortSources
+} from "../runtime/cohort-prior.js";
+import {
+  selectBestEffortAnalysisRoute
+} from "../runtime/routing.js";
 import {
   runBoundedResearchLoop
 } from "./loop.js";
@@ -86,7 +93,8 @@ export function collectTraceMissingInformation(
     ...analysis.sufficiency.missingInformation,
     ...routeMissingInformation,
     ...valuationMissingInformation,
-    ...analysis.review.findings.flatMap((finding) => finding.missingInformation)
+    ...analysis.review.findings.flatMap((finding) => finding.missingInformation),
+    ...cohortPriorMissingInformation(analysis)
   ];
   const byId = new Map<string, MissingInformation>();
 
@@ -99,6 +107,58 @@ export function collectTraceMissingInformation(
   return [...byId.values()].sort((left, right) =>
     compareStrings(left.id, right.id)
   );
+}
+
+function cohortPriorMissingInformation(
+  analysis: ReportRuntimeResult
+): MissingInformation[] {
+  const hasConcludedRange = valuationConclusions(analysis).some(
+    (conclusion) => conclusion.status === "concluded"
+  );
+  const needsFallback =
+    analysis.sufficiency.status === "insufficient" || !hasConcludedRange;
+  const cohortRoute = workingCohortRoute(analysis);
+  const observedCohortSources = countEligibleLedgerCohortSources(
+    analysis.ledger,
+    cohortRoute
+  );
+
+  if (!needsFallback || observedCohortSources >= 3) {
+    return [];
+  }
+
+  return [
+    {
+      id: "missing-peer-cohort-prior",
+      topic: "Industry- and stage-comparable company valuation cohort",
+      description:
+        `Only ${String(observedCohortSources)} independent cutoff-eligible source(s) contain route- and stage-relevant peer or market company-valuation anchors. ` +
+        "TRACE should retrieve additional comparable financing observations or an attributed aggregate cohort.",
+      consequence:
+        "TRACE can still issue a broad source-backed prior, but more comparable observations would narrow the provisional headline range and improve cohort confidence.",
+      requiredFor: ["headline-valuation", "review"]
+    }
+  ];
+}
+
+function workingCohortRoute(
+  analysis: ReportRuntimeResult
+): ActiveAnswerRoute["route"] {
+  if (
+    analysis.route.status === "selected" &&
+    analysis.route.selectedRoute !== "insufficient-evidence"
+  ) {
+    return analysis.route.selectedRoute;
+  }
+
+  const provisional = selectBestEffortAnalysisRoute(
+    analysis.ledger
+  );
+
+  return provisional === undefined ||
+    provisional.selectedRoute === "insufficient-evidence"
+    ? "general-private-company"
+    : provisional.selectedRoute;
 }
 
 function valuationConclusions(

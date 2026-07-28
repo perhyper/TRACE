@@ -107,7 +107,9 @@ release.
   environment variable named by `apiKeyEnv`
 - Coverage: discovery of public HTTPS pages for a concrete
   missing-information gap; initial authoritative query, alias/query rewrite,
-  then source/evidence-type expansion
+  then source/evidence-type expansion. Cohort queries omit the target name,
+  use the inferred route and exact funding stage when available, and run only
+  after identity and route-defining gaps.
 - Evidence rule: titles and snippets are never ledger evidence. A selected URL
   must be reacquired, hashed, cutoff-checked, identity-scoped, and
   clause-attributed by the generic document connector.
@@ -118,7 +120,8 @@ release.
 - Implemented modules: bounded provider, three-stage planner, recovery lineage,
   public-HTTPS/domain filters, logging every URL actually submitted to document
   acquisition, using those URLs to populate bounded recovery exclusion lists,
-  and pinned document reacquisition
+  and pinned document reacquisition. Reacquired cohort pages are marked
+  `subjectRole=market`.
 
 ### Generic HTTPS document acquisition
 
@@ -137,12 +140,43 @@ release.
   document hashing, text/table chunks, metric-bound quantitative facts, target
   identity checks, clause-local target/market attribution, historical-cutoff
   rejection when an exact publication date is unavailable, and
-  failed-access/extraction records
+  failed-access/extraction records. The extractor recognizes explicit
+  company-valuation and employee-count constructions; amount raised is not a
+  valuation, ambiguous multi-money clauses are skipped, and explicit typed
+  currency/scale units take precedence over unrelated words in a sentence.
 - Authority rule: this generic connector cannot label a source as
   `audited-filing`, `regulatory-filing`, `government`, `legal-record`, or
   `market-data`.
   Dedicated providers or separately validated ingestion paths must establish
   those classes.
+
+## Versioned cohort-prior references
+
+The runtime stores only the following minimal attributed facts and source
+metadata. It does not cache or redistribute Carta pages or underlying
+customer-level data.
+
+| Source | Published | Stored use |
+| --- | --- | --- |
+| [2026 software benchmarks](https://carta.com/data/linkedin-vc-fundraising-benchmarks-2026/) | 2026-07-10 | Software seed through Series D headline medians from 1,000+ recent U.S. primary rounds |
+| [2025 software benchmarks](https://carta.com/data/linkedin-startup-valuations-seed-to-series-d-2025/) | 2025-04-28 | Pre-money software seed through Series D medians from 1,084 U.S. primary rounds |
+| [Q4 2025 early-stage benchmarks](https://carta.com/data/record-setting-valuations/) | 2026-03-05 | All-sector post-money seed and Series A medians |
+| [Q3 2024 fintech spotlight](https://carta.com/data/industry-spotlight-fintech-2024/) | 2024-12-19 | Fintech seed median and Series A band midpoint |
+| [Q3 2023 sector shifts](https://carta.com/data/vc-shifts-2023/) | 2023-12-19 | Exact biotech seed and Series B medians |
+| [2022 seed valuations](https://carta.com/data/seed-valuations-2022/) | 2023-03-07 | All-sector Q4 2022 seed median |
+
+The [Carta round-benchmarking methodology](https://carta.com/data/explore/round-benchmarking/series-b/)
+describes approximately 20,000 U.S. primary equity rounds since January 2021,
+with stage, sector, region, and time filters. Runtime constants are filtered by
+their publication date against the TRACE measurement date. The catalog is not
+a complete historical time series.
+
+Risks include Carta-customer selection, completed-financing survivorship,
+administrative lag, U.S. geography, market-cycle and AI concentration, and
+mixed pre-money/post-money/unspecified headline bases. One aggregate statistic
+is one TRACE anchor, not a claim about one independent company. These anchors
+support only a low-confidence active headline range and never enterprise
+value, total equity value, or security-level fair value.
 
 ## Planned provider candidates
 

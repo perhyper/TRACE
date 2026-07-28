@@ -238,7 +238,9 @@ function documentTask(
       kind: "document-url",
       url,
       sourceClass: "other",
-      subjectRole: "target"
+      subjectRole: parentTask.query["subjectRole"] === "market"
+        ? "market"
+        : "target"
     },
     budgetCost: 1,
     priority: parentTask.priority

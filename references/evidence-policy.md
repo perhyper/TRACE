@@ -1,6 +1,6 @@
 # Evidence policy
 
-Last reviewed: 2026-07-26
+Last reviewed: 2026-07-28
 
 Use this policy before accepting, normalizing, or reviewing TRACE evidence.
 It operationalizes the evidence requirements in `SKILL.md`,
@@ -45,6 +45,10 @@ Use the schema epistemic classes exactly as written:
 Every quantitative input must carry one of these labels. Unknown or unavailable
 inputs should create missing-information records, not silent defaults.
 
+For active cohort anchors, accept only `observed`, `extracted`, or
+`calculated` peer/market `company-valuation` facts. Do not admit `assumed`,
+`inferred`, or `unknown` values into cohort arithmetic.
+
 ## Required evidence fields
 
 Every evidence record must include a source URL, source title, retrieval date,
@@ -71,6 +75,12 @@ analysis and recorded as a cutoff warning. If the only available date is an
 effective date, use it for fact period alignment, not as proof that the source
 was available before the cutoff. Failed access and extraction attempts should
 remain in the ledger when supplied.
+
+The cohort engine rechecks record publication/effective dates and fact periods
+because an evidence ledger may also be constructed programmatically. It
+rejects a market/peer fact whose statement names the target legal entity or an
+alias, preventing a target valuation that was misclassified by a connector
+from re-entering as a comparable.
 
 ## Search snippets
 

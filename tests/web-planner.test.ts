@@ -63,6 +63,15 @@ const genericCoverageGap = {
   requiredFor: ["routing", "sufficiency"]
 } satisfies MissingInformation;
 
+const cohortGap = {
+  id: "missing-peer-cohort-prior",
+  topic: "Industry- and stage-comparable company valuation cohort",
+  description:
+    "Additional route- and stage-relevant peer valuation sources are required.",
+  consequence: "The broad prior remains highly uncertain.",
+  requiredFor: ["headline-valuation", "review"]
+} satisfies MissingInformation;
+
 function evidenceRecord(
   id: string,
   statement: string,
@@ -169,6 +178,59 @@ function failedExecution(
 }
 
 describe("autonomous web research planner", () => {
+  it("classifies the target before a target-free, stage-specific cohort search", () => {
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      })
+    );
+    const stageLedger = evidenceLedger([
+      evidenceRecord(
+        "software-stage",
+        "Example Systems provides Series C subscription SaaS software."
+      )
+    ]);
+    const firstTask = planner.plan(
+      context(
+        1,
+        [genericCoverageGap, cohortGap],
+        new Set(),
+        10,
+        [],
+        {
+          ledger: stageLedger,
+          remainingBudgetUnits: 12
+        }
+      )
+    )[0];
+    const cohortTask = planner.plan(
+      context(2, [cohortGap], new Set(), 10, [], {
+        ledger: stageLedger,
+        remainingBudgetUnits: 12
+      })
+    )[0];
+
+    expect(firstTask?.missingInformationId).toBe(
+      genericCoverageGap.id
+    );
+
+    if (cohortTask === undefined) {
+      throw new Error("Expected a cohort search task");
+    }
+
+    const query = braveWebSearchQuerySchema.parse(
+      cohortTask.query
+    );
+
+    expect(cohortTask.priority).toBe(92);
+    expect(query.intent).toBe("peer-cohort");
+    expect(query.subjectRole).toBe("market");
+    expect(query.query.toLowerCase()).toContain("software");
+    expect(query.query.toLowerCase()).toContain("series c");
+    expect(query.query).not.toContain(target.legalName);
+    expect(query.query).not.toContain('"Example"');
+  });
+
   it("emits three materially distinct bounded recovery stages and then stops", () => {
     const planner = createAutonomousWebPlanner(
       autonomousWebConfigSchema.parse({

@@ -425,6 +425,8 @@ function numericCandidates(
   const percentagePattern =
     /(?<value>-?\d+(?:\.\d+)?)\s*(?:%|percent(?:age)?(?:\s+points?)?)/giu;
   const multiplePattern = /(?<value>\d+(?:\.\d+)?)\s*[x×]\b/giu;
+  const employeePattern =
+    /(?:\b(?:employees?|headcount)\b\s*(?:(?:was|were|is|of|stood at|total(?:ed)?|:|=)\s*)?(?<after>\d+(?:\.\d+)?)|(?<before>\d+(?:\.\d+)?)\s+(?:employees?|staff members?|people)\b|\bteam of\s+(?<teamOf>\d+(?:\.\d+)?)\b|(?<personTeam>\d+(?:\.\d+)?)[ -]person team\b)/giu;
   const moneyPattern =
     /(?:(?<currencyBefore>USD|GBP|EUR|US\$|\$|£|€)\s*)?(?<value>\d+(?:\.\d+)?)\s*(?<scale>billions?|bn|b|millions?|mm|m|thousands?|000s|k)?\s*(?<currencyAfter>USD|GBP|EUR|US\$|\$|£|€)?/giu;
 
@@ -476,9 +478,12 @@ function numericCandidates(
   );
   const moneyMetric = moneyMetricForClause(clause);
 
-  const moneyMatch = moneyMatches.length === 1
-    ? moneyMatches[0]
-    : undefined;
+  const moneyMatch =
+    moneyMetric === "company-valuation"
+      ? closestMoneyMatchToValuation(normalized, moneyMatches)
+      : moneyMatches.length === 1
+        ? moneyMatches[0]
+        : undefined;
 
   if (moneyMatch !== undefined && moneyMetric !== undefined) {
     const match = moneyMatch;
@@ -501,7 +506,114 @@ function numericCandidates(
     }
   }
 
+  const employeeMatches = [...normalized.matchAll(employeePattern)];
+  const employeeMatch =
+    employeeMatches.length === 1 ? employeeMatches[0] : undefined;
+
+  if (employeeMatch !== undefined) {
+    const value = Number(
+      employeeMatch.groups?.["after"] ??
+        employeeMatch.groups?.["before"] ??
+        employeeMatch.groups?.["teamOf"] ??
+        employeeMatch.groups?.["personTeam"]
+    );
+
+    if (Number.isFinite(value) && value > 0) {
+      candidates.push({
+        value,
+        unit: "employees",
+        metric: "employee-count"
+      });
+    }
+  }
+
   return candidates;
+}
+
+function closestMoneyMatchToValuation(
+  clause: string,
+  moneyMatches: readonly RegExpMatchArray[]
+): RegExpMatchArray | undefined {
+  const change = /\bvaluation\b[^.]{0,80}\bfrom\b[^.]{0,60}\bto\b/iu.exec(
+    clause
+  );
+
+  if (change?.index !== undefined) {
+    const toIndex =
+      change.index + change[0].toLowerCase().lastIndexOf("to") + 2;
+    const changedValue = firstMoneyAfter(
+      moneyMatches,
+      toIndex,
+      40
+    );
+
+    if (changedValue !== undefined) {
+      return changedValue;
+    }
+  }
+
+  const afterValuePattern =
+    /\b(?:valued at|valuation\s+(?:of|at|was|is|reached|rose to|increased to)|(?:post[- ]money|pre[- ]money|headline|implied)\s+valuation\s+(?:of|at|was|is))\b/giu;
+
+  for (const match of clause.matchAll(afterValuePattern)) {
+    const selected = firstMoneyAfter(
+      moneyMatches,
+      match.index + match[0].length,
+      40
+    );
+
+    if (selected !== undefined) {
+      return selected;
+    }
+  }
+
+  const valuationIndexes = [
+    ...clause.matchAll(
+      /\b(?:post[- ]money|pre[- ]money|headline|implied)?\s*valuation\b/giu
+    )
+  ].map((match) => match.index);
+
+  for (const valuationIndex of valuationIndexes) {
+    const selected = lastMoneyBefore(
+      moneyMatches,
+      valuationIndex,
+      40
+    );
+
+    if (selected !== undefined) {
+      return selected;
+    }
+  }
+
+  return moneyMatches.length === 1 ? moneyMatches[0] : undefined;
+}
+
+function firstMoneyAfter(
+  moneyMatches: readonly RegExpMatchArray[],
+  index: number,
+  maximumGap: number
+): RegExpMatchArray | undefined {
+  return moneyMatches.find(
+    (match) =>
+      match.index !== undefined &&
+      match.index >= index &&
+      match.index - index <= maximumGap
+  );
+}
+
+function lastMoneyBefore(
+  moneyMatches: readonly RegExpMatchArray[],
+  index: number,
+  maximumGap: number
+): RegExpMatchArray | undefined {
+  return [...moneyMatches]
+    .reverse()
+    .find(
+      (match) =>
+        match.index !== undefined &&
+        match.index + match[0].length <= index &&
+        index - (match.index + match[0].length) <= maximumGap
+    );
 }
 
 const multipleMetrics = new Set<FactMetric>([
@@ -559,7 +671,14 @@ function multipleMetricForClause(clause: string): FactMetric | undefined {
 function moneyMetricForClause(clause: string): FactMetric | undefined {
   const metrics: FactMetric[] = [];
 
-  if (/\b(?:annual recurring revenue|arr)\b/iu.test(clause)) {
+  if (
+    /\b(?:post[- ]money|pre[- ]money|headline|implied)?\s*valuation\b|\bvalued at\b/iu.test(
+      clause
+    ) &&
+    !/\benterprise value\b/iu.test(clause)
+  ) {
+    metrics.push("company-valuation");
+  } else if (/\b(?:annual recurring revenue|arr)\b/iu.test(clause)) {
     metrics.push("annual-recurring-revenue");
   } else if (/\brevenue\b/iu.test(clause)) {
     metrics.push("revenue");

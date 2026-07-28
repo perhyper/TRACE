@@ -33,15 +33,94 @@ tests. It is not an execution-specific evidence ledger.
   document inputs and significant judgements; calibrate models to a recent
   investment only when appropriate; do not automatically treat that price as
   fair value; consider different share-class rights; backtest realized events;
-  retain professional judgement and accountability when AI is used
+  retain professional judgement and accountability when AI is used. Section
+  2.1 requires an estimate using one or more valuation techniques when no
+  active market exists. Section 2.5 warns against excessive caution despite
+  uncertainty. Section 5.18 says limited information does not remove the
+  valuation obligation and describes compensating information risk through a
+  higher required return and lower value. Sections 1.6 and 3.4 emphasize
+  consistent treatment and comparability by development stage, industry,
+  geography, size, risk, and growth. Section 3.5 says industry benchmarks are
+  generally more useful as a sanity check than as the main fair-value method.
 - Implementation consequence: transaction-age and quality checks, explicit
-  share-right visibility, method limitations, reviewer output, and backtest
-  records
+  share-right visibility, method limitations, reviewer output, backtest
+  records, and a low-confidence active-answer fallback that widens for missing
+  information without relabeling a cohort headline as verified fair value
 - Implemented locations: `references/valuation-policy.md`, valuation modules,
   review module, evaluation protocol
 - Limitation: the guidelines' legal terms restrict some reuse and translation;
   TRACE cites and operationalizes high-level principles without reproducing
   the document
+
+### Carta private-market cohort references
+
+- Methodology:
+  https://carta.com/data/explore/round-benchmarking/series-b/
+- Provider description: the interactive benchmark covers approximately
+  20,000 primary equity fundraising rounds completed by U.S. Carta cap-table
+  customers from January 2021 onward and supports stage, sector, region, and
+  time filters. Carta states that published customer studies are aggregated
+  and anonymized.
+- Adopted principle: industry and funding stage materially improve comparison
+  relevance; aggregate financing statistics can supply a broad market anchor
+  when target-specific inputs remain unavailable.
+- Implementation consequence: use only a minimal, versioned set of attributed
+  headline financing anchors; preserve publication-date cutoff, financing
+  basis, anchor list, and range policy; never redistribute the underlying
+  proprietary data.
+
+Versioned facts used by the active cohort policy:
+
+- Carta, “VC Startup Fundraising Benchmarks From 1000 Rounds,” published
+  2026-07-10:
+  https://carta.com/data/linkedin-vc-fundraising-benchmarks-2026/
+  More than 1,000 U.S. software primary rounds from the preceding six months,
+  excluding bridges and extensions; reported medians are USD 24.3M seed,
+  80M Series A, 191M Series B, 391M Series C, and 789M Series D.
+- Carta, “Startup Valuations From Seed to Series D Right Now,” published
+  2025-04-28:
+  https://carta.com/data/linkedin-startup-valuations-seed-to-series-d-2025/
+  1,084 U.S. software primary rounds from roughly the preceding six months,
+  excluding bridges and extensions; explicit pre-money medians are USD 15.2M,
+  48.9M, 115M, 254M, and 545M from seed through Series D.
+- Carta, “At early stages of VC, rising round sizes and record-breaking
+  valuations,” published 2026-03-05:
+  https://carta.com/data/record-setting-valuations/
+  Q4 2025 all-sector U.S. primary-round post-money medians are USD 24M seed
+  and 78.7M Series A.
+- Carta, “Industry spotlight: Fintech fundraising is trending up in 2024,”
+  published 2024-12-19:
+  https://carta.com/data/industry-spotlight-fintech-2024/
+  Q3 2024 fintech figures include USD 11.5M seed and a USD 49–50M Series A
+  band; TRACE records 49.5M only as the disclosed band midpoint.
+- Carta, “Five charts showing how VC funding has shifted by sector,” published
+  2023-12-19:
+  https://carta.com/data/vc-shifts-2023/
+  Q3 2023 exact biotech figures include USD 20.3M seed and 157.5M Series B.
+- Carta, “Seed valuations varied significantly by sector in 2022,” published
+  2023-03-07:
+  https://carta.com/data/seed-valuations-2022/
+  The article reports an all-sector Q4 2022 seed median of USD 14M.
+
+Reviewed but not encoded:
+
+- Carta, *Private Market Report Q1 2021*:
+  https://carta.com/wp-content/uploads/2021/05/Private-Market-Report-Q1-2021.pdf
+  The report documents an aggregated and anonymized sample of more than 19,000
+  companies and charts seed/Series A post-money valuation history. TRACE does
+  not hardcode approximate values read from the chart because exact
+  machine-readable point values are not supplied in the report text.
+
+Limitations: Carta is a proprietary, selected sample of U.S. companies using
+its cap-table product and completing financings. It is subject to selection,
+survivorship, reporting, administrative-lag, geography, and market-cycle bias.
+Some referenced headline figures are explicitly pre-money or post-money while
+others are described only as valuation. TRACE therefore treats them as
+heterogeneous company-level financing anchors, not enterprise value,
+security-level fair value, independent company observations, or an empirical
+confidence interval. IPEV does not make this fallback a compliant fair-value
+method; its benchmark caution is retained through low confidence and explicit
+limitations.
 
 ## Evidence and AI evaluation basis
 

@@ -11,9 +11,11 @@ Crack Planner and Implementer prompts.
   scoring.
 - Never turn a headline transaction valuation into enterprise value or
   security-level fair value without the required evidence.
-- Prefer an explicit partial result or abstention over an invented input.
+- Preserve explicit partial results and abstentions in the strict diagnostic,
+  but return a source-backed cohort range or conditional qualitative
+  active answer instead of a user-facing refusal. Never invent a
+  target-specific input.
 - Run the unit's listed verification and the aggregate check before declaring
   it ready.
 - Do not configure remotes, push, open pull requests, merge, or deploy.
 - Keep source PDFs, secrets, caches, and temporary output out of Git.
-

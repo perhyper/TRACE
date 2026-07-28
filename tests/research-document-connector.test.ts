@@ -292,6 +292,108 @@ describe("ResearchDocumentConnector", () => {
     });
   });
 
+  it("extracts a peer valuation separately from amount raised and scale context", async () => {
+    const connector = new ResearchDocumentConnector({
+      acquire: (inputUrl) =>
+        Promise.resolve({
+          sourceUrl: String(inputUrl),
+          finalUrl: String(inputUrl),
+          retrievedAt: context.now,
+          kind: "text",
+          contentType: "text/plain",
+          documentHash: {
+            algorithm: "sha256",
+            value:
+              "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            contentType: "text/plain",
+            byteLength: 160
+          },
+          titleCandidates: [
+            {
+              value: "Peer Alpha financing",
+              source: "url:path"
+            }
+          ],
+          publishedDateCandidates: [
+            {
+              value: "2025-11-15",
+              source: "test"
+            }
+          ],
+          normalizedText:
+            "Peer Alpha is a seed-stage SaaS company that raised USD 100 million at a USD 1 billion post-money valuation and has 120 employees. " +
+            "The team raised USD 20 million previously. Headcount grew 20 percent to 100. " +
+            "Peer Beta valuation rose from USD 1 billion to USD 2 billion.",
+          pageCount: 1,
+          tableTextCandidates: []
+        })
+    });
+    const result = await connector.execute(
+      researchTask({
+        kind: "document-url",
+        url: "https://example.com/peer-alpha.txt",
+        sourceClass: "news",
+        subjectRole: "market"
+      }),
+      context
+    );
+
+    expect(result.status).toBe("acquired");
+
+    if (result.status !== "acquired") {
+      throw new Error("Expected acquired peer financing evidence");
+    }
+
+    const typedFacts = result.sourceRecords.flatMap((record) =>
+      record.observedFacts.filter((fact) => fact.metric !== undefined)
+    );
+
+    expect(typedFacts).toContainEqual(
+      expect.objectContaining({
+        metric: "company-valuation",
+        subjectRole: "market",
+        value: 1,
+        unit: "USD billions"
+      })
+    );
+    expect(typedFacts).toContainEqual(
+      expect.objectContaining({
+        metric: "employee-count",
+        subjectRole: "market",
+        value: 120,
+        unit: "employees"
+      })
+    );
+    expect(
+      typedFacts.some(
+        (fact) =>
+          fact.metric === "company-valuation" &&
+          fact.value === 100
+      )
+    ).toBe(false);
+    expect(
+      typedFacts
+        .filter((fact) => fact.metric === "employee-count")
+        .map((fact) => fact.value)
+    ).toEqual([120]);
+    expect(typedFacts).toContainEqual(
+      expect.objectContaining({
+        statement:
+          "Peer Beta valuation rose from USD 1 billion to USD 2 billion.",
+        metric: "company-valuation",
+        value: 2,
+        unit: "USD billions"
+      })
+    );
+    expect(
+      typedFacts.some(
+        (fact) =>
+          fact.statement.startsWith("Peer Beta valuation") &&
+          fact.value === 1
+      )
+    ).toBe(false);
+  });
+
   it("uses explicit task metadata and preserves post-cutoff dates for loop normalization", async () => {
     const fetchMock = mockFetch(
       () =>

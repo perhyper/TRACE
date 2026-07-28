@@ -1,6 +1,6 @@
 # Contest requirements and acceptance criteria
 
-Last reviewed: 2026-07-26
+Last reviewed: 2026-07-28
 
 ## Authority boundary
 
@@ -50,7 +50,7 @@ binding project targets unless later evidence supports a documented change.
 | P-01 | A run fixes a legal entity and measurement date before analysis. | Integration test and run JSON |
 | P-02 | Every material claim is linked to an evidence ID with source class, epistemic status, retrieval time, and source URL. | Schema test and report audit |
 | P-03 | Repeated citations of one originating release are not counted as independent evidence. | Deduplication test |
-| P-04 | Sufficiency is scored before valuation and can produce `insufficient-evidence` or `abstain`. | Sparse fixture |
+| P-04 | Sufficiency is scored before valuation; the strict diagnostic can produce `insufficient-evidence` or field-level abstention without suppressing the active answer. | Sparse fixture |
 | P-05 | Routing records the selected path and reasons without using the desired conclusion as an input. | Route snapshot test |
 | P-06 | Currency, unit, period, valuation arithmetic, and scenario calculations are deterministic and unit tested. | Unit tests |
 | P-07 | Headline valuation, enterprise value, total equity value, and security-level value are distinct fields. | Runtime schema test |
@@ -59,6 +59,9 @@ binding project targets unless later evidence supports a documented change.
 | P-10 | Markdown and machine-readable JSON are emitted from the same validated result. | End-to-end test |
 | P-11 | The first public-data case runs without manual edits after input preparation and preserves a source hash and run metadata. | Clean local run |
 | P-12 | The primary benchmark metric is evidence-supported claim precision; baseline and Trace outputs use the same evidence cutoff. | Evaluation protocol and scorer |
+| P-13 | Sparse and fully cutoff-excluded inputs still produce `trace.answer.v1` with `status: answered`, while strict abstentions and reviewer failures remain visible. | Active-answer integration tests |
+| P-14 | Cohort anchors are cutoff-eligible, provenance-linked, route/stage screened, and restricted to headline valuation. | Cohort engine and schema tests |
+| P-15 | The execution log records active-answer paths and a deterministic active-answer hash. | Reporting integration test |
 
 ## Internal benchmark status
 

@@ -1,6 +1,6 @@
 # Report schema policy
 
-Last reviewed: 2026-07-26
+Last reviewed: 2026-07-28
 
 Use this policy before composing or reviewing TRACE Markdown and JSON reports.
 It aligns with `src/domain/schemas.ts`, `SKILL.md`,
@@ -21,6 +21,39 @@ The machine-readable report must validate as `trace.report.v1` and include:
   counterarguments, missing information, and next diligence questions;
 - run metadata, including run ID, runtime version, command, measurement date,
   timestamps when available, input/output paths when available, and warnings.
+
+This strict contract deliberately retains insufficiency, route abstention,
+field-level abstention, and reviewer failures. It is the audit and regression
+surface, not a user-facing refusal.
+
+## Active-answer contract
+
+Every analyze or research run must also validate and write
+`trace.answer.v1`. It includes:
+
+- policy version, company identity, and measurement date;
+- literal `status: answered`;
+- `mode: supported | best-effort`;
+- a working route with `verified`, `provisional`, or `fallback` basis;
+- exactly one conclusion for each of the four value fields, using
+  `verified-range`, `provisional-range`, `cohort-range`, or `qualitative`;
+- confidence rationale and the strict evidence-coverage score;
+- explicit assumptions, unresolved deterministic validation warnings, and
+  remaining missing information.
+
+A cohort range is schema-restricted to `headline-valuation`. Each anchor has
+exactly one provenance path: ledger `evidenceId` plus `factId`, or an external
+`sourceReferenceId`. External publication dates may not postdate the answer's
+measurement date. `anchorCount` equals the number of listed anchor
+observations or aggregate statistics; it does not claim that many distinct
+underlying companies.
+
+The execution log records both active-answer output paths and a deterministic
+hash of the validated active answer. Analyze command status is `completed`
+when artifacts are written. Research status is `completed` or `partial`
+according to remaining research gaps. Reviewer failure remains separately
+visible as `reviewStatus` and active-answer warnings; it does not suppress the
+answer.
 
 ## Required Markdown sections
 
@@ -58,5 +91,7 @@ official materials.
 
 Conflicts, counterarguments, and missing data are first-class sections, not
 appendix afterthoughts. If a gap blocks enterprise value, total equity value, or
-security-level fair value, the report should abstain for that field and name
-the missing evidence needed to proceed.
+security-level fair value, the strict report should abstain for that field and
+name the missing evidence needed to proceed. The active answer maps that field
+to a conditional qualitative conclusion while preserving the same gap and
+review finding.

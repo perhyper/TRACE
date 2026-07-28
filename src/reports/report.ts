@@ -5,6 +5,7 @@ import {
   reportSchema
 } from "../domain/schemas.js";
 import type {
+  ActiveAnswer,
   EvidenceRecord,
   ExecutionLog,
   MissingInformation,
@@ -40,10 +41,16 @@ export interface ReportOutputPaths {
   readonly executionLog: string;
 }
 
+export interface ExecutionLogOutputPaths extends ReportOutputPaths {
+  readonly activeAnswerJson?: string;
+  readonly activeAnswerMarkdown?: string;
+}
+
 export interface ExecutionLogInput extends ReportRuntimeResult {
   readonly run: RunMetadata;
   readonly inputPath: string;
-  readonly outputPaths: ReportOutputPaths;
+  readonly outputPaths: ExecutionLogOutputPaths;
+  readonly activeAnswer?: ActiveAnswer;
 }
 
 const authorityBoundaryLimitation =
@@ -82,7 +89,10 @@ export function composeExecutionLog(input: ExecutionLogInput): ExecutionLog {
     reviewerFindings: input.review.findings,
     deterministicIdentifiers: {
       evidenceLedgerHash: hashStable(input.ledger),
-      runtimeResultHash: runtimeResultHash(input, input.run.runtimeVersion)
+      runtimeResultHash: runtimeResultHash(input, input.run.runtimeVersion),
+      ...(input.activeAnswer === undefined
+        ? {}
+        : { activeAnswerHash: hashStable(input.activeAnswer) })
     }
   });
 }

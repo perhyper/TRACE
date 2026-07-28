@@ -4,6 +4,9 @@ TRACE is an evidence-first agent for screening private companies. It resolves
 the company and measurement date, records public evidence in a structured
 ledger, chooses an analysis route from data sufficiency and company
 characteristics, and produces a reviewable Markdown and JSON result.
+The strict result remains a regression and audit surface. A separate active
+answer always returns the best available supported, provisional, cohort, or
+qualitative conclusion while retaining validation warnings.
 
 The current local evaluation surface has two parts: a non-scored Revolut demo
 slice and a frozen internal product-validation benchmark. The benchmark is an
@@ -19,6 +22,11 @@ fair-value conclusion.
 - The product runtime now executes sector-specific valuation plug-ins for
   financial services, SaaS, marketplaces, biotech rNPV, asset-based
   businesses, recent transactions, and a general private-company fallback.
+- Sparse inputs now hand off to a cutoff-aware cohort-prior engine. It
+  classifies the working industry route and funding stage, prefers relevant
+  peer/market valuation observations, falls back to versioned public aggregate
+  anchors, and emits a deliberately wide headline-only range at low
+  confidence.
 - `trace research` runs a bounded, gap-driven acquisition loop over
   provenance-preserving HTTPS documents, SEC EDGAR company facts, and exact
   ClinicalTrials.gov studies, then recomputes routing, valuation, and review.
@@ -83,7 +91,9 @@ Every source also has a `subjectRole` of `target`, `peer`, or `market`
 (`target` by default). Target-role connectors fail closed when the SEC entity,
 trial sponsor, or document identity does not match the resolved company.
 Peer/market facts remain available as context but cannot be consumed as target
-operating metrics. For generic target documents, a quantitative or qualitative
+operating metrics. A typed peer/market `company-valuation` may be used only as
+a provenance-linked cohort anchor for the active headline answer. For generic
+target documents, a quantitative or qualitative
 fact is target-scoped only when the same extracted clause names the target
 legal entity or an alias; other clauses remain market context. A document
 retrieved after a historical measurement date also needs an exact declared or
@@ -145,6 +155,10 @@ expansion. Each recovery must name its parent, strategy, and attempt number and
 must have a different fingerprint. Independent preconfigured sources remain
 valid alternatives. Provider credentials, network failures, and rate limits
 do not trigger cosmetic query changes.
+When strict sufficiency is low, a dedicated cohort gap is scheduled after
+entity and route-defining gaps. Its target-free queries use the inferred route
+and exact funding stage where available; reacquired results are marked
+`market`, not `target`.
 Changing only the recovery stage, result count, credential-variable name, or
 excluded-URL bookkeeping does not count as a rewritten natural-language query.
 The loop also has hard task deadlines, exception-to-failure conversion,
@@ -158,10 +172,14 @@ The autonomous example plan is
 credential through the local secret/environment mechanism; never commit an API
 key.
 
-Outputs are `report.json`, `report.md`, `execution-log.json`,
-`enriched-evidence-bundle.json`, and `research-log.json`. Command status is
-`completed` only when no required gaps remain, `partial` when a valid report
-still contains unresolved gaps, and `blocked` when the reviewer fails.
+Both commands write the strict diagnostic pair `report.json` / `report.md` and
+the user-facing pair `active-answer.json` / `active-answer.md`, plus
+`execution-log.json`. Research additionally writes
+`enriched-evidence-bundle.json` and `research-log.json`. Analyze status is
+`completed` when artifacts are written. Research status is `completed` only
+when no required gaps remain and otherwise `partial`. Reviewer failures remain
+visible in `reviewStatus` and the active answer warnings; they no longer turn
+the command into a refusal.
 
 ## Local Reproduction
 

@@ -119,6 +119,12 @@ export function runTraceFull(options: BenchmarkTraceFullRunOptions): BenchmarkRu
   const runtimeVersion = options.runtimeVersion ?? defaultTraceRuntimeVersion;
 
   try {
+    if (input.evidenceLedger.evidence.length === 0) {
+      throw new Error(
+        "TRACE Full benchmark input requires at least one evidence record"
+      );
+    }
+
     const timing = deterministicTiming(input, "completed");
     const runtimeResult = runTraceAnalyzer(input.evidenceLedger);
     const run = buildRunMetadata(input, options.runId, runtimeVersion, timing);

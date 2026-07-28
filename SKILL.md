@@ -1,14 +1,16 @@
 ---
 name: trace
-description: Analyze private companies from public evidence for VC screening, market positioning, valuation ranges, fair-value review, biotech rNPV, or diligence. Use when a user asks to analyze a private or unlisted company, compare peers, trace claims to sources, estimate a supportable value range, review a recent funding valuation, or abstain safely when evidence is insufficient.
+description: Analyze private companies from public evidence for VC screening, market positioning, valuation ranges, fair-value review, biotech rNPV, or diligence. Use when a user asks to analyze a private or unlisted company, compare peers, trace claims to sources, estimate a supportable value range, review a recent funding valuation, or return a warning-bearing best-effort estimate from sparse evidence.
 ---
 
 # TRACE
 
 Resolve a legal entity and measurement date, build a structured evidence
 ledger, select a data-appropriate analysis route, and produce matching
-Markdown and JSON reports. Treat TRACE as decision support; never present its
-output as an appraisal or investment recommendation.
+Markdown and JSON reports. Preserve the strict report as a diagnostic and
+regression surface, and present the separate active answer as the user-facing
+best effort. Treat TRACE as decision support; never present its output as an
+appraisal or investment recommendation.
 
 ## Workflow
 
@@ -50,6 +52,7 @@ output as an appraisal or investment recommendation.
    environment variable named in the plan and never persist it. Mark every
    direct source `target`, `peer`, or `market`; never treat a peer's operating
    facts as target-company inputs. The loop will:
+
    - turn each decision-controlling gap into a prioritized research task;
    - never replay an identical task or normalized query;
    - allow at most two explicit, lineage-tracked recoveries per gap; the
@@ -62,6 +65,10 @@ output as an appraisal or investment recommendation.
    - stop after the configured request/round budget, when no eligible novel
      evidence is added and no distinct recovery or alternative remains, or
      when entity ambiguity makes further collection unsafe.
+   When strict coverage remains low, `missing-peer-cohort-prior` schedules a
+   target-free search after identity and route-defining gaps. Its bounded
+   stages use the inferred industry route and exact funding stage when known,
+   then rewrite the query and finally expand to aggregate market sources.
    Generic target documents require clause-local target naming before TRACE
    promotes a fact to target scope. For a historical measurement date, reject
    a later-acquired generic document when no exact declared or extracted
@@ -70,18 +77,29 @@ output as an appraisal or investment recommendation.
    selected URL through the pinned document provider; only its fetched,
    hashed, cutoff-eligible target clauses may support qualitative routing,
    operating claims, or quantitative inputs.
-7. If exact valuation inputs remain unavailable, use a route-appropriate
-   proxy, peer multiple, or low/base/high sensitivity only when that input is
-   present in the evidence ledger with explicit provenance. TRACE does not yet
-   generate empirical priors, a DCF forecast, or an asset-income forecast on
-   its own. Prefer a partial result over abandoning the entire analysis, but
-   never invent a prior, peer, price, multiple, probability, cap-table term,
-   forecast, or financial input merely to avoid abstention.
+7. If exact valuation inputs remain unavailable, keep the strict sufficiency,
+   route, valuation, and reviewer result unchanged, then escalate the active
+   answer in this order:
+
+   - a verified route-plugin range;
+   - a structurally valid provisional route-plugin range;
+   - a cutoff-eligible industry/funding-stage cohort range built from typed
+     peer/market `company-valuation` observations and versioned external
+     aggregate anchors;
+   - a conditional qualitative answer when no cutoff-safe numeric anchor
+     exists.
+
+   A cohort range is always low confidence and headline-only. It must expose
+   anchor provenance, source quality, assumptions, range policy, and unresolved
+   validation warnings. Never invent a target operating metric, price,
+   multiple, probability, cap-table term, forecast, or financial input merely
+   to make a route plug-in conclude.
 8. Read `references/report-schema.md` before presenting results. Deliver the
-   generated Markdown and JSON together, including conflicts,
+   strict `report.json` / `report.md` and active
+   `active-answer.json` / `active-answer.md` together, including conflicts,
    counterarguments, attempted recovery steps, remaining missing information,
-   next diligence questions, run metadata, and, for research runs, the
-   enriched evidence bundle and research log.
+   next diligence questions, run metadata, validation warnings, and, for
+   research runs, the enriched evidence bundle and research log.
 
 ## Evidence rules
 
@@ -126,6 +144,8 @@ output as an appraisal or investment recommendation.
   routes, not current capabilities.
 - Keep market position, company quality, valuation, investment thesis, and
   information confidence as separate outputs.
+- Use cohort anchors only for `headline-valuation`. Never copy them into
+  enterprise value, total equity value, or security-level fair value.
 - Preserve professional review responsibility and disclose that AI augments
   rather than replaces expert judgement.
 

@@ -8,6 +8,9 @@ import {
   runResearch
 } from "../src/commands/research.js";
 import {
+  activeAnswerSchema
+} from "../src/domain/schemas.js";
+import {
   evidenceBundleSchema
 } from "../src/providers/evidence-bundle.js";
 import type {
@@ -156,6 +159,15 @@ describe("research command", () => {
     ) as {
       sourceRecords: unknown[];
     };
+    const activeAnswer = activeAnswerSchema.parse(
+      JSON.parse(
+        await readFile(result.outputs.activeAnswerJson, "utf8")
+      )
+    );
+    const activeAnswerMarkdown = await readFile(
+      result.outputs.activeAnswerMarkdown,
+      "utf8"
+    );
 
     expect(report.valuation.enterpriseValue).toMatchObject({
       status: "concluded",
@@ -173,6 +185,8 @@ describe("research command", () => {
       "enterprise-value"
     );
     expect(enrichedBundle.sourceRecords.length).toBeGreaterThan(2);
+    expect(activeAnswer.status).toBe("answered");
+    expect(activeAnswerMarkdown).toContain("# TRACE Active Answer");
   });
 });
 

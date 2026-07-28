@@ -6,13 +6,16 @@ Use this policy when selecting an analysis route. It complements
 `references/evidence-policy.md`, `references/research-basis.md`, and
 `eval/evaluation-protocol.md`.
 
-## Sufficiency first
+## Sufficiency first in the strict diagnostic
 
 Score sufficiency before valuation. The router must decide whether the evidence
 can support entity resolution, route selection, and the requested decision mode
 without using a desired valuation conclusion as an input. Sparse or conflicting
 evidence should select `insufficient-evidence` or abstain rather than force a
-route.
+route in `trace.report.v1`. That strict result remains the regression oracle.
+The active-answer layer may derive a provisional working route for research
+and cohort selection, but it must label the basis and may not overwrite the
+strict route decision.
 
 A route decision must record:
 
@@ -34,7 +37,9 @@ supported. `general-private-company` is the operating fallback.
 Typed facts carry a `subjectRole`. Only unscoped legacy facts and
 `subjectRole=target` may establish the target's business model or supply its
 operating metrics. `peer` and `market` facts may supply compatible comparison
-context but must not be substituted for target facts.
+context but must not be substituted for target facts. A typed peer/market
+`company-valuation` may support only the active headline cohort prior and must
+retain fact- and source-level provenance.
 
 ## Period selection and alignment
 
@@ -138,8 +143,17 @@ total equity value.
 When identity, eligible evidence, route-defining facts, or operating coverage
 fails the sufficiency gate, return an abstained route with explicit gaps.
 `trace research` may then try distinct configured sources within its round,
-task, cost, document, record, and time limits. Exhausting those sources yields
-a partial result, not a fabricated route or input.
+task, cost, document, record, and time limits. It prioritizes identity and
+route-defining gaps before a target-free, route- and stage-specific cohort
+search.
+
+After research stops, the strict route remains abstained. The active-answer
+layer hands off to a provisional route plug-in and then to the cohort-prior
+engine. If a cutoff-safe anchor exists, it returns a wide, low-confidence
+headline range; otherwise it returns a conditional qualitative answer. It
+never fabricates a target operating input, and it never copies a cohort
+headline into enterprise value, total equity value, or security-level fair
+value.
 
 ## Rejected-route hygiene
 

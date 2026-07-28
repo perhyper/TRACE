@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { runAnalyze } from "../src/commands/analyze.js";
 import {
+  activeAnswerSchema,
   executionLogSchema,
   reportSchema
 } from "../src/domain/schemas.js";
@@ -235,6 +236,13 @@ describe("reviewer and report composer", () => {
       const executionLog = executionLogSchema.parse(
         JSON.parse(await readFile(result.outputs.executionLog, "utf8"))
       );
+      const activeAnswer = activeAnswerSchema.parse(
+        JSON.parse(await readFile(result.outputs.activeAnswerJson, "utf8"))
+      );
+      const activeAnswerMarkdown = await readFile(
+        result.outputs.activeAnswerMarkdown,
+        "utf8"
+      );
 
       expect(report.schemaVersion).toBe("trace.report.v1");
       expect(report.decisionMode).toBe("valuation-review");
@@ -275,11 +283,25 @@ describe("reviewer and report composer", () => {
       expect(markdown).toContain("TRACE output is decision support");
 
       expect(executionLog.runId).toBe(report.run.runId);
-      expect(executionLog.outputPaths).toEqual(result.outputs);
+      expect(executionLog.outputPaths).toEqual({
+        jsonReport: result.outputs.jsonReport,
+        markdownReport: result.outputs.markdownReport,
+        executionLog: result.outputs.executionLog,
+        activeAnswerJson: result.outputs.activeAnswerJson,
+        activeAnswerMarkdown: result.outputs.activeAnswerMarkdown
+      });
       expect(executionLog.validationWarnings).toEqual(report.run.warnings);
       expect(executionLog.reviewerFindings).toEqual(report.review.findings);
       expect(executionLog.deterministicIdentifiers.evidenceLedgerHash).toMatch(/^[a-f0-9]{64}$/u);
       expect(executionLog.deterministicIdentifiers.runtimeResultHash).toMatch(/^[a-f0-9]{64}$/u);
+      expect(executionLog.deterministicIdentifiers.activeAnswerHash).toMatch(
+        /^[a-f0-9]{64}$/u
+      );
+      expect(activeAnswer.status).toBe("answered");
+      expect(activeAnswer.route.basis).toBe("verified");
+      expect(activeAnswer.conclusions[0]?.support).toBe("verified-range");
+      expect(activeAnswerMarkdown).toContain("# TRACE Active Answer");
+      expect(activeAnswerMarkdown).toContain("Validation failures lower confidence");
     }));
 
   it("keeps repeated output byte-identical when inputs and volatile clock values are fixed", async () =>
@@ -299,12 +321,26 @@ describe("reviewer and report composer", () => {
       const firstJson = await readFile(firstResult.outputs.jsonReport, "utf8");
       const firstMarkdown = await readFile(firstResult.outputs.markdownReport, "utf8");
       const firstLog = await readFile(firstResult.outputs.executionLog, "utf8");
+      const firstActiveAnswerJson = await readFile(
+        firstResult.outputs.activeAnswerJson,
+        "utf8"
+      );
+      const firstActiveAnswerMarkdown = await readFile(
+        firstResult.outputs.activeAnswerMarkdown,
+        "utf8"
+      );
       const secondResult = await runAnalyze(command, options);
 
       expect(secondResult.runId).toBe(firstResult.runId);
       expect(await readFile(secondResult.outputs.jsonReport, "utf8")).toBe(firstJson);
       expect(await readFile(secondResult.outputs.markdownReport, "utf8")).toBe(firstMarkdown);
       expect(await readFile(secondResult.outputs.executionLog, "utf8")).toBe(firstLog);
+      expect(
+        await readFile(secondResult.outputs.activeAnswerJson, "utf8")
+      ).toBe(firstActiveAnswerJson);
+      expect(
+        await readFile(secondResult.outputs.activeAnswerMarkdown, "utf8")
+      ).toBe(firstActiveAnswerMarkdown);
     }));
 
   it("keeps valuation abstained when the sufficiency gate abstains from route selection", async () =>
@@ -325,6 +361,9 @@ describe("reviewer and report composer", () => {
       const report = reportSchema.parse(
         JSON.parse(await readFile(result.outputs.jsonReport, "utf8"))
       );
+      const activeAnswer = activeAnswerSchema.parse(
+        JSON.parse(await readFile(result.outputs.activeAnswerJson, "utf8"))
+      );
 
       expect(report.route.status).toBe("abstained");
       expect(report.valuation.headlineValuation.status).toBe("abstained");
@@ -335,5 +374,9 @@ describe("reviewer and report composer", () => {
         severity: "pass",
         category: "route"
       });
+      expect(activeAnswer.status).toBe("answered");
+      expect(activeAnswer.mode).toBe("best-effort");
+      expect(activeAnswer.conclusions[0]?.support).toBe("cohort-range");
+      expect(activeAnswer.confidence.level).toBe("low");
     }));
 });

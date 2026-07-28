@@ -1,6 +1,14 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import {
+  composeActiveAnswer,
+  renderActiveAnswerMarkdown,
+  serializeActiveAnswerJson
+} from "../answers/answer.js";
+import type {
+  ActiveAnswerOutputPaths
+} from "../answers/answer.js";
 import type { AnalyzeCommand } from "../cli/args.js";
 import { runMetadataSchema } from "../domain/schemas.js";
 import {
@@ -31,11 +39,16 @@ export interface AnalyzeRunResult {
   readonly command: "analyze";
   readonly input: string;
   readonly out: string;
-  readonly status: "completed" | "blocked";
+  readonly status: "completed";
   readonly runId: string;
   readonly reviewStatus: "passed" | "warnings" | "failed";
-  readonly outputs: ReportOutputPaths;
+  readonly answerMode: "supported" | "best-effort";
+  readonly outputs: AnalyzeOutputPaths;
 }
+
+export interface AnalyzeOutputPaths
+  extends ReportOutputPaths,
+    ActiveAnswerOutputPaths {}
 
 export async function runAnalyze(
   command: AnalyzeCommand,
@@ -48,6 +61,7 @@ export async function runAnalyze(
   const runId = deterministicRunId(runtimeResult, version);
   const completedAtDate = currentDate(options);
   const outputPaths = reportOutputPaths(command.out);
+  const activeAnswer = composeActiveAnswer(runtimeResult);
   const run = runMetadataSchema.parse({
     runId,
     runtimeVersion: version,
@@ -68,21 +82,43 @@ export async function runAnalyze(
     ...runtimeResult,
     run,
     inputPath: command.input,
-    outputPaths
+    outputPaths,
+    activeAnswer
   });
 
   await mkdir(command.out, { recursive: true });
-  await writeFile(outputPaths.jsonReport, serializeReportJson(report), "utf8");
-  await writeFile(outputPaths.markdownReport, renderMarkdownReport(report), "utf8");
-  await writeFile(outputPaths.executionLog, serializeExecutionLog(executionLog), "utf8");
+  await Promise.all([
+    writeFile(outputPaths.jsonReport, serializeReportJson(report), "utf8"),
+    writeFile(
+      outputPaths.markdownReport,
+      renderMarkdownReport(report),
+      "utf8"
+    ),
+    writeFile(
+      outputPaths.executionLog,
+      serializeExecutionLog(executionLog),
+      "utf8"
+    ),
+    writeFile(
+      outputPaths.activeAnswerJson,
+      serializeActiveAnswerJson(activeAnswer),
+      "utf8"
+    ),
+    writeFile(
+      outputPaths.activeAnswerMarkdown,
+      renderActiveAnswerMarkdown(activeAnswer),
+      "utf8"
+    )
+  ]);
 
   return {
     command: command.command,
     input: command.input,
     out: command.out,
-    status: runtimeResult.review.status === "failed" ? "blocked" : "completed",
+    status: "completed",
     runId,
     reviewStatus: runtimeResult.review.status,
+    answerMode: activeAnswer.mode,
     outputs: outputPaths
   };
 }
@@ -91,11 +127,16 @@ function currentDate(options: AnalyzeRunOptions): Date {
   return options.now?.() ?? new Date();
 }
 
-function reportOutputPaths(outputDirectory: string): ReportOutputPaths {
+function reportOutputPaths(outputDirectory: string): AnalyzeOutputPaths {
   return {
     jsonReport: join(outputDirectory, "report.json"),
     markdownReport: join(outputDirectory, "report.md"),
-    executionLog: join(outputDirectory, "execution-log.json")
+    executionLog: join(outputDirectory, "execution-log.json"),
+    activeAnswerJson: join(outputDirectory, "active-answer.json"),
+    activeAnswerMarkdown: join(
+      outputDirectory,
+      "active-answer.md"
+    )
   };
 }
 
