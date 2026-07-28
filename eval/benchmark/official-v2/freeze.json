@@ -2,8 +2,8 @@
   "schemaVersion": "trace.official-benchmark-freeze.v1",
   "benchmarkId": "trace-internal-finqa-2026-07-28-v1",
   "status": "frozen-before-registered-generation",
-  "definitionCommit": "fb6dd0af1017bb5c9077b1972bec13b2c8a3e67d",
-  "definitionTree": "41c143753f0490527e00b0660d32035dc7ce6791",
+  "definitionCommit": "bc89ee6d63a0bfdaa2ce79aca0a8ed933f011d8d",
+  "definitionTree": "2f50c6ac124c51a59c75d8bb053cd9224917f4f4",
   "freezeManifestPath": "eval/benchmark/official-v2/freeze.json",
   "finQaConfigPath": "eval/benchmark/official-v2/finqa-config.json",
   "preregistrationPath": "eval/benchmark/official-v2/preregistration.md",
@@ -25,7 +25,7 @@
     "tsconfig.json"
   ],
   "frozenFileCount": 120,
-  "frozenPathSetSha256": "b5607c803e2f96ab3dd198e3ffee4341d3bc3a9c0a56a98a63b92e2331793fa5",
+  "frozenPathSetSha256": "95f08a564434d188dfb82324e7811bad4b597cf42a137969254fd4c22b7ba67e",
   "allowedHeadDelta": [
     "eval/benchmark/official-v2/freeze.json"
   ],
