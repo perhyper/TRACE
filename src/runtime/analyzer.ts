@@ -9,8 +9,8 @@ import type {
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
 import type { ReportRuntimeResult } from "../reports/report.js";
 import { reviewRuntimeResult } from "./reviewer.js";
+import { valueWithRoutePlugin } from "./routes/registry.js";
 import { selectAnalysisRoute } from "./routing.js";
-import { valueFromRecentSecondaryTransaction } from "./valuation.js";
 
 export const defaultTraceRuntimeVersion = "0.1.0";
 
@@ -18,7 +18,7 @@ export function runTraceAnalyzer(ledger: EvidenceLedger): ReportRuntimeResult {
   const routeResult = selectAnalysisRoute(ledger);
   const valuation =
     routeResult.route.status === "selected"
-      ? valueFromRecentSecondaryTransaction(ledger, routeResult.route.selectedRoute)
+      ? valueWithRoutePlugin(ledger, routeResult.route.selectedRoute)
       : abstainValuationForRouteAbstention(routeResult.route);
 
   return {

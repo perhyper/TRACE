@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 
 import { CliUsageError, parseTraceArgs, usage } from "./cli/args.js";
 import { runAnalyze } from "./commands/analyze.js";
+import { runResearch } from "./commands/research.js";
 import { runBenchmark } from "./commands/benchmark.js";
 import { runBenchmarkFinQa } from "./commands/benchmark-finqa.js";
 import { runBenchmarkFinQaLlm } from "./commands/benchmark-finqa-llm.js";
@@ -35,6 +36,8 @@ async function runTraceCommand(command: ReturnType<typeof parseTraceArgs>) {
   switch (command.command) {
     case "analyze":
       return runAnalyze(command);
+    case "research":
+      return runResearch(command);
     case "validate-benchmark-manifest":
       return runValidateBenchmarkManifest(command);
     case "validate-benchmark-freeze":

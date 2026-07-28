@@ -16,6 +16,12 @@ fair-value conclusion.
 
 ## Status
 
+- The product runtime now executes sector-specific valuation plug-ins for
+  financial services, SaaS, marketplaces, biotech rNPV, asset-based
+  businesses, recent transactions, and a general private-company fallback.
+- `trace research` runs a bounded, gap-driven acquisition loop over
+  provenance-preserving HTTPS documents, SEC EDGAR company facts, and exact
+  ClinicalTrials.gov studies, then recomputes routing, valuation, and review.
 - Research policy and the first evaluation protocol are recorded under
   `references/` and `eval/`.
 - The internal benchmark manifest is frozen as
@@ -37,6 +43,96 @@ fair-value conclusion.
 - The public source remote is configured; no deployment is configured.
 - Source PDFs, cached pages, secrets, scratch downloads, deployment files, and
   external-account artifacts must stay out of Git.
+
+## Product Research Runtime
+
+`trace analyze` evaluates an existing evidence bundle once. `trace research`
+adds a bounded evidence-expansion phase before returning the final report:
+
+```bash
+npm run trace -- research \
+  --input <evidence-bundle.json> \
+  --plan <research-plan.json> \
+  --out <output-directory>
+```
+
+Research plans use `trace.research-plan.v1`. Each source is explicit and
+auditable; TRACE does not silently search or train on a locked evaluation set.
+The implemented source kinds are:
+
+- `document-url`: an HTTPS HTML, JSON, text, or PDF source. Generic documents
+  cannot self-assert audited, regulatory, government, legal-record, or
+  market-data status.
+- `sec-companyfacts`: cutoff-aware SEC XBRL facts. A descriptive SEC
+  `userAgent` is required.
+- `clinical-trial-by-nct`: one exact ClinicalTrials.gov API v2 study.
+
+Every source also has a `subjectRole` of `target`, `peer`, or `market`
+(`target` by default). Target-role connectors fail closed when the SEC entity,
+trial sponsor, or document identity does not match the resolved company.
+Peer/market facts remain available as context but cannot be consumed as target
+operating metrics. For generic target documents, a quantitative or qualitative
+fact is target-scoped only when the same extracted clause names the target
+legal entity or an alias; other clauses remain market context. A document
+retrieved after a historical measurement date also needs an exact declared or
+extracted publication date.
+
+Minimal plan shape:
+
+```json
+{
+  "schemaVersion": "trace.research-plan.v1",
+  "sources": [
+    {
+      "id": "company-metrics",
+      "kind": "document-url",
+      "url": "https://company.example/investor-metrics",
+      "sourceClass": "company-primary",
+      "subjectRole": "target",
+      "priority": 100
+    },
+    {
+      "id": "public-peer",
+      "kind": "sec-companyfacts",
+      "cik": "320193",
+      "userAgent": "TRACE research contact@example.com",
+      "subjectRole": "peer",
+      "priority": 70
+    },
+    {
+      "id": "lead-program",
+      "kind": "clinical-trial-by-nct",
+      "nctId": "NCT02993146",
+      "subjectRole": "target",
+      "priority": 90
+    }
+  ],
+  "policy": {
+    "maxRounds": 3,
+    "maxTasks": 12,
+    "maxTasksPerRound": 4,
+    "maxAttemptsPerTask": 2,
+    "maxBudgetUnits": 12,
+    "maxDocuments": 24,
+    "maxEvidenceRecords": 2000,
+    "maxDurationMs": 60000
+  }
+}
+```
+
+The loop retries a connector failure only when the connector marks it
+retryable, up to `maxAttemptsPerTask`; successful, non-retryable, and exhausted
+query fingerprints are then blocked. If the gap remains, it can expand to a
+distinct lower-priority source in a later round. It has hard task deadlines,
+exception-to-failure conversion, document and extracted-record limits, cutoff
+filtering, source hashing, and no-new-evidence stopping.
+One acquired document counts as one document even if it yields many
+provenance-preserving chunks.
+
+Outputs are `report.json`, `report.md`, `execution-log.json`,
+`enriched-evidence-bundle.json`, and `research-log.json`. Command status is
+`completed` only when no required gaps remain, `partial` when a valid report
+still contains unresolved gaps, and `blocked` when the reviewer fails.
 
 ## Local Reproduction
 

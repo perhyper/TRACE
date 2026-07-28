@@ -31,7 +31,7 @@ export interface AnalyzeRunResult {
   readonly command: "analyze";
   readonly input: string;
   readonly out: string;
-  readonly status: "completed";
+  readonly status: "completed" | "blocked";
   readonly runId: string;
   readonly reviewStatus: "passed" | "warnings" | "failed";
   readonly outputs: ReportOutputPaths;
@@ -80,7 +80,7 @@ export async function runAnalyze(
     command: command.command,
     input: command.input,
     out: command.out,
-    status: "completed",
+    status: runtimeResult.review.status === "failed" ? "blocked" : "completed",
     runId,
     reviewStatus: runtimeResult.review.status,
     outputs: outputPaths

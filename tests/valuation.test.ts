@@ -137,6 +137,19 @@ function makeFedH10Record(rate = 1.3383): EvidenceBundleSourceRecord {
   });
 }
 
+function scopeFacts(
+  record: EvidenceBundleSourceRecord,
+  subjectRole: "target" | "peer" | "market"
+): EvidenceBundleSourceRecord {
+  return {
+    ...record,
+    observedFacts: record.observedFacts.map((fact) => ({
+      ...fact,
+      subjectRole
+    }))
+  };
+}
+
 function normalizedLedger(records: readonly EvidenceBundleSourceRecord[]): EvidenceLedger {
   return normalizeEvidenceBundle(makeBundle(records));
 }
@@ -172,6 +185,64 @@ describe("recent-secondary valuation calibration", () => {
     expect(transaction?.evidenceId).toMatch(/^ev-[a-f0-9]{12}$/u);
     expect(transaction?.factIds.length).toBeGreaterThan(0);
   });
+
+  it("accepts explicitly target-scoped recent-transaction facts", () => {
+    const valuation = valueFromRecentSecondaryTransaction(
+      normalizedLedger([
+        scopeFacts(makeSecondaryTransactionRecord(), "target")
+      ])
+    );
+
+    expect(valuation.headlineValuation.status).toBe("concluded");
+
+    if (valuation.headlineValuation.status !== "concluded") {
+      throw new Error("Expected target-scoped headline valuation");
+    }
+
+    expect(valuation.headlineValuation.range.base.amount).toBe(75);
+  });
+
+  it.each(["peer", "market"] as const)(
+    "does not treat a %s-scoped transaction record as the target transaction",
+    (subjectRole) => {
+      const scopedRecord = scopeFacts(
+        makeSecondaryTransactionRecord({
+          id: `${subjectRole}-secondary-share-sale`,
+          sourceUrl: `https://source.example/${subjectRole}-secondary-share-sale`,
+          shortExcerpt:
+            "A secondary share sale established an implied headline valuation of USD 900 billion."
+        }, 900),
+        subjectRole
+      );
+      const ledger = normalizedLedger([scopedRecord]);
+      const valuation = valueFromRecentSecondaryTransaction(ledger);
+
+      expect(extractRecentSecondaryTransactions(ledger)).toEqual([]);
+      expect(valuation.headlineValuation.status).toBe("abstained");
+    }
+  );
+
+  it.each(["peer", "market"] as const)(
+    "does not combine a %s-scoped headline with target transaction facts",
+    (subjectRole) => {
+      const record = makeSecondaryTransactionRecord({
+        shortExcerpt:
+          "A secondary share sale established an implied headline valuation of USD 900 billion."
+      }, 900);
+      const mixedRecord: EvidenceBundleSourceRecord = {
+        ...record,
+        observedFacts: record.observedFacts.map((fact) => ({
+          ...fact,
+          subjectRole: fact.id === "headline-valuation" ? subjectRole : "target"
+        }))
+      };
+      const ledger = normalizedLedger([mixedRecord]);
+      const valuation = valueFromRecentSecondaryTransaction(ledger);
+
+      expect(extractRecentSecondaryTransactions(ledger)).toEqual([]);
+      expect(valuation.headlineValuation.status).toBe("abstained");
+    }
+  );
 
   it("calibrates the USD 75 billion headline without turning it into enterprise value", () => {
     const valuation = valueFromRecentSecondaryTransaction(
@@ -284,6 +355,81 @@ describe("recent-secondary valuation calibration", () => {
     expect(opaqueHeadline.basis.assumptions.join("\n")).toContain(
       "Uncertainty is widened because share rights"
     );
+  });
+
+  it("does not use peer or market facts as target share-rights coverage", () => {
+    const record = makeSecondaryTransactionRecord({
+      shortExcerpt:
+        "The peer and market evidence disclose share rights, voting rights, preferences, dilution, options, fully diluted shares outstanding, and cap-table data."
+    });
+    const mixedRecord: EvidenceBundleSourceRecord = {
+      ...record,
+      observedFacts: [
+        ...record.observedFacts.map((fact) => ({
+          ...fact,
+          subjectRole: "target" as const
+        })),
+        {
+          ...makeFact(
+            "peer-share-rights",
+            "The peer discloses share rights, voting rights, share preferences, fully diluted shares outstanding, options, dilution, and cap-table data.",
+            "share rights, preferences, dilution, cap table"
+          ),
+          subjectRole: "peer"
+        },
+        {
+          ...makeFact(
+            "market-share-rights",
+            "Market data describes share rights, voting rights, share preferences, fully diluted shares outstanding, options, dilution, and cap-table data.",
+            "share rights, preferences, dilution, cap table"
+          ),
+          subjectRole: "market"
+        }
+      ]
+    };
+    const valuation = valueFromRecentSecondaryTransaction(
+      normalizedLedger([mixedRecord])
+    );
+
+    expect(valuation.headlineValuation.status).toBe("concluded");
+
+    if (valuation.headlineValuation.status !== "concluded") {
+      throw new Error("Expected concluded target headline valuation");
+    }
+
+    expect(valuation.headlineValuation.range).toEqual({
+      low: {
+        amount: 60,
+        currency: "USD",
+        scale: "billions"
+      },
+      base: {
+        amount: 75,
+        currency: "USD",
+        scale: "billions"
+      },
+      high: {
+        amount: 90,
+        currency: "USD",
+        scale: "billions"
+      }
+    });
+    expect(valuation.securityLevelFairValue.status).toBe("abstained");
+
+    if (valuation.securityLevelFairValue.status !== "abstained") {
+      throw new Error("Expected security-level fair-value abstention");
+    }
+
+    expect(
+      valuation.securityLevelFairValue.abstention.missingInformation.map(
+        (missing) => missing.id
+      )
+    ).toEqual([
+      "missing-cap-table",
+      "missing-dilution",
+      "missing-share-preferences",
+      "missing-share-rights"
+    ]);
   });
 
   it("abstains from security-level fair value when security terms are unavailable", () => {

@@ -122,9 +122,13 @@ export function parseEvidenceBundleJson(jsonText: string): EvidenceBundle {
 }
 
 export async function loadEvidenceLedgerFromJsonFile(inputPath: string): Promise<EvidenceLedger> {
+  return normalizeEvidenceBundle(await loadEvidenceBundleFromJsonFile(inputPath));
+}
+
+export async function loadEvidenceBundleFromJsonFile(inputPath: string): Promise<EvidenceBundle> {
   const jsonText = await readFile(inputPath, "utf8");
 
-  return normalizeEvidenceBundle(parseEvidenceBundleJson(jsonText));
+  return parseEvidenceBundleJson(jsonText);
 }
 
 export function normalizeEvidenceBundle(input: unknown): EvidenceLedger {
@@ -308,10 +312,13 @@ function cutoffViolationPublicationDate(
 ): string | undefined {
   const publicationDates = [
     sourceRecord.publishedDate,
+    sourceRecord.effectiveDate,
     sourceRecord.originatingSource?.publishedDate
   ].filter((date): date is string => date !== undefined);
 
-  return publicationDates.filter((publishedDate) => publishedDate > measurementDate).sort(compareStrings)[0];
+  return publicationDates
+    .filter((publishedDate) => publishedDate > measurementDate)
+    .sort(compareStrings)[0];
 }
 
 function originatingSourceKey(sourceRecord: EvidenceBundleSourceRecord | undefined): string {
@@ -361,6 +368,8 @@ function observedFactKey(fact: ObservedFact): string {
   return stableStringify({
     statement: fact.statement,
     epistemicClass: fact.epistemicClass,
+    metric: fact.metric,
+    subjectRole: fact.subjectRole,
     value: fact.value,
     unit: fact.unit,
     period: fact.period

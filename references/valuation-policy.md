@@ -1,6 +1,6 @@
 # Valuation policy
 
-Last reviewed: 2026-07-26
+Last reviewed: 2026-07-28
 
 Use this policy before calculating or reviewing a TRACE value range. It draws
 on the high-level principles recorded in `references/research-basis.md` without
@@ -32,6 +32,63 @@ terms are opaque, rights differ across share classes, financial statements are
 stale, or the route depends on qualitative inference. Record the reason for
 each widening factor in assumptions or limitations, and keep deterministic
 arithmetic in code.
+
+## Executable route methods
+
+The current plug-ins support these deterministic bases:
+
+- financial services: target tangible/book equity times P/TBV or P/B, or
+  attributable net income times P/E;
+- SaaS: target ARR or revenue times EV/ARR or EV/revenue after a growth-input
+  eligibility check;
+- marketplace: reconciled target net revenue times EV/net-revenue;
+- biotech: program unrisked NPV times cited PTRS;
+- asset-based: target NAV, or gross asset value less associated liabilities;
+- general private company: positive target EBITDA times EV/EBITDA, otherwise
+  target revenue times EV/revenue.
+
+For enterprise-value methods, total equity value is concluded only when
+compatible target cash and debt are present. No plug-in allocates value to a
+specific security class without instrument rights and cap-table evidence.
+
+Facts now carry typed metrics and optional `target`, `peer`, or `market`
+subject roles. A peer's revenue, cash, debt, or clinical program cannot be
+used as the target's operating input. Comparison multiples may be peer or
+market facts.
+
+Within a metric, the executable plug-ins choose the latest cutoff-eligible
+fact-level period rather than the first record or fact identifier. Equally
+preferred conflicting facts for that latest period leave the metric
+unresolved. When calculation inputs carry explicit periods, their period ends
+or instant dates must be compatible; an explicit mismatch blocks the affected
+valuation or equity bridge. A dated comparison multiple may be observed after
+the accounting period through the measurement date, but not before the
+selected operating metric. Undated inputs are not described as period-verified
+and add a report limitation.
+
+## Provisional engineering sensitivities
+
+The current scenario bands are TRACE engineering policies for transparent
+stress testing, not estimates derived from an empirical calibration study and
+not confidence intervals:
+
+- financial P/B: ±15%; financial P/E: ±20%;
+- SaaS: ±20%;
+- marketplace and general-company methods: ±25%;
+- biotech rNPV: ±30%;
+- direct NAV: ±10%; gross-assets-less-liabilities bridge: ±15%.
+
+The 100x maximum accepted comparison multiple, the SaaS growth validity gate,
+and the marketplace reconciliation tolerance (the greater of 2 percentage
+points or 25% of stated take rate) are also provisional fail-closed
+engineering controls. They must be revisited only with separately recorded
+development evidence; they are not implied by IFRS 13 or IPEV.
+
+DCF, internally generated peer priors, phase-only biotech PTRS, and
+asset-income capitalization are not implemented. A report may use such an
+input only when it is explicitly supplied and supported as an observed,
+extracted, calculated, or clearly disclosed assumed fact under a future
+reviewed method.
 
 ## Required value separation
 

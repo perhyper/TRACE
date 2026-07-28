@@ -1,0 +1,823 @@
+import { performance } from "node:perf_hooks";
+
+import { describe, expect, it } from "vitest";
+
+import type { MissingInformation } from "../src/domain/schemas.js";
+import {
+  evidenceBundleSchema
+} from "../src/providers/evidence-bundle.js";
+import type {
+  EvidenceBundle,
+  EvidenceBundleSourceRecord
+} from "../src/providers/evidence-bundle.js";
+import {
+  runBoundedResearchLoop
+} from "../src/research/loop.js";
+import type {
+  ResearchConnector,
+  ResearchConnectorContext,
+  ResearchConnectorResult,
+  ResearchTask
+} from "../src/research/contracts.js";
+
+const target = {
+  legalName: "Example Software Ltd",
+  jurisdiction: "GB",
+  identifiers: [
+    {
+      scheme: "company-number",
+      value: "12345678",
+      jurisdiction: "GB"
+    }
+  ],
+  identityConfidence: "resolved"
+} satisfies EvidenceBundle["target"];
+
+const missingRevenue = {
+  id: "missing-recurring-revenue",
+  topic: "Annual recurring revenue",
+  description: "No eligible source discloses annual recurring revenue.",
+  consequence: "TRACE cannot calibrate a software revenue multiple.",
+  requiredFor: ["headline-valuation"]
+} satisfies MissingInformation;
+
+function initialBundle(): EvidenceBundle {
+  return evidenceBundleSchema.parse({
+    schemaVersion: "trace.evidence-bundle.v1",
+    target,
+    measurementDate: "2026-03-24",
+    decisionMode: "full-analysis",
+    sourceRecords: [
+      {
+        id: "initial-identity",
+        sourceUrl: "https://registry.example/company/12345678",
+        sourceTitle: "Example Software registry entry",
+        retrievedDate: "2026-07-28",
+        publishedDate: "2025-12-31",
+        sourceClass: "legal-record",
+        epistemicClass: "extracted",
+        shortExcerpt: "Example Software Ltd is an active company.",
+        observedFacts: [
+          {
+            id: "initial-legal-name",
+            statement: "Example Software Ltd is an active company.",
+            epistemicClass: "extracted",
+            value: "Example Software Ltd",
+            period: {
+              instantDate: "2025-12-31"
+            }
+          }
+        ]
+      }
+    ]
+  });
+}
+
+function task(
+  overrides: Partial<ResearchTask> = {}
+): ResearchTask {
+  return {
+    id: "find-recurring-revenue",
+    missingInformationId: missingRevenue.id,
+    connectorId: "mock-document",
+    sourceType: "document",
+    query: {
+      kind: "mock-document",
+      document: "annual-report"
+    },
+    budgetCost: 1,
+    priority: 80,
+    ...overrides
+  };
+}
+
+function acquiredRecord(
+  context: ResearchConnectorContext,
+  overrides: Partial<EvidenceBundleSourceRecord> = {}
+): EvidenceBundleSourceRecord {
+  return {
+    id: "acquired-annual-report",
+    sourceUrl: "https://company.example/annual-report-2025.pdf",
+    sourceTitle: "Example Software 2025 annual report",
+    retrievedDate: context.now.slice(0, 10),
+    publishedDate: "2026-03-01",
+    effectiveDate: "2025-12-31",
+    sourceClass: "audited-filing",
+    epistemicClass: "extracted",
+    locator: "p. 18",
+    shortExcerpt: "Annual recurring revenue was GBP 120 million.",
+    observedFacts: [
+      {
+        id: "fact-arr-2025",
+        statement: "Annual recurring revenue was GBP 120 million.",
+        epistemicClass: "extracted",
+        value: 120,
+        unit: "GBP millions",
+        period: {
+          endDate: "2025-12-31"
+        }
+      }
+    ],
+    ...overrides
+  };
+}
+
+function acquiredResult(
+  context: ResearchConnectorContext,
+  record: EvidenceBundleSourceRecord = acquiredRecord(context)
+): ResearchConnectorResult {
+  return {
+    status: "acquired",
+    source: {
+      connectorId: "mock-document",
+      sourceType: "document",
+      sourceUrl: record.sourceUrl,
+      sourceTitle: record.sourceTitle,
+      retrievedAt: context.now,
+      ...(record.publishedDate !== undefined
+        ? { publishedDate: record.publishedDate }
+        : {}),
+      ...(record.effectiveDate !== undefined
+        ? { effectiveDate: record.effectiveDate }
+        : {})
+    },
+    sourceRecords: [record]
+  };
+}
+
+function connector(
+  execute: (
+    task: ResearchTask,
+    context: ResearchConnectorContext
+  ) => Promise<ResearchConnectorResult>
+): ResearchConnector {
+  return {
+    id: "mock-document",
+    sourceType: "document",
+    execute
+  };
+}
+
+function monotonicSequence(values: readonly number[]): () => number {
+  let index = 0;
+
+  return () => {
+    const value = values[Math.min(index, values.length - 1)];
+    index += 1;
+
+    if (value === undefined) {
+      throw new Error("A monotonic clock sequence requires a value.");
+    }
+
+    return value;
+  };
+}
+
+describe("bounded research loop", () => {
+  it("expands an evidence bundle and completes when a mock connector resolves missing information", async () => {
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(acquiredResult(context))
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ ledger, previousMissingInformation }) =>
+          ledger.evidence.some((record) =>
+            record.observedFacts.some((fact) =>
+              fact.statement.includes("Annual recurring revenue")
+            )
+          )
+            ? []
+            : previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxDocuments: 1
+      },
+      now: () => "2026-07-28T10:00:00Z",
+      monotonicNow: () => 50
+    });
+
+    expect(result.stopReason).toBe("complete");
+    expect(result.resolvedMissingInformationIds).toEqual([
+      missingRevenue.id
+    ]);
+    expect(result.tasksExecuted).toBe(1);
+    expect(result.documentsAcquired).toBe(1);
+    expect(result.budgetUnitsConsumed).toBe(1);
+    expect(result.durationMs).toBe(0);
+    expect(result.bundle.sourceRecords).toHaveLength(2);
+    expect(result.ledger.evidence).toHaveLength(2);
+    expect(result.rounds[0]?.newEligibleEvidenceIds).toHaveLength(1);
+    expect(result.rounds[0]?.decision).toBe("complete");
+  });
+
+  it("preserves post-cutoff acquisition provenance but stops when it adds no eligible evidence", async () => {
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(acquiredResult(
+        context,
+        acquiredRecord(context, {
+          id: "future-annual-report",
+          publishedDate: "2026-03-25"
+        })
+      ))
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("no-new-evidence");
+    expect(
+      result.bundle.sourceRecords.some(
+        (record) => record.id === "future-annual-report"
+      )
+    ).toBe(true);
+    expect(result.ledger.excludedRecords).toEqual([
+      expect.objectContaining({
+        recordId: "future-annual-report",
+        publishedDate: "2026-03-25",
+        measurementDate: "2026-03-24"
+      })
+    ]);
+    expect(result.rounds[0]?.newEligibleEvidenceIds).toEqual([]);
+    expect(result.remainingMissingInformation).toEqual([missingRevenue]);
+  });
+
+  it("treats a newly extracted fact from an existing source as research progress", async () => {
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(
+        acquiredResult(
+          context,
+          acquiredRecord(context, {
+            id: "registry-with-additional-fact",
+            sourceUrl: "https://registry.example/company/12345678",
+            sourceTitle: "Example Software registry entry",
+            publishedDate: "2025-12-31",
+            sourceClass: "legal-record",
+            observedFacts: [
+              {
+                id: "new-registry-fact",
+                statement: "The registry filing includes a newly extracted accounting reference.",
+                epistemicClass: "extracted",
+                value: "accounting-reference"
+              }
+            ]
+          })
+        )
+      )
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 1
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("max-rounds");
+    expect(result.ledger.evidence).toHaveLength(1);
+    expect(result.ledger.evidence[0]?.observedFacts).toHaveLength(2);
+    expect(result.rounds[0]?.newEligibleEvidenceIds).toHaveLength(1);
+  });
+
+  it("records connector failures as bundle failed notes and stops without progress", async () => {
+    const mockConnector = connector((_task, context) => Promise.resolve({
+      status: "failed",
+      failure: {
+        stage: "access",
+        code: "http-503",
+        note: "The source was temporarily unavailable.",
+        retryable: true,
+        attemptedAt: context.now,
+        sourceUrl: "https://company.example/annual-report-2025.pdf",
+        sourceTitle: "Example Software 2025 annual report"
+      }
+    }));
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("no-new-evidence");
+    expect(result.rounds).toHaveLength(3);
+    expect(result.rounds[0]?.decision).toBe("retry");
+    expect(result.rounds[1]?.decision).toBe("retry");
+    expect(result.rounds[1]?.plannedTaskIds).toEqual([
+      "find-recurring-revenue"
+    ]);
+    expect(result.rounds[2]?.decision).toBe("no-new-evidence");
+    expect(result.rounds[2]?.plannedTaskIds).toEqual([]);
+    expect(result.bundle.failedNotes).toEqual([
+      expect.objectContaining({
+        stage: "access",
+        attemptedAt: "2026-07-28T10:00:00Z",
+        note: "[http-503] The source was temporarily unavailable."
+      }),
+      expect.objectContaining({
+        stage: "access",
+        attemptedAt: "2026-07-28T10:00:00Z",
+        note: "[http-503] The source was temporarily unavailable."
+      })
+    ]);
+  });
+
+  it("retries a retryable task before expanding to a lower-priority source", async () => {
+    const primaryTask = task({
+      id: "find-revenue-primary",
+      query: {
+        kind: "mock-document",
+        document: "temporarily-unavailable-primary"
+      },
+      priority: 90
+    });
+    const alternativeTask = task({
+      id: "find-revenue-alternative",
+      query: {
+        kind: "mock-document",
+        document: "available-alternative-source"
+      },
+      priority: 80
+    });
+    let primaryAttempts = 0;
+    const mockConnector = connector((researchTask, context) => {
+      if (researchTask.id === primaryTask.id) {
+        primaryAttempts += 1;
+
+        return Promise.resolve({
+          status: "failed",
+          failure: {
+            stage: "access",
+            code: "http-503",
+            note: "The primary source was temporarily unavailable.",
+            retryable: true,
+            attemptedAt: context.now,
+            sourceUrl: "https://company.example/primary.pdf",
+            sourceTitle: "Primary source"
+          }
+        });
+      }
+
+      return Promise.resolve(acquiredResult(context));
+    });
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [primaryTask, alternativeTask]
+      },
+      assessor: {
+        assess: ({ ledger, previousMissingInformation }) =>
+          ledger.evidence.some((record) =>
+            record.observedFacts.some((fact) =>
+              fact.statement.includes("Annual recurring revenue")
+            )
+          )
+            ? []
+            : previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 4,
+        maxTasksPerRound: 1,
+        maxAttemptsPerTask: 2
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("complete");
+    expect(primaryAttempts).toBe(2);
+    expect(result.rounds.map((round) =>
+      round.executions[0]?.task.id
+    )).toEqual([
+      "find-revenue-primary",
+      "find-revenue-primary",
+      "find-revenue-alternative"
+    ]);
+  });
+
+  it("tries an unattempted alternative after a failed source", async () => {
+    const primaryTask = task({
+      id: "find-revenue-primary",
+      query: {
+        kind: "mock-document",
+        document: "blocked-primary-source"
+      },
+      priority: 90
+    });
+    const alternativeTask = task({
+      id: "find-revenue-alternative",
+      query: {
+        kind: "mock-document",
+        document: "available-alternative-source"
+      },
+      priority: 80
+    });
+    const mockConnector = connector((researchTask, context) => {
+      if (researchTask.id === primaryTask.id) {
+        return Promise.resolve({
+          status: "failed",
+          failure: {
+            stage: "access",
+            code: "http-403",
+            note: "The primary source denied access.",
+            retryable: false,
+            attemptedAt: context.now,
+            sourceUrl: "https://company.example/blocked-primary.pdf",
+            sourceTitle: "Blocked primary source"
+          }
+        });
+      }
+
+      return Promise.resolve(acquiredResult(context));
+    });
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [primaryTask, alternativeTask]
+      },
+      assessor: {
+        assess: ({ ledger, previousMissingInformation }) =>
+          ledger.evidence.some((record) =>
+            record.observedFacts.some((fact) =>
+              fact.statement.includes("Annual recurring revenue")
+            )
+          )
+            ? []
+            : previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxTasksPerRound: 1
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("complete");
+    expect(result.tasksExecuted).toBe(2);
+    expect(result.rounds).toHaveLength(2);
+    expect(result.rounds.map((round) => round.decision)).toEqual([
+      "retry",
+      "complete"
+    ]);
+    expect(
+      result.rounds.map((round) =>
+        round.executions.map((execution) => execution.task.id)
+      )
+    ).toEqual([
+      ["find-revenue-primary"],
+      ["find-revenue-alternative"]
+    ]);
+    expect(result.bundle.failedNotes).toHaveLength(1);
+    expect(result.documentsAcquired).toBe(1);
+  });
+
+  it("enforces max rounds while evidence continues to grow", async () => {
+    let acquisition = 0;
+    const mockConnector = connector((_task, context) => {
+      acquisition += 1;
+
+      return Promise.resolve(acquiredResult(
+        context,
+        acquiredRecord(context, {
+          id: `partial-source-${String(acquisition)}`,
+          sourceUrl: `https://company.example/partial-${String(acquisition)}.pdf`,
+          sourceTitle: `Partial source ${String(acquisition)}`,
+          observedFacts: [
+            {
+              id: `partial-fact-${String(acquisition)}`,
+              statement: `Partial supporting fact ${String(acquisition)}.`,
+              epistemicClass: "extracted",
+              value: acquisition
+            }
+          ]
+        })
+      ));
+    });
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: ({ round }) => [
+          task({
+            id: `partial-task-${String(round)}`,
+            query: {
+              kind: "mock-document",
+              round
+            }
+          })
+        ]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 2,
+        maxBudgetUnits: 10
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("max-rounds");
+    expect(result.rounds).toHaveLength(2);
+    expect(result.tasksExecuted).toBe(2);
+    expect(result.ledger.evidence).toHaveLength(3);
+  });
+
+  it("stops before execution when no planned task fits the remaining query budget", async () => {
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(acquiredResult(context))
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [
+          task({
+            budgetCost: 2
+          })
+        ]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxBudgetUnits: 1
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("budget-exhausted");
+    expect(result.tasksExecuted).toBe(0);
+    expect(result.rounds[0]?.plannedTaskIds).toEqual([
+      "find-recurring-revenue"
+    ]);
+  });
+
+  it("stops explicitly when the planner has no route to the missing information", async () => {
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => []
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map(),
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("no-tasks");
+    expect(result.rounds[0]?.executions).toEqual([]);
+  });
+
+  it("caps a multi-record connector result without counting chunks as documents", async () => {
+    const mockConnector = connector((_task, context) => {
+      const records = ["document-c", "document-a", "document-d", "document-b"]
+        .map((id) =>
+          acquiredRecord(context, {
+            id,
+            sourceUrl: `https://company.example/${id}.pdf`,
+            sourceTitle: id,
+            observedFacts: [
+              {
+                id: `fact-${id}`,
+                statement: `Supporting fact from ${id}.`,
+                epistemicClass: "extracted",
+                value: id
+              }
+            ]
+          })
+        );
+      const provenanceRecord = records[0];
+
+      if (provenanceRecord === undefined) {
+        throw new Error("Expected a provenance record.");
+      }
+
+      return Promise.resolve({
+        ...acquiredResult(context, provenanceRecord),
+        sourceRecords: records
+      });
+    });
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxEvidenceRecords: 2
+      },
+      now: () => "2026-07-28T10:00:00Z",
+      monotonicNow: () => 0
+    });
+
+    expect(result.stopReason).toBe("evidence-record-limit");
+    expect(result.documentsAcquired).toBe(1);
+    expect(result.evidenceRecordsAcquired).toBe(2);
+    expect(result.bundle.sourceRecords.map((record) => record.id)).toEqual([
+      "initial-identity",
+      "document-c",
+      "document-a"
+    ]);
+    expect(
+      result.rounds[0]?.executions[0]?.result.status === "acquired"
+        ? result.rounds[0].executions[0].result.sourceRecords.map(
+            (record) => record.id
+          )
+        : []
+    ).toEqual(["document-c", "document-a"]);
+  });
+
+  it("stops at the duration limit before starting a connector", async () => {
+    let connectorCalls = 0;
+    const mockConnector = connector((_task, context) => {
+      connectorCalls += 1;
+
+      return Promise.resolve(acquiredResult(context));
+    });
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxDurationMs: 5
+      },
+      now: () => "2026-07-28T10:00:00Z",
+      monotonicNow: monotonicSequence([0, 0, 0, 5, 5])
+    });
+
+    expect(result.stopReason).toBe("duration-limit");
+    expect(result.durationMs).toBe(5);
+    expect(result.tasksExecuted).toBe(0);
+    expect(result.documentsAcquired).toBe(0);
+    expect(connectorCalls).toBe(0);
+    expect(result.rounds[0]?.plannedTaskIds).toEqual([
+      "find-recurring-revenue"
+    ]);
+    expect(result.rounds[0]?.executions).toEqual([]);
+  });
+
+  it("retains admitted documents when a connector crosses the duration limit", async () => {
+    let assessorCalls = 0;
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(acquiredResult(context))
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) => {
+          assessorCalls += 1;
+
+          return previousMissingInformation;
+        }
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxDurationMs: 5
+      },
+      now: () => "2026-07-28T10:00:00Z",
+      monotonicNow: monotonicSequence([0, 0, 0, 0, 7, 7])
+    });
+
+    expect(result.stopReason).toBe("duration-limit");
+    expect(result.durationMs).toBe(7);
+    expect(result.tasksExecuted).toBe(1);
+    expect(result.documentsAcquired).toBe(1);
+    expect(result.bundle.sourceRecords).toHaveLength(2);
+    expect(result.rounds[0]?.executions).toHaveLength(1);
+    expect(assessorCalls).toBe(0);
+  });
+
+  it("rejects an injected monotonic clock that moves backwards", async () => {
+    await expect(runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => []
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map(),
+      monotonicNow: monotonicSequence([10, 9])
+    })).rejects.toThrow("monotonic clock moved backwards");
+  });
+
+  it("converts connector exceptions into evidence failures", async () => {
+    const brokenConnector = connector(() =>
+      Promise.reject(new Error("connector implementation bug"))
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[brokenConnector.id, brokenConnector]]),
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.stopReason).toBe("no-new-evidence");
+    expect(result.rounds[0]?.executions[0]?.result).toMatchObject({
+      status: "failed",
+      failure: {
+        code: "connector-exception",
+        retryable: true
+      }
+    });
+  });
+
+  it("enforces a hard deadline around a non-returning connector", async () => {
+    const hangingConnector = connector(
+      () => new Promise<ResearchConnectorResult>(() => undefined)
+    );
+    const startedAt = performance.now();
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [task()]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[hangingConnector.id, hangingConnector]]),
+      policy: {
+        maxDurationMs: 20
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(performance.now() - startedAt).toBeLessThan(1_000);
+    expect(result.stopReason).toBe("duration-limit");
+    expect(result.rounds[0]?.executions[0]?.result).toMatchObject({
+      status: "failed",
+      failure: {
+        code: "task-deadline-exceeded",
+        retryable: false
+      }
+    });
+  });
+});

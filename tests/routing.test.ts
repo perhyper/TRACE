@@ -39,6 +39,29 @@ const sparseTarget = {
   identityConfidence: "resolved"
 } satisfies EvidenceBundle["target"];
 
+const sectorWithTransactionCases = [
+  {
+    route: "software-saas",
+    description:
+      "Example Wallet Ltd sells subscription SaaS software and reports revenue and customers."
+  },
+  {
+    route: "marketplace",
+    description:
+      "Example Wallet Ltd operates a marketplace with buyers, sellers, GMV, take rate and revenue."
+  },
+  {
+    route: "biotech-rnpv",
+    description:
+      "Example Wallet Ltd is a biotech company with a clinical trials pipeline, therapeutics programs, revenue and net loss."
+  },
+  {
+    route: "asset-based",
+    description:
+      "Example Wallet Ltd owns a real estate portfolio with portfolio assets, net asset value and revenue."
+  }
+] as const;
+
 function makeFact(id: string, statement: string, value: string | number | boolean = statement) {
   return {
     id,
@@ -202,6 +225,62 @@ describe("sufficiency gate and sector routing", () => {
 
     expect(result.route.abstention.reasonCode).toBe("insufficient-route-evidence");
     expect(result.route.candidates[0]?.route).toBe("insufficient-evidence");
+  });
+
+  it("does not treat peer-only SaaS or biotech text in a mixed-role record as target route evidence", () => {
+    const mixedRoleRecord = makeRecord("mixed-role-peer-landscape", {
+      sourceTitle: "SaaS and biotech peer landscape",
+      shortExcerpt:
+        "Peer SaaS cloud subscriptions and a biotech clinical-trials therapeutics pipeline.",
+      observedFacts: [
+        {
+          ...makeFact(
+            "mixed-role-target",
+            "Example Wallet Ltd is evaluating market opportunities."
+          ),
+          subjectRole: "target"
+        },
+        {
+          ...makeFact(
+            "mixed-role-saas-peer",
+            "Peer Alpha sells subscription SaaS cloud software to customers and reports ARR revenue."
+          ),
+          subjectRole: "peer"
+        },
+        {
+          ...makeFact(
+            "mixed-role-biotech-peer",
+            "Peer Beta is a biotech company with clinical trials and a therapeutics pipeline."
+          ),
+          subjectRole: "market"
+        }
+      ]
+    });
+    const result = selectAnalysisRoute(
+      normalizeEvidenceBundle(
+        makeBundle([mixedRoleRecord], {
+          target: sparseTarget
+        })
+      )
+    );
+
+    expect(result.route.status).toBe("abstained");
+    expect(
+      result.route.candidates.find(
+        (candidate) => candidate.route === "software-saas"
+      )?.score
+    ).toBe(0);
+    expect(
+      result.route.candidates.find(
+        (candidate) => candidate.route === "biotech-rnpv"
+      )?.score
+    ).toBe(0);
+    expect(
+      result.sufficiency.criteria.find(
+        (criterion) =>
+          criterion.criterion === "Route-defining business-model evidence"
+      )?.status
+    ).toBe("missing");
   });
 
   it("does not select financial-services from valuation-only conclusions", () => {
@@ -368,6 +447,90 @@ describe("sufficiency gate and sector routing", () => {
     }
 
     expect(result.route.selectedRoute).toBe("biotech-rnpv");
+  });
+
+  it.each(sectorWithTransactionCases)(
+    "keeps recent transactions as a calibration overlay when $route sector evidence is present",
+    ({ route, description }) => {
+      const sectorRecord = makeRecord(`sector-${route}`, {
+        sourceClass: "audited-filing",
+        shortExcerpt: description,
+        observedFacts: [makeFact(`sector-${route}-fact`, description)]
+      });
+      const transactionRecords = [1, 2, 3].map((index) =>
+        makeRecord(`transaction-${route}-${String(index)}`, {
+          sourceClass: "company-primary",
+          shortExcerpt:
+            "Example Wallet Ltd announced a secondary transaction with a disclosed headline valuation.",
+          observedFacts: [
+            makeFact(
+              `transaction-${route}-${String(index)}-fact`,
+              "Example Wallet Ltd announced a secondary share sale transaction with a disclosed headline valuation."
+            )
+          ]
+        })
+      );
+      const result = selectAnalysisRoute(
+        normalizeEvidenceBundle(
+          makeBundle([sectorRecord, ...transactionRecords], {
+            target: sparseTarget
+          })
+        )
+      );
+
+      expect(result.sufficiency.status).toBe("sufficient");
+      expect(result.route.status).toBe("selected");
+
+      if (result.route.status !== "selected") {
+        throw new Error("Expected a selected route decision");
+      }
+
+      expect(result.route.selectedRoute).toBe(route);
+
+      const recentCandidate = result.route.candidates.find(
+        (candidate) => candidate.route === "recent-transaction"
+      );
+
+      expect(recentCandidate).toMatchObject({
+        status: "rejected",
+        score: 1
+      });
+      expect(recentCandidate?.reasons.map((reason) => reason.summary).join("\n")).toContain(
+        "calibration overlay"
+      );
+    }
+  );
+
+  it("selects recent-transaction when no supported sector signal is present", () => {
+    const transactionRecords = [1, 2].map((index) =>
+      makeRecord(`transaction-only-${String(index)}`, {
+        sourceClass: "company-primary",
+        shortExcerpt:
+          "Example Wallet Ltd announced a secondary transaction with a disclosed headline valuation.",
+        observedFacts: [
+          makeFact(
+            `transaction-only-${String(index)}-fact`,
+            "Example Wallet Ltd announced a secondary share sale transaction with a disclosed headline valuation."
+          )
+        ]
+      })
+    );
+    const result = selectAnalysisRoute(
+      normalizeEvidenceBundle(
+        makeBundle(transactionRecords, {
+          target: sparseTarget
+        })
+      )
+    );
+
+    expect(result.sufficiency.status).toBe("sufficient");
+    expect(result.route.status).toBe("selected");
+
+    if (result.route.status !== "selected") {
+      throw new Error("Expected a selected route decision");
+    }
+
+    expect(result.route.selectedRoute).toBe("recent-transaction");
   });
 
   it("keeps repeated routing deterministic", () => {

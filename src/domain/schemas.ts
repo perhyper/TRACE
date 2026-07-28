@@ -78,6 +78,36 @@ export const epistemicClassSchema = z.enum([
   "unknown"
 ]);
 
+export const factMetricSchema = z.enum([
+  "annual-recurring-revenue",
+  "revenue",
+  "revenue-growth",
+  "ebitda",
+  "cash",
+  "debt",
+  "book-equity",
+  "tangible-book-value",
+  "net-income",
+  "gmv",
+  "take-rate",
+  "ev-revenue-multiple",
+  "ev-arr-multiple",
+  "ev-ebitda-multiple",
+  "price-book-multiple",
+  "price-earnings-multiple",
+  "net-asset-value",
+  "gross-assets",
+  "liabilities",
+  "unrisked-npv",
+  "probability-of-success"
+]);
+
+export const factSubjectRoleSchema = z.enum([
+  "target",
+  "peer",
+  "market"
+]);
+
 export const decisionModeSchema = z.enum([
   "evidence-ledger",
   "route-selection",
@@ -121,6 +151,8 @@ export const observedFactSchema = z
     id: evidenceIdSchema,
     statement: nonEmptyStringSchema.max(1_000),
     epistemicClass: epistemicClassSchema,
+    metric: factMetricSchema.optional(),
+    subjectRole: factSubjectRoleSchema.optional(),
     value: factValueSchema.optional(),
     unit: nonEmptyStringSchema.max(80).optional(),
     period: factPeriodSchema.optional()
@@ -485,6 +517,8 @@ export type IsoDate = z.infer<typeof isoDateSchema>;
 export type IsoDateTime = z.infer<typeof isoDateTimeSchema>;
 export type SourceClass = z.infer<typeof sourceClassSchema>;
 export type EpistemicClass = z.infer<typeof epistemicClassSchema>;
+export type FactMetric = z.infer<typeof factMetricSchema>;
+export type FactSubjectRole = z.infer<typeof factSubjectRoleSchema>;
 export type DecisionMode = z.infer<typeof decisionModeSchema>;
 export type FactValue = z.infer<typeof factValueSchema>;
 export type FactPeriod = z.infer<typeof factPeriodSchema>;

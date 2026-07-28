@@ -10,6 +10,7 @@ import type {
   MissingInformation,
   MoneyAmount,
   MoneyRange,
+  ObservedFact,
   SourceClass,
   ValuationField,
   ValuationOutput
@@ -240,16 +241,22 @@ export function extractRecentSecondaryTransactions(
 function extractTransactionFromRecord(
   record: EvidenceRecord
 ): RecentSecondaryTransactionFact | undefined {
-  const text = evidenceText(record);
+  const eligibleFacts = targetOrUnscopedFacts(record);
+
+  if (eligibleFacts.length === 0) {
+    return undefined;
+  }
+
+  const text = targetOrUnscopedEvidenceText(record, eligibleFacts);
   const hasTransactionText = textMatchesAny(text, transactionPatterns);
-  const headline = extractHeadlineValue(record);
+  const headline = extractHeadlineValue(eligibleFacts, text);
 
   if (!hasTransactionText || headline === undefined || !textMatchesAny(text, headlinePatterns)) {
     return undefined;
   }
 
   const transactionType = extractTransactionType(text);
-  const transactionDate = extractTransactionDate(record);
+  const transactionDate = extractTransactionDate(record, eligibleFacts);
 
   if (transactionDate === undefined) {
     return undefined;
@@ -257,7 +264,7 @@ function extractTransactionFromRecord(
 
   return {
     evidenceId: record.id,
-    factIds: transactionFactIds(record),
+    factIds: transactionFactIds(eligibleFacts),
     transactionDate,
     headlineValue: headline,
     transactionType,
@@ -266,8 +273,11 @@ function extractTransactionFromRecord(
   };
 }
 
-function extractHeadlineValue(record: EvidenceRecord): MoneyAmount | undefined {
-  const facts = [...record.observedFacts].sort((left, right) =>
+function extractHeadlineValue(
+  eligibleFacts: readonly ObservedFact[],
+  eligibleText: string
+): MoneyAmount | undefined {
+  const facts = [...eligibleFacts].sort((left, right) =>
     compareStrings(left.id, right.id)
   );
 
@@ -304,7 +314,7 @@ function extractHeadlineValue(record: EvidenceRecord): MoneyAmount | undefined {
     }
   }
 
-  return parseMoneyFromText(evidenceText(record));
+  return parseMoneyFromText(eligibleText);
 }
 
 function parseMoneyUnit(value: string): Pick<MoneyAmount, "currency" | "scale"> | undefined {
@@ -447,9 +457,12 @@ function extractTransactionType(text: string): TransactionType {
   return "unknown";
 }
 
-function extractTransactionDate(record: EvidenceRecord): string | undefined {
-  const relevantFactIds = new Set(transactionFactIds(record));
-  const factDates = record.observedFacts
+function extractTransactionDate(
+  record: EvidenceRecord,
+  eligibleFacts: readonly ObservedFact[]
+): string | undefined {
+  const relevantFactIds = new Set(transactionFactIds(eligibleFacts));
+  const factDates = eligibleFacts
     .filter((fact) => relevantFactIds.has(fact.id))
     .flatMap((fact) => [
       fact.period?.instantDate,
@@ -462,8 +475,8 @@ function extractTransactionDate(record: EvidenceRecord): string | undefined {
   return factDates[0] ?? record.effectiveDate ?? record.publishedDate;
 }
 
-function transactionFactIds(record: EvidenceRecord): string[] {
-  return record.observedFacts
+function transactionFactIds(facts: readonly ObservedFact[]): string[] {
+  return facts
     .filter((fact) => {
       const text = [
         fact.id,
@@ -690,9 +703,17 @@ function detectSecurityInformationCoverage(
 }
 
 function securityEvidenceSegments(evidence: EvidenceRecord): string[] {
+  const eligibleFacts = targetOrUnscopedFacts(evidence);
+
+  if (eligibleFacts.length === 0) {
+    return [];
+  }
+
+  const containsExcludedFacts = eligibleFacts.length !== evidence.observedFacts.length;
+
   return [
-    evidence.shortExcerpt,
-    ...evidence.observedFacts.flatMap((fact) => [
+    ...(containsExcludedFacts ? [] : [evidence.shortExcerpt]),
+    ...eligibleFacts.flatMap((fact) => [
       fact.statement,
       fact.unit,
       typeof fact.value === "string"
@@ -702,6 +723,43 @@ function securityEvidenceSegments(evidence: EvidenceRecord): string[] {
           : undefined
     ])
   ].filter((value): value is string => value !== undefined);
+}
+
+function targetOrUnscopedFacts(record: EvidenceRecord): ObservedFact[] {
+  return record.observedFacts.filter(
+    (fact) => fact.subjectRole === undefined || fact.subjectRole === "target"
+  );
+}
+
+function targetOrUnscopedEvidenceText(
+  record: EvidenceRecord,
+  eligibleFacts: readonly ObservedFact[]
+): string {
+  const containsExcludedFacts = eligibleFacts.length !== record.observedFacts.length;
+
+  return [
+    ...(containsExcludedFacts
+      ? []
+      : [
+          record.sourceTitle,
+          record.sourceClass,
+          record.epistemicClass,
+          record.locator,
+          record.shortExcerpt
+        ]),
+    ...eligibleFacts.flatMap((fact) => [
+      fact.id,
+      fact.statement,
+      fact.unit,
+      typeof fact.value === "string"
+        ? fact.value
+        : Array.isArray(fact.value)
+          ? fact.value.filter((value): value is string => typeof value === "string").join(" ")
+          : undefined
+    ])
+  ]
+    .filter((value): value is string => value !== undefined)
+    .join("\n");
 }
 
 function hasAffirmativeSecuritySegment(

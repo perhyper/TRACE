@@ -1,6 +1,6 @@
 # Sector routing policy
 
-Last reviewed: 2026-07-26
+Last reviewed: 2026-07-28
 
 Use this policy when selecting an analysis route. It complements
 `references/evidence-policy.md`, `references/research-basis.md`, and
@@ -21,7 +21,40 @@ A route decision must record:
 - missing information and consequences for partial or missing criteria;
 - conflicts that could change the selected route.
 
-## First-slice financial-services route
+## Precedence and transaction overlay
+
+`financial-services` has priority when bank-like balance-sheet and regulated
+activity evidence make generic enterprise-value treatment unsafe. Otherwise a
+supported operating-sector route (`software-saas`, `marketplace`,
+`biotech-rnpv`, or `asset-based`) outranks `recent-transaction`. A recent
+transaction remains a calibration overlay. It becomes the primary route only
+when transaction evidence is sufficient and no operating-sector route is
+supported. `general-private-company` is the operating fallback.
+
+Typed facts carry a `subjectRole`. Only unscoped legacy facts and
+`subjectRole=target` may establish the target's business model or supply its
+operating metrics. `peer` and `market` facts may supply compatible comparison
+context but must not be substituted for target facts.
+
+## Period selection and alignment
+
+For a typed metric, TRACE selects the latest fact-level period that is on or
+before the measurement date. A fact with an explicit post-cutoff period is
+ineligible. When equally preferred facts for the same latest period conflict,
+TRACE treats the metric as unresolved instead of choosing by record or fact
+identifier.
+
+Explicitly dated inputs that participate in the same calculation must share a
+compatible period end or instant date. This applies to SaaS metric/growth,
+marketplace revenue/GMV/take rate, biotech NPV/PTRS, asset/liability bridges,
+and operating-metric/cash/debt equity bridges. An explicit mismatch causes
+abstention for the affected value field. A dated market comparison multiple
+may be later than its accounting metric through the measurement date, but it
+may not predate that metric. An otherwise usable undated input is not
+represented as period-verified: the report retains a limitation that alignment
+could only be enforced among dated inputs.
+
+## Financial-services route
 
 Select `financial-services` when the evidence shows bank-like or deposit-led
 fintech characteristics that make a generic enterprise-value multiple route
@@ -43,6 +76,70 @@ Do not select this route merely because a company calls itself fintech. Cite
 entity, business-model, and balance-sheet evidence. If share rights, regulatory
 permissions, or balance-sheet detail are unavailable, record the gap and limit
 valuation conclusions accordingly.
+
+The executable equity methods are:
+
+- tangible book value or total book equity times a compatible P/TBV or P/B
+  multiple; or
+- attributable net income times a compatible P/E multiple.
+
+Generic enterprise value remains abstained for a deposit-led institution.
+
+## Software/SaaS route
+
+Select `software-saas` when target evidence supports subscription software,
+SaaS, ARR, cloud, developer-tool, per-seat, or similar recurring-revenue
+economics. Its executable path requires:
+
+- period-aligned target ARR or revenue with currency and scale;
+- a target ARR/revenue growth rate used as an eligibility check; and
+- an evidence-backed EV/ARR or EV/revenue comparison multiple.
+
+The current plug-in is a market-multiple path. It does not yet forecast cash
+flows or execute DCF.
+
+## Marketplace route
+
+Select `marketplace` when target evidence supports a marketplace or platform
+with buyer/seller, GMV/GTV, and take-rate economics. Its executable path
+requires net marketplace revenue, GMV/GTV, take rate, and an EV/net-revenue
+multiple. Revenue divided by GMV must reconcile with the stated take rate
+within the provisional TRACE tolerance before valuation. GMV is never
+relabeled as accounting revenue.
+
+## Biotech rNPV route
+
+Select `biotech-rnpv` when target evidence supports therapeutics,
+diagnostics, a clinical pipeline, registered trials, or program-level
+development assets. Trial phase/status evidence helps define the route but is
+not itself proof of success. The current executable method requires an
+indication- and rights-specific unrisked program NPV plus a cited probability
+of technical and regulatory success. TRACE multiplies those two inputs; it
+does not infer PTRS from phase alone.
+
+## Asset-based route
+
+Select `asset-based` for real estate, mineral, portfolio-asset, or other
+asset-heavy companies when asset ownership drives value. The current methods
+are a dated attributable NAV, or compatible gross asset value less associated
+liabilities. Ownership, appraisal date, and encumbrance coverage remain
+required review items. Income capitalization and asset DCF are future paths.
+
+## General private-company route
+
+Select `general-private-company` only when eligible target evidence exists but
+no stronger specialized route is supported. The executable method prefers
+positive EBITDA with EV/EBITDA and falls back to revenue with EV/revenue.
+Compatible cash and debt facts are required to bridge enterprise value to
+total equity value.
+
+## Insufficient evidence
+
+When identity, eligible evidence, route-defining facts, or operating coverage
+fails the sufficiency gate, return an abstained route with explicit gaps.
+`trace research` may then try distinct configured sources within its round,
+task, cost, document, record, and time limits. Exhausting those sources yields
+a partial result, not a fabricated route or input.
 
 ## Rejected-route hygiene
 

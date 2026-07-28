@@ -1,6 +1,6 @@
 # Research and professional basis
 
-Last reviewed: 2026-07-26
+Last reviewed: 2026-07-28
 
 This file records why a rule exists and where it should appear in code or
 tests. It is not an execution-specific evidence ledger.
@@ -17,7 +17,7 @@ tests. It is not an execution-specific evidence ledger.
 - Implementation consequence: require `measurementDate`; distinguish a
   company-reported headline value from a fair-value conclusion; record market
   and transaction assumptions
-- Planned locations: valuation policy, schemas, recent-transaction method,
+- Implemented locations: valuation policy, schemas, recent-transaction method,
   report disclaimer
 - Limitation: TRACE is not an IFRS-compliant appraisal and cannot establish
   compliance without a qualified valuer and full instrument data
@@ -37,7 +37,7 @@ tests. It is not an execution-specific evidence ledger.
 - Implementation consequence: transaction-age and quality checks, explicit
   share-right visibility, method limitations, reviewer output, and backtest
   records
-- Planned locations: `references/valuation-policy.md`, valuation modules,
+- Implemented locations: `references/valuation-policy.md`, valuation modules,
   review module, evaluation protocol
 - Limitation: the guidelines' legal terms restrict some reuse and translation;
   TRACE cites and operationalizes high-level principles without reproducing
@@ -60,6 +60,76 @@ tests. It is not an execution-specific evidence ledger.
 - Planned locations: run manifest, evaluation scorer, result schema
 - Limitation: NIST AI RMF is not a finance-specific performance standard
 
+### Jiang et al., “Active Retrieval Augmented Generation”
+
+- Citation: Zhengbao Jiang et al., *Proceedings of EMNLP 2023*, 7969–7992,
+  https://aclanthology.org/2023.emnlp-main.495/
+- Evidence type: peer-reviewed retrieval and long-form generation study
+- Adopted principle: a one-shot retrieve-then-generate pipeline can miss facts
+  that become identifiable only during analysis; retrieval may be triggered
+  again from a concrete low-confidence or missing-information state
+- Implementation consequence: TRACE treats insufficiency as a research task
+  before treating it as a terminal abstention, subject to deterministic round,
+  request, per-task retry, document, extracted-record, time, and
+  no-new-evidence limits; retryable failures are attempted at most the
+  configured `maxAttemptsPerTask` before lower-priority sources are exhausted
+- Implemented locations: `src/research/loop.ts`, `src/research/trace-runtime.ts`,
+  research log output, and research-loop tests
+- Limitation: FLARE's sentence-level confidence trigger and general
+  knowledge-intensive tasks do not validate private-company valuation or
+  TRACE's source-quality policy
+
+### Trivedi et al., “Interleaving Retrieval with Chain-of-Thought Reasoning for Knowledge-Intensive Multi-Step Questions”
+
+- Citation: Harsh Trivedi et al., *Proceedings of ACL 2023*, 10014–10037,
+  https://aclanthology.org/2023.acl-long.557/
+- Evidence type: peer-reviewed multi-step retrieval and reasoning study
+- Adopted principle: what must be retrieved can depend on facts established in
+  an earlier reasoning step, so research planning and evidence assessment
+  should alternate rather than run as one fixed query batch
+- Implementation consequence: route-specific fact gaps generate the next
+  connector tasks; acquired facts are normalized and the route and valuation
+  are recomputed before another round
+- Implemented locations: route plug-in requirements, research planner, and
+  no-progress stopping rule
+- Limitation: reported gains are on multi-hop QA benchmarks, not financial
+  report generation; TRACE still needs product-level verification
+
+### Yan et al., “Corrective Retrieval Augmented Generation”
+
+- Citation: Shi-Qi Yan et al., arXiv:2401.15884,
+  https://arxiv.org/abs/2401.15884
+- Evidence type: research preprint with an open implementation
+- Adopted principle: low-quality retrieval should trigger a corrective action,
+  including a different source or broader search, instead of being passed
+  unchanged into generation
+- Implementation consequence: connector results are assessed for novelty,
+  cutoff eligibility, target identity, and route relevance. A failure or
+  no-progress result allows the next distinct source already present in the
+  explicit plan; identical query fingerprints remain blocked.
+- Implemented locations: acquisition loop, source plan, connector result
+  policy, and failure log
+- Limitation: the paper's retrieval evaluator and web-search setting are not
+  adopted as authoritative evidence-quality labels. TRACE does not yet
+  autonomously broaden a web search beyond its explicit plan.
+
+### Lewis et al., “Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks”
+
+- Citation: Patrick Lewis et al., *NeurIPS 2020*,
+  https://papers.neurips.cc/paper_files/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html
+- Evidence type: peer-reviewed retrieval-augmented generation study
+- Adopted principle: external non-parametric evidence can be updated and cited
+  without encoding every current fact in model parameters
+- Implementation consequence: TRACE first improves typed retrieval,
+  provenance, deterministic calculation, and review. Open datasets are used
+  for development/evaluation and calibration; they are not used to fine-tune
+  the valuation agent until an adjudicated error taxonomy and company- and
+  time-disjoint split exist.
+- Implemented locations: research connectors, evidence ledger, and current
+  train-versus-retrieval policy
+- Limitation: RAG results do not establish that retrieval alone solves
+  private-company valuation or entity-resolution errors
+
 ## Biotech basis
 
 ### ClinicalTrials.gov protocol registration data definitions
@@ -71,7 +141,8 @@ tests. It is not an execution-specific evidence ledger.
   sponsor-submitted study phase, status, enrollment, and outcome fields
 - Implementation consequence: classify registry facts as observed registry
   entries, not proof that a program succeeded
-- Planned locations: ClinicalTrials.gov provider and biotech schema tests
+- Implemented locations: ClinicalTrials.gov exact-study connector,
+  sponsor-wide provider, identity/cutoff controls, and connector tests
 - Limitation: completeness and timeliness depend on the responsible party
 
 ### Wong, Siah, and Lo, “Estimation of clinical trial success rates and related parameters”
@@ -98,3 +169,11 @@ observed USD 75 billion secondary-transaction reference, a transparent
 uncertainty band, and abstention from security-level fair value while share
 rights and the cap table are unavailable.
 
+## Provisional TRACE engineering policy
+
+The route sensitivities, maximum accepted multiple, SaaS growth gate, and
+marketplace reconciliation tolerance in `references/valuation-policy.md` are
+locally chosen fail-closed engineering controls. No cited source above
+empirically calibrates those exact numbers. They must not be described as IFRS,
+IPEV, or research-paper requirements, and any future calibration must be
+recorded here with development-only evidence before code changes.

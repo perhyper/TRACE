@@ -1,6 +1,6 @@
 # Data source catalogue
 
-Last reviewed: 2026-07-26
+Last reviewed: 2026-07-28
 
 Raw documents are not redistributed unless their terms clearly permit it.
 TRACE stores URLs, retrieval timestamps, hashes, short supporting excerpts,
@@ -54,20 +54,71 @@ release.
 - Risks: the publication is a reference observation, not a tradeable quote
 - TRACE use: deterministic unit normalization at the measurement date
 
-## Planned provider candidates
+## Implemented runtime providers
 
 ### SEC EDGAR data APIs
 
 - Provider: U.S. Securities and Exchange Commission
 - Documentation:
   https://www.sec.gov/search-filings/edgar-application-programming-interfaces
+- Automated-access policy:
+  https://www.sec.gov/about/developer-resources
 - Access: JSON APIs on `data.sec.gov`; no API key; automated access must follow
   the SEC privacy/security and fair-access policy and identify the client
 - Coverage: submissions and standardized XBRL company facts for public peers
 - Risks: custom tags and fiscal calendars still require semantic and period
   checks; SEC data is primarily useful for public comparables, not most private
   targets
-- Planned modules: peer financials and filing provenance
+- Implemented modules: cutoff-aware company-facts provider and research-loop
+  connector; annual-form/duration selection for flow facts; compatible
+  current/noncurrent debt aggregation; SHA-256 provenance
+- Current limit: facts do not produce a peer valuation multiple because market
+  prices and comparable-set construction are not yet implemented
+
+### ClinicalTrials.gov API and records
+
+- Provider: U.S. National Library of Medicine
+- API landing page: https://clinicaltrials.gov/data-api/about-api
+- Data definitions: https://clinicaltrials.gov/policy/protocol-definitions
+- Terms and conditions:
+  https://clinicaltrials.gov/about-site/terms-conditions
+- Access: public HTTP API; confirm current API terms and version before a
+  benchmark freeze
+- Coverage: sponsor, intervention, phase, recruitment status, dates, outcomes,
+  and study identifiers
+- Risks: sponsors submit records; a registered status is evidence of the
+  record, not independent proof of clinical success
+- Implemented modules: exact-NCT API v2 research connector with response-size,
+  timeout, identity, date, hash, and subject-role controls; sponsor-wide
+  provider module for discovery and normalization
+- Current limit: the CLI plan exposes exact-NCT acquisition only. Sponsor-wide
+  discovery is not yet wired into `trace research`.
+
+### Generic HTTPS document acquisition
+
+- Provider: source-specific; only URLs explicitly selected by a connector or
+  research plan are eligible
+- Access: HTTPS HTML, JSON, plain text, and PDF; each source keeps its own
+  terms, redistribution status, and automated-access requirements
+- Coverage: official filings, company pages, government records, product and
+  pricing pages, and public reports that are not exposed through a structured
+  API
+- Risks: HTML metadata can be incomplete, PDFs can be scanned or malformed,
+  and a retrieved document is not automatically evidence for every statement
+  it contains; search snippets remain discovery-only
+- Implemented modules: public-IP validation with the validated DNS address
+  pinned through connection, manual redirect validation, size/time limits,
+  document hashing, text/table chunks, metric-bound quantitative facts, target
+  identity checks, clause-local target/market attribution, historical-cutoff
+  rejection when an exact publication date is unavailable, and
+  failed-access/extraction records
+- Authority rule: this generic connector cannot label a source as
+  `audited-filing`, `regulatory-filing`, `government`, `legal-record`, or
+  `market-data`.
+  Dedicated providers or separately validated ingestion paths must establish
+  those classes.
+
+## Planned provider candidates
 
 ### Companies House Public Data API
 
@@ -82,18 +133,35 @@ release.
   filing-period alignment remain necessary
 - Planned modules: UK entity resolution and filing discovery
 
-### ClinicalTrials.gov API and records
+### FDA openFDA drug APIs
 
-- Provider: U.S. National Library of Medicine
-- API landing page: https://clinicaltrials.gov/data-api/about-api
-- Data definitions: https://clinicaltrials.gov/policy/protocol-definitions
-- Access: public HTTP API; confirm current API terms and version before a
-  benchmark freeze
-- Coverage: sponsor, intervention, phase, recruitment status, dates, outcomes,
-  and study identifiers
-- Risks: sponsors submit records; a registered status is evidence of the
-  record, not independent proof of clinical success
-- Planned modules: biotech route, trial status, and pipeline evidence
+- Provider: U.S. Food and Drug Administration
+- Documentation:
+  https://open.fda.gov/apis/drug/drugsfda/how-to-use-the-endpoint/
+- Access: public JSON API; an API key is optional for light use and recommended
+  for regular use
+- Coverage: Drugs@FDA application records and related drug endpoints including
+  labels, approvals, recalls, shortages, and adverse events
+- Risks: an application record or label does not establish commercial success,
+  company ownership of an asset at the measurement date, or a causal safety
+  conclusion; application, sponsor, product, and target-company identities
+  require explicit reconciliation
+- Planned modules: biotech regulatory milestones and cross-checks against
+  sponsor-submitted trial records
+
+### USPTO PatentsView
+
+- Provider: U.S. Patent and Trademark Office
+- Documentation and downloads: https://patentsview.org/download/data-download-tables
+- Access: public bulk tables; the documented PatentsView data release is
+  licensed under CC BY 4.0
+- Coverage: U.S. patent grants and applications, assignees, inventors,
+  classifications, citations, and text fields
+- Risks: assignee-name normalization is required; a patent record does not
+  establish freedom to operate, enforceability, remaining exclusivity, or
+  ownership by the target company at the measurement date
+- Planned modules: technology and biotech asset evidence, assignee resolution,
+  and patent-expiry diligence
 
 ## Candidate sources not yet adopted
 
@@ -103,4 +171,3 @@ release.
 - Commercial market and deal databases: excluded from the first slice because
   no license has been supplied.
 - Search-result snippets: discovery only; never evidence.
-

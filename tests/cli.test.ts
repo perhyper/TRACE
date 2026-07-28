@@ -19,6 +19,25 @@ describe("parseTraceArgs", () => {
     });
   });
 
+  it("parses the research command with evidence, plan, and output paths", () => {
+    expect(
+      parseTraceArgs([
+        "research",
+        "--input",
+        "fixtures/evidence.json",
+        "--plan",
+        "fixtures/research/revolut-public-research-plan.json",
+        "--out",
+        "/tmp/trace-research-output"
+      ])
+    ).toEqual({
+      command: "research",
+      input: "fixtures/evidence.json",
+      plan: "fixtures/research/revolut-public-research-plan.json",
+      out: "/tmp/trace-research-output"
+    });
+  });
+
   it("parses the benchmark manifest validation command", () => {
     const command = parseTraceArgs([
       "validate-benchmark-manifest",

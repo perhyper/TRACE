@@ -339,14 +339,29 @@ function chooseSelectedRoute(signals: readonly RouteSignal[]): AnalysisRoute {
     return "financial-services";
   }
 
-  const specializedSignals = signals.filter(
-    (signal) => signal.route !== "general-private-company" && signal.route !== "financial-services"
-  );
-  const selectedSpecializedSignal = [...specializedSignals]
+  const sectorSignals = signals.filter((signal) => isPrimarySectorRoute(signal.route));
+  const selectedSectorSignal = [...sectorSignals]
     .filter((signal) => signal.score >= 0.3)
     .sort(compareRouteSignalsByScore)[0];
 
-  return selectedSpecializedSignal?.route ?? "general-private-company";
+  if (selectedSectorSignal !== undefined) {
+    return selectedSectorSignal.route;
+  }
+
+  const recentTransactionSignal = signalForRoute(signals, "recent-transaction");
+
+  return recentTransactionSignal.score >= 0.3
+    ? "recent-transaction"
+    : "general-private-company";
+}
+
+function isPrimarySectorRoute(route: AnalysisRoute): boolean {
+  return (
+    route === "software-saas" ||
+    route === "marketplace" ||
+    route === "biotech-rnpv" ||
+    route === "asset-based"
+  );
 }
 
 function hasCriticalFinancialServicesEvidence(signal: RouteSignal): boolean {
@@ -491,6 +506,15 @@ function buildRejectedRouteReasons(
     return [
       {
         summary: "Transaction evidence may support later calibration, but sector routing is governed by bank-like operating and balance-sheet facts.",
+        evidenceIds: citedEvidenceIds
+      }
+    ];
+  }
+
+  if (isPrimarySectorRoute(selectedRoute) && signal.route === "recent-transaction") {
+    return [
+      {
+        summary: `Recent transaction evidence is retained as a calibration overlay; the selected ${selectedRoute.replaceAll("-", " ")} sector route governs the primary valuation method.`,
         evidenceIds: citedEvidenceIds
       }
     ];
@@ -804,13 +828,35 @@ function textMatchesPatterns(text: string, patterns: readonly RegExp[]): boolean
 }
 
 function evidenceText(record: EvidenceRecord): string {
+  const targetFacts = record.observedFacts.filter(
+    (fact) =>
+      fact.subjectRole === undefined || fact.subjectRole === "target"
+  );
+
+  if (targetFacts.length === 0) {
+    return "";
+  }
+
+  const hasExplicitNonTargetFacts = record.observedFacts.some(
+    (fact) =>
+      fact.subjectRole === "peer" || fact.subjectRole === "market"
+  );
+  const recordContext = hasExplicitNonTargetFacts
+    ? [
+        record.sourceClass,
+        record.epistemicClass
+      ]
+    : [
+        record.sourceTitle,
+        record.sourceClass,
+        record.epistemicClass,
+        record.locator,
+        record.shortExcerpt
+      ];
+
   return [
-    record.sourceTitle,
-    record.sourceClass,
-    record.epistemicClass,
-    record.locator,
-    record.shortExcerpt,
-    ...record.observedFacts.flatMap((fact) => [
+    ...recordContext,
+    ...targetFacts.flatMap((fact) => [
       fact.statement,
       fact.unit,
       typeof fact.value === "string"

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "trace.research-plan.v1",
+  "sources": [
+    {
+      "id": "revolut-share-sale-announcement",
+      "kind": "document-url",
+      "url": "https://www.revolut.com/news/revolut_completes_fundraising_process_establishing_75_billion_valuation/",
+      "sourceClass": "company-primary",
+      "subjectRole": "target",
+      "title": "Revolut completes share sale establishing a USD 75 billion valuation",
+      "publishedDate": "2025-11-24",
+      "priority": 100,
+      "budgetCost": 1
+    }
+  ],
+  "policy": {
+    "maxRounds": 2,
+    "maxTasks": 2,
+    "maxTasksPerRound": 1,
+    "maxBudgetUnits": 2,
+    "maxDocuments": 2,
+    "maxEvidenceRecords": 200,
+    "maxDurationMs": 30000
+  }
+}

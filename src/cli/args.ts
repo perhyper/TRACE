@@ -7,6 +7,7 @@ import {
 export const usage = [
   "Usage:",
   "  trace analyze --input <evidence-bundle.json> --out <output-dir>",
+  "  trace research --input <evidence-bundle.json> --plan <research-plan.json> --out <output-dir>",
   "  trace validate-benchmark-manifest --manifest <benchmark-manifest.json>",
   "  trace validate-benchmark-freeze --freeze <freeze.json> [--mode <authoritative|exploratory>] [--manifest <benchmark-manifest.json>]",
   "  trace benchmark --partition <development|locked-test> --runner <baseline-a|baseline-b|trace-full|all> --out <artifact-root> [--case-id <case-id>] [--run-id <run-id>] [--freeze <freeze.json>] [--exploratory]",
@@ -24,6 +25,17 @@ const analyzeCommandSchema = z
   .strict();
 
 export type AnalyzeCommand = z.infer<typeof analyzeCommandSchema>;
+
+const researchCommandSchema = z
+  .object({
+    command: z.literal("research"),
+    input: z.string().min(1),
+    plan: z.string().min(1),
+    out: z.string().min(1)
+  })
+  .strict();
+
+export type ResearchCommand = z.infer<typeof researchCommandSchema>;
 
 const validateBenchmarkManifestCommandSchema = z
   .object({
@@ -120,6 +132,7 @@ export type BenchmarkFinQaLlmRescoreCommand = z.infer<
 
 export type TraceCommand =
   | AnalyzeCommand
+  | ResearchCommand
   | ValidateBenchmarkManifestCommand
   | ValidateBenchmarkFreezeCommand
   | BenchmarkCommand
@@ -139,6 +152,10 @@ export function parseTraceArgs(argv: readonly string[]): TraceCommand {
 
   if (command === "analyze") {
     return parseAnalyzeArgs(argv);
+  }
+
+  if (command === "research") {
+    return parseResearchArgs(argv);
   }
 
   if (command === "validate-benchmark-manifest") {
@@ -166,7 +183,7 @@ export function parseTraceArgs(argv: readonly string[]): TraceCommand {
   }
 
   throw new CliUsageError(
-    "Expected command: analyze, validate-benchmark-manifest, validate-benchmark-freeze, benchmark, benchmark-finqa, benchmark-finqa-llm, or benchmark-finqa-llm-rescore"
+    "Expected command: analyze, research, validate-benchmark-manifest, validate-benchmark-freeze, benchmark, benchmark-finqa, benchmark-finqa-llm, or benchmark-finqa-llm-rescore"
   );
 }
 
@@ -201,6 +218,49 @@ function parseAnalyzeArgs(argv: readonly string[]): AnalyzeCommand {
   if (!parsed.success) {
     const details = parsed.error.issues.map((issue) => issue.message).join("; ");
     throw new CliUsageError(`Invalid analyze arguments: ${details}`);
+  }
+
+  return parsed.data;
+}
+
+function parseResearchArgs(argv: readonly string[]): ResearchCommand {
+  const command = argv[0];
+  const values: Partial<Record<"input" | "plan" | "out", string>> = {};
+  const rest = argv.slice(1);
+  const allowedFlags = new Set(["--input", "--plan", "--out"]);
+
+  for (let index = 0; index < rest.length; index += 1) {
+    const token = rest[index];
+
+    if (token === undefined || !allowedFlags.has(token)) {
+      throw new CliUsageError(`Unknown argument: ${token ?? "<empty>"}`);
+    }
+
+    const value = rest[index + 1];
+
+    if (value === undefined || value.startsWith("--")) {
+      throw new CliUsageError(`Missing value for ${token}`);
+    }
+
+    if (token === "--input") {
+      values.input = value;
+    } else if (token === "--plan") {
+      values.plan = value;
+    } else {
+      values.out = value;
+    }
+
+    index += 1;
+  }
+
+  const parsed = researchCommandSchema.safeParse({
+    command,
+    ...values
+  });
+
+  if (!parsed.success) {
+    const details = parsed.error.issues.map((issue) => issue.message).join("; ");
+    throw new CliUsageError(`Invalid research arguments: ${details}`);
   }
 
   return parsed.data;
