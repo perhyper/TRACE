@@ -262,10 +262,54 @@ incommensurable scores:
 | Gold-hidden generation pilot | FinQA public test | Same generated candidate scored before and after deterministic validation, with answer accuracy, coverage, wrong-answer blocking, false refusal, and evidence-ID precision/recall | Implemented on 40 report-disjoint, single-call cases; public and non-locked, with a positive exploratory selective-precision signal |
 | Long-document retrieval | UDA FinHybrid/TatHybrid | PDF parsing, retrieval Recall@k, all-required-evidence recall, answer accuracy, and retrieval-to-generation error attribution | Planned |
 | Multi-table reasoning | MultiHiertt | Cross-table supporting-fact recall, operand recall, program execution, and answer accuracy | Planned |
-| Natural insufficiency | MTRAG FiQA | Answerability, partially answerable and unanswerable behavior, false refusal, utility, and risk-coverage/AURC | Planned |
+| Natural insufficiency | MTRAG FiQA | Answerability, partially answerable and unanswerable behavior, false refusal, utility, and risk-coverage/AURC | Exploratory retrieval-rewrite smoke implemented; answerability and generation evaluation planned |
 | Dynamic and false-premise QA | CRAG finance | Correct, missing, and incorrect answer utility under changing facts and false premises | Planned |
 | Evaluator calibration | RAGTruth | Human-labelled hallucination precision, recall, FPR, and FNR for any semantic support judge | Planned |
 | Open-ended report quality | ResearchRubrics, DRACO, and a new TRACE-specific case set | Accuracy, critical recall, completeness, objectivity, citation support, route, abstention, and valuation semantics | Planned; requires a new preregistered locked set |
+
+### Exploratory MTRAG FiQA retrieval smoke
+
+The literature and source boundary is registered as `L26` in the
+[benchmark-evaluation literature register](../../references/benchmark-evaluation-literature.md).
+This development-only smoke pinned IBM's official MTRAG repository at commit
+`cc5b1d481b391181b89f7ced860308482e785463`. The checked-out repository uses
+Apache-2.0, the paper is CC-BY-4.0, and the upstream FiQA corpus is separately
+licensed CC-BY-SA-4.0; those scopes remain separate. No downloaded corpus,
+SQLite index, prediction file, evaluator output, dependency, or other
+temporary artifact is committed to TRACE.
+
+The run indexed all 61,022 passages from the official passage-level FiQA JSONL
+in SQLite FTS5 and ranked them with FTS5's lexical `bm25()` function. It
+evaluated the same 180 public development queries twice, retrieving five
+passages for each: once from `fiqa_lastturn.jsonl` and once from the official
+precomputed Mixtral 8x7B rewrite in `fiqa_rewrite.jsonl`. Both outputs passed
+MTRAG's official format checker and were scored by its official
+`run_retrieval_eval.py` against `dev.tsv`.
+
+| Query input | Recall@1 | Recall@3 | Recall@5 | nDCG@1 | nDCG@3 | nDCG@5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Last turn | 0.03630 | 0.07769 | 0.11287 | 0.08889 | 0.08087 | 0.09797 |
+| Official rewrite | 0.04630 | 0.10065 | 0.14157 | 0.10556 | 0.10063 | 0.11956 |
+
+At rank five, the rewrite rescued 19 queries for which the last-turn query
+retrieved no relevant passage, while losing 8 queries for which the last-turn
+query had retrieved one. This asymmetry supports testing adaptive expansion
+rather than unconditional replacement, but it is a qrels-side diagnostic, not
+a deployable routing policy.
+
+The pinned evaluator still constructs the FiQA qrels path under
+`human/retrieval_tasks_convid`, while the pinned repository stores it under
+`mtrag-human/retrieval_tasks`. Reproduction therefore used a temporary
+compatibility symlink outside TRACE; the official evaluator source was not
+patched.
+
+This smoke measures only whether a public conversational-finance query rewrite
+can improve lexical retrieval on a fixed corpus. SQLite FTS5 is not an
+official ELSER or BEIR reproduction, and the official rewrite was not produced
+by TRACE. MTRAG FiQA also has no labels for company identity, cutoff
+compliance, source authority, TRACE routes, evidence-ledger admission, or
+valuation quality. The numbers therefore are not a direct score for the
+current TRACE planner and cannot establish end-to-end TRACE superiority.
 
 FinQA's public train, development, and test splits have all been inspected and
 are usable only for exploratory development in this repository. They cannot be
