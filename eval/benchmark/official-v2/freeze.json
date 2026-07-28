@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "trace.official-benchmark-freeze.v1",
+  "benchmarkId": "trace-internal-finqa-2026-07-28-v1",
+  "status": "frozen-before-registered-generation",
+  "definitionCommit": "fb6dd0af1017bb5c9077b1972bec13b2c8a3e67d",
+  "definitionTree": "41c143753f0490527e00b0660d32035dc7ce6791",
+  "freezeManifestPath": "eval/benchmark/official-v2/freeze.json",
+  "finQaConfigPath": "eval/benchmark/official-v2/finqa-config.json",
+  "preregistrationPath": "eval/benchmark/official-v2/preregistration.md",
+  "frozenPathSetAlgorithm": "trace.freeze-tree-hash.v1",
+  "frozenPaths": [
+    "eval/benchmark/adaptive-web-rag-comparison-v1.json",
+    "eval/benchmark/official-v2/finqa-config.json",
+    "eval/benchmark/official-v2/preregistration.md",
+    "eval/benchmark/v2-design-proposal.md",
+    "eval/public-datasets/finqa/gold-hidden-llm-pilot-v2.json",
+    "eval/public-datasets/finqa/manifest.json",
+    "eval/public-datasets/finqa/property-pilot-v1.json",
+    "package-lock.json",
+    "package.json",
+    "references/benchmark-evaluation-literature.md",
+    "scripts/benchmark_mtrag_fiqa.py",
+    "src",
+    "tests",
+    "tsconfig.json"
+  ],
+  "frozenFileCount": 120,
+  "frozenPathSetSha256": "b5607c803e2f96ab3dd198e3ffee4341d3bc3a9c0a56a98a63b92e2331793fa5",
+  "allowedHeadDelta": [
+    "eval/benchmark/official-v2/freeze.json"
+  ],
+  "mtragRepositoryCommit": "cc5b1d481b391181b89f7ced860308482e785463"
+}
