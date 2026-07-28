@@ -14,7 +14,7 @@ export const usage = [
   "  trace benchmark-finqa --dataset <finqa-repository> --manifest <finqa-manifest.json> --out <result.json>",
   "  trace benchmark-finqa-llm --dataset <finqa-repository> --manifest <finqa-manifest.json> --out <result.json> [--model <model>] [--sample-size <count>] [--batch-size <count>] [--codex-binary <path>]",
   "  trace benchmark-finqa-llm-rescore --dataset <finqa-repository> --manifest <finqa-manifest.json> --input <pilot.json> --out <result.json>",
-  "  trace benchmark-finqa-official --dataset <finqa-repository> --manifest <finqa-manifest.json> --config <preregistration.json> --out <result.json> [--codex-binary <path>]"
+  "  trace benchmark-finqa-official --dataset <finqa-repository> --manifest <finqa-manifest.json> --config <preregistration.json> --out <result.json> --codex-auth-file <auth.json> [--codex-binary <path>]"
 ].join("\n");
 
 const analyzeCommandSchema = z
@@ -138,7 +138,8 @@ const benchmarkFinQaOfficialCommandSchema = z
     manifest: z.string().min(1),
     config: z.string().min(1),
     out: z.string().min(1),
-    codexBinary: z.string().min(1)
+    codexBinary: z.string().min(1),
+    codexAuthFile: z.string().min(1)
   })
   .strict();
 
@@ -594,7 +595,12 @@ function parseBenchmarkFinQaOfficialArgs(
   const command = argv[0];
   const values: Partial<
     Record<
-      "dataset" | "manifest" | "config" | "out" | "codexBinary",
+      | "dataset"
+      | "manifest"
+      | "config"
+      | "out"
+      | "codexBinary"
+      | "codexAuthFile",
       string
     >
   > = {};
@@ -604,7 +610,8 @@ function parseBenchmarkFinQaOfficialArgs(
     "--manifest",
     "--config",
     "--out",
-    "--codex-binary"
+    "--codex-binary",
+    "--codex-auth-file"
   ]);
 
   for (let index = 0; index < rest.length; index += 1) {
@@ -636,6 +643,9 @@ function parseBenchmarkFinQaOfficialArgs(
       case "--codex-binary":
         values.codexBinary = value;
         break;
+      case "--codex-auth-file":
+        values.codexAuthFile = value;
+        break;
     }
 
     index += 1;
@@ -647,7 +657,8 @@ function parseBenchmarkFinQaOfficialArgs(
     manifest: values.manifest,
     config: values.config,
     out: values.out,
-    codexBinary: values.codexBinary ?? "codex"
+    codexBinary: values.codexBinary ?? "codex",
+    codexAuthFile: values.codexAuthFile
   });
 
   if (!parsed.success) {

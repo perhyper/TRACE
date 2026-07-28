@@ -92,6 +92,40 @@ export const finQaOfficialPreregistrationSchema = z
         ignoreRepositoryRules: z.literal(true)
       })
       .strict(),
+    technicalRerun: z
+      .object({
+        priorInvalidBenchmarkId: z.literal(
+          "trace-internal-finqa-2026-07-28-v1"
+        ),
+        reason: z.literal(
+          "all-v1-calls-rejected-before-model-inference"
+        ),
+        designChangePolicy: z.literal(
+          "runtime-remediation-only-no-sample-prompt-score-hypothesis-or-threshold-change"
+        ),
+        schemaCompatibilityChange: z.literal(
+          "remove-provider-unsupported-uniqueItems-retain-zod-uniqueness-check"
+        ),
+        schemaSmokePreflight: z.literal(
+          "two-arm-exact-schema-before-journal-v1"
+        ),
+        codexHomeIsolation: z.literal(
+          "per-call-ephemeral-authentication-seed-v1"
+        ),
+        pluginsDisabled: z.literal(true),
+        alternateAuthenticationEnvironmentStripped: z.literal(true),
+        childEnvironmentPolicy: z.literal(
+          "minimal-noncredential-allowlist-v1"
+        ),
+        authenticationMutationPolicy: z.literal(
+          "abort-entire-run-before-itt-scoring"
+        ),
+        zeroInferencePublicationPolicy: z.literal(
+          "hard-stop-before-scoring"
+        )
+      })
+      .strict()
+      .optional(),
     inference: z
       .object({
         confidenceLevel: z.literal(0.95),

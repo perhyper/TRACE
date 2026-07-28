@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import {
   access,
   link,
@@ -54,6 +55,7 @@ import {
   loadVerifiedFinQaDataset
 } from "../benchmark/finqa/dataset.js";
 import {
+  CodexIsolationInvariantError,
   getCodexCliVersion,
   IsolatedCodexJsonPromptError,
   runIsolatedCodexJsonPrompt
@@ -127,6 +129,13 @@ export async function runBenchmarkFinQaOfficial(
     command.config
   );
   const config = loadedConfig.config;
+
+  if (config.technicalRerun === undefined) {
+    throw new Error(
+      "FinQA official runner requires the frozen technical-rerun isolation protocol"
+    );
+  }
+
   const freezePath = resolve(
     dirname(resolve(command.config)),
     "freeze.json"
@@ -178,6 +187,8 @@ export async function runBenchmarkFinQaOfficial(
   const resolvedCodexBinary = await resolveExecutable(
     command.codexBinary
   );
+  const codexAuthenticationSeed =
+    await loadCodexAuthenticationSeed(command.codexAuthFile);
   const codexBinarySha256 = await fileSha256(
     resolvedCodexBinary
   );
@@ -334,28 +345,37 @@ export async function runBenchmarkFinQaOfficial(
       `trace.finqa-official.sample-case-ids.v1\n${selectedCaseIds.join("\n")}\n`
     )
     .digest("hex");
-  const journal = await FinQaOfficialJournal.open({
-    path: journalPath,
-    expectedIdentity: {
-      schemaVersion:
-        "trace.finqa-official-journal-header.v1",
-      benchmarkId: config.benchmarkId,
-      configSha256: loadedConfig.sha256,
-      freezeManifestSha256:
-        freeze.freezeManifestSha256,
-      benchmarkRunCommit,
-      sampleCaseIdsSha256,
-      model: config.generation.model,
-      codexCliVersion
-    },
-    expectedCaseIds: selectedCaseIds
-  });
-  validateResumedOfficialJournal(journal, selectedCases);
-
-  const generationStartedAt = performance.now();
-  const generated = await withOfficialWorkspace(
-    async ({ directSchemaPath, structuredSchemaPath, directory }) =>
-      mapWithConcurrency(
+  const execution = await withOfficialWorkspace(
+    async ({ directSchemaPath, structuredSchemaPath, directory }) => {
+      const schemaSmokePreflight =
+        await runOfficialSchemaSmokePreflight({
+          model: config.generation.model,
+          reasoningEffort: config.generation.reasoningEffort,
+          codexBinary: resolvedCodexBinary,
+          authenticationSeed: codexAuthenticationSeed,
+          workingDirectory: directory,
+          directSchemaPath,
+          structuredSchemaPath
+        });
+      const journal = await FinQaOfficialJournal.open({
+        path: journalPath,
+        expectedIdentity: {
+          schemaVersion:
+            "trace.finqa-official-journal-header.v1",
+          benchmarkId: config.benchmarkId,
+          configSha256: loadedConfig.sha256,
+          freezeManifestSha256:
+            freeze.freezeManifestSha256,
+          benchmarkRunCommit,
+          sampleCaseIdsSha256,
+          model: config.generation.model,
+          codexCliVersion
+        },
+        expectedCaseIds: selectedCaseIds
+      });
+      validateResumedOfficialJournal(journal, selectedCases);
+      const generationStartedAt = performance.now();
+      const generated = await mapWithConcurrency(
         selectedCases,
         config.generation.casePairConcurrency,
         async (selectedCase, index) => {
@@ -363,7 +383,8 @@ export async function runBenchmarkFinQaOfficial(
             `Generating official FinQA case ${String(index + 1)}/${String(selectedCases.length)}`
           );
           const batchIndex = index + 1;
-          const [direct, structured] = await Promise.all([
+          const [direct, structured] =
+            await settleStartedPromises([
             generateOrResumeOfficialArm({
               arm: "direct-llm",
               batchIndex,
@@ -372,6 +393,7 @@ export async function runBenchmarkFinQaOfficial(
               model: config.generation.model,
               reasoningEffort: config.generation.reasoningEffort,
               codexBinary: resolvedCodexBinary,
+              authenticationSeed: codexAuthenticationSeed,
               workingDirectory: directory,
               outputSchemaPath: directSchemaPath
             }),
@@ -383,29 +405,67 @@ export async function runBenchmarkFinQaOfficial(
               model: config.generation.model,
               reasoningEffort: config.generation.reasoningEffort,
               codexBinary: resolvedCodexBinary,
+              authenticationSeed: codexAuthenticationSeed,
               workingDirectory: directory,
               outputSchemaPath: structuredSchemaPath
             })
-          ]);
+            ]);
+
+          if (direct === undefined || structured === undefined) {
+            throw new Error(
+              "FinQA official arm pair settled without both results"
+            );
+          }
 
           return { direct, structured };
         }
-      )
+      );
+      const generationWallDurationMs = roundDuration(
+        performance.now() - generationStartedAt
+      );
+      const journalSnapshot = await journal.snapshot();
+
+      return {
+        generated,
+        schemaSmokePreflight,
+        generationWallDurationMs,
+        journalSnapshot
+      };
+    }
   );
-  const generationWallDurationMs = roundDuration(
-    performance.now() - generationStartedAt
-  );
+  const {
+    generated,
+    schemaSmokePreflight,
+    generationWallDurationMs,
+    journalSnapshot
+  } = execution;
   const directBatches = generated.map(({ direct }) => direct);
   const structuredBatches = generated.map(
     ({ structured }) => structured
   );
-  const journalSnapshot = await journal.snapshot();
-
   if (
     journalSnapshot.batchCount !== selectedCases.length * 2
   ) {
     throw new Error(
       "FinQA official generation journal does not contain both registered arms for every case"
+    );
+  }
+  const registeredBatches = [
+    ...directBatches,
+    ...structuredBatches
+  ];
+  const observedInferenceBatchCount = registeredBatches.filter(
+    (batch) =>
+      batch.candidates.length > 0 ||
+      batch.usage.inputTokens > 0 ||
+      batch.usage.cachedInputTokens > 0 ||
+      batch.usage.outputTokens > 0 ||
+      batch.usage.reasoningOutputTokens > 0
+  ).length;
+
+  if (observedInferenceBatchCount === 0) {
+    throw new Error(
+      "FinQA official run observed no registered model inference; refusing to publish non-informative zero-vs-zero scores"
     );
   }
 
@@ -462,6 +522,38 @@ export async function runBenchmarkFinQaOfficial(
       icuVersion: process.versions.icu ?? null,
       platform: process.platform,
       architecture: process.arch
+    },
+    generationIsolation: {
+      policyVersion:
+        "trace.codex-auth-only-plugin-disabled-per-call.v1",
+      codexHome: "ephemeral-authentication-only-per-call",
+      authenticationMaterialCopied: true,
+      authenticationMaterialPersistedInArtifact: false,
+      childEnvironmentPolicy:
+        "minimal-noncredential-allowlist-v1",
+      homeAndXdgStateRelocated: true,
+      userConfigLoaded: false,
+      repositoryRulesLoaded: false,
+      installedPluginsEnabled: false,
+      remotePluginCatalogEnabled: false,
+      appsEnabled: false,
+      shellToolEnabled: false,
+      multiAgentEnabled: false,
+      webSearchEnabled: false,
+      sandbox: "read-only",
+      approvalPolicy: "never",
+      eventTraceToolPolicy: "fail-closed",
+      interpretation:
+        "Both arms use the same tool-disabled Codex agent runtime. Built-in runtime instructions and system skills may remain, so direct-llm is not a raw Responses API base-model call."
+    },
+    schemaSmokePreflight,
+    executionValidity: {
+      status: "registered-model-inference-observed",
+      registeredBatchCount: registeredBatches.length,
+      observedInferenceBatchCount,
+      criterion:
+        "candidate-present-or-positive-recorded-token-usage",
+      zeroInferencePublicationPolicy: "hard-stop-before-scoring"
     },
     generationJournal: {
       path: repositoryRelativePath(
@@ -531,6 +623,132 @@ export async function runBenchmarkFinQaOfficial(
   });
 }
 
+export interface OfficialSchemaSmokePreflightOptions {
+  readonly model: string;
+  readonly reasoningEffort: "low" | "medium" | "high" | "xhigh";
+  readonly codexBinary: string;
+  readonly authenticationSeed: Uint8Array;
+  readonly workingDirectory: string;
+  readonly directSchemaPath: string;
+  readonly structuredSchemaPath: string;
+}
+
+interface OfficialSchemaSmokeCall {
+  readonly arm: FinQaOfficialGenerationArm;
+  readonly syntheticCaseId: string;
+  readonly schemaSha256: string;
+  readonly resultSha256: string;
+  readonly usage: IsolatedCodexJsonPromptResult["usage"];
+  readonly promptSha256: string;
+  readonly durationMs: number;
+  readonly toolInvocationCount: 0;
+  readonly eventTraceValidated: true;
+  readonly eventTraceManifest:
+    IsolatedCodexJsonPromptResult["eventTraceManifest"];
+  readonly eventTraceSha256: string;
+  readonly eventCount: number;
+}
+
+export async function runOfficialSchemaSmokePreflight(
+  options: OfficialSchemaSmokePreflightOptions
+): Promise<{
+  readonly policyVersion:
+    "trace.finqa-official.two-arm-schema-smoke.v1";
+  readonly completedBeforeRegisteredCaseGeneration: true;
+  readonly calls: readonly [
+    OfficialSchemaSmokeCall,
+    OfficialSchemaSmokeCall
+  ];
+}> {
+  const direct = await runOfficialSchemaSmokeCall(
+    "direct-llm",
+    "__trace_schema_smoke_direct__",
+    options.directSchemaPath,
+    options
+  );
+  const structured = await runOfficialSchemaSmokeCall(
+    "structured-llm",
+    "__trace_schema_smoke_structured__",
+    options.structuredSchemaPath,
+    options
+  );
+
+  return {
+    policyVersion:
+      "trace.finqa-official.two-arm-schema-smoke.v1",
+    completedBeforeRegisteredCaseGeneration: true,
+    calls: [direct, structured]
+  };
+}
+
+async function runOfficialSchemaSmokeCall(
+  arm: FinQaOfficialGenerationArm,
+  syntheticCaseId: string,
+  outputSchemaPath: string,
+  options: OfficialSchemaSmokePreflightOptions
+): Promise<OfficialSchemaSmokeCall> {
+  const structured = arm === "structured-llm";
+  const prompt = [
+    "This is a response-schema transport preflight, not a benchmark case.",
+    "Do not use tools or inspect files.",
+    "Return exactly one results item with:",
+    `caseId=${JSON.stringify(syntheticCaseId)},`,
+    "abstain=true, answer=null, confidence=0, evidenceIds=[],",
+    structured ? "and program=null." : "and no program property."
+  ].join(" ");
+  const generated = await runIsolatedCodexJsonPrompt({
+    prompt,
+    model: options.model,
+    reasoningEffort: options.reasoningEffort,
+    codexBinary: options.codexBinary,
+    authenticationSeed: options.authenticationSeed,
+    workingDirectory: options.workingDirectory,
+    outputSchemaPath,
+    runLabel: `Official FinQA ${arm} schema smoke preflight`
+  });
+  const candidates = structured
+    ? parseFinQaOfficialStructuredBatch(
+        generated.resultJsonText,
+        [syntheticCaseId]
+      )
+    : parseFinQaOfficialDirectBatch(
+        generated.resultJsonText,
+        [syntheticCaseId]
+      );
+  const candidate = candidates[0];
+
+  if (
+    candidate === undefined ||
+    !candidate.abstain ||
+    candidate.answer !== null ||
+    candidate.confidence !== 0 ||
+    candidate.evidenceIds.length !== 0 ||
+    (structured &&
+      (!("program" in candidate) || candidate.program !== null))
+  ) {
+    throw new Error(
+      `Official FinQA ${arm} schema smoke returned a semantically unexpected result`
+    );
+  }
+
+  return {
+    arm,
+    syntheticCaseId,
+    schemaSha256: await fileSha256(outputSchemaPath),
+    resultSha256: createHash("sha256")
+      .update(generated.resultJsonText)
+      .digest("hex"),
+    usage: generated.usage,
+    promptSha256: generated.promptSha256,
+    durationMs: generated.durationMs,
+    toolInvocationCount: 0,
+    eventTraceValidated: true,
+    eventTraceManifest: generated.eventTraceManifest,
+    eventTraceSha256: generated.eventTraceSha256,
+    eventCount: generated.eventCount
+  };
+}
+
 export interface GenerateOfficialArmOptions {
   readonly arm: FinQaOfficialGenerationArm;
   readonly batchIndex: number;
@@ -538,6 +756,7 @@ export interface GenerateOfficialArmOptions {
   readonly model: string;
   readonly reasoningEffort: "low" | "medium" | "high" | "xhigh";
   readonly codexBinary: string;
+  readonly authenticationSeed?: Uint8Array;
   readonly workingDirectory: string;
   readonly outputSchemaPath: string;
 }
@@ -644,6 +863,11 @@ export async function generateOfficialArm(
       model: options.model,
       reasoningEffort: options.reasoningEffort,
       codexBinary: options.codexBinary,
+      ...(options.authenticationSeed === undefined
+        ? {}
+        : {
+            authenticationSeed: options.authenticationSeed
+          }),
       workingDirectory: options.workingDirectory,
       outputSchemaPath: options.outputSchemaPath,
       runLabel:
@@ -679,6 +903,10 @@ export async function generateOfficialArm(
       eventCount: generated.eventCount
     };
   } catch (error) {
+    if (error instanceof CodexIsolationInvariantError) {
+      throw error;
+    }
+
     const message =
       error instanceof Error ? error.message : String(error);
     const diagnostics = failureDiagnostics(
@@ -797,18 +1025,52 @@ async function withOfficialWorkspace<T>(
   }
 }
 
-async function mapWithConcurrency<T, R>(
+export async function settleStartedPromises<T>(
+  promises: readonly Promise<T>[]
+): Promise<T[]> {
+  const settled = await Promise.allSettled(promises);
+  const rejection = settled.find(
+    (
+      result
+    ): result is PromiseRejectedResult =>
+      result.status === "rejected"
+  );
+
+  if (rejection !== undefined) {
+    throw rejection.reason instanceof Error
+      ? rejection.reason
+      : new Error(
+          "Started FinQA operation rejected with a non-Error value"
+        );
+  }
+
+  return settled.map((result) => {
+    if (result.status !== "fulfilled") {
+      throw new Error(
+        "Settled promise result changed after rejection audit"
+      );
+    }
+
+    return result.value;
+  });
+}
+
+export async function mapWithConcurrency<T, R>(
   values: readonly T[],
   concurrency: number,
   run: (value: T, index: number) => Promise<R>
 ): Promise<R[]> {
   const results = new Array<R>(values.length);
   let cursor = 0;
+  const terminalErrors: { readonly reason: unknown }[] = [];
   const workerCount = Math.min(concurrency, values.length);
 
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
-      while (cursor < values.length) {
+      while (
+        cursor < values.length &&
+        terminalErrors.length === 0
+      ) {
         const index = cursor;
         cursor += 1;
         const value = values[index];
@@ -819,10 +1081,24 @@ async function mapWithConcurrency<T, R>(
           );
         }
 
-        results[index] = await run(value, index);
+        try {
+          results[index] = await run(value, index);
+        } catch (error) {
+          terminalErrors.push({ reason: error });
+        }
       }
     })
   );
+
+  const terminalError = terminalErrors[0];
+
+  if (terminalError !== undefined) {
+    throw terminalError.reason instanceof Error
+      ? terminalError.reason
+      : new Error(
+          "Concurrent FinQA operation rejected with a non-Error value"
+        );
+  }
 
   return results;
 }
@@ -1061,6 +1337,58 @@ function repositoryRelativePath(
   }
 
   return relativePath.split(sep).join("/");
+}
+
+async function loadCodexAuthenticationSeed(
+  path: string
+): Promise<Uint8Array> {
+  const handle = await open(
+    resolve(path),
+    fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW
+  );
+  let bytes: Buffer;
+
+  try {
+    const metadata = await handle.stat();
+
+    if (
+      !metadata.isFile() ||
+      metadata.size <= 0 ||
+      metadata.size > 1_048_576
+    ) {
+      throw new Error(
+        "Codex authentication input must be a non-empty regular file no larger than 1 MiB"
+      );
+    }
+
+    if ((metadata.mode & 0o077) !== 0) {
+      throw new Error(
+        "Codex authentication input must not be group- or world-accessible"
+      );
+    }
+
+    bytes = await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(bytes.toString("utf8")) as unknown;
+  } catch (error) {
+    throw new Error(
+      "Codex authentication input is not valid JSON",
+      { cause: error }
+    );
+  }
+
+  if (!isRecord(parsed)) {
+    throw new Error(
+      "Codex authentication input must contain a JSON object"
+    );
+  }
+
+  return Uint8Array.from(bytes);
 }
 
 async function fileSha256(path: string): Promise<string> {

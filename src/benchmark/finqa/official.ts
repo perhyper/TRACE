@@ -472,8 +472,7 @@ export const finQaOfficialDirectOutputJsonSchema = {
           confidence: { type: "number", minimum: 0, maximum: 1 },
           evidenceIds: {
             type: "array",
-            items: { type: "string", minLength: 1 },
-            uniqueItems: true
+            items: { type: "string", minLength: 1 }
           }
         },
         required: [
@@ -512,8 +511,7 @@ export const finQaOfficialStructuredOutputJsonSchema = {
           confidence: { type: "number", minimum: 0, maximum: 1 },
           evidenceIds: {
             type: "array",
-            items: { type: "string", minLength: 1 },
-            uniqueItems: true
+            items: { type: "string", minLength: 1 }
           },
           program: {
             anyOf: [{ type: "string", minLength: 1 }, { type: "null" }]

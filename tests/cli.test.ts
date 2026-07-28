@@ -180,18 +180,37 @@ describe("parseTraceArgs", () => {
         "--manifest",
         "eval/public-datasets/finqa/manifest.json",
         "--config",
-        "eval/benchmark/official-v2/finqa-config.json",
+        "eval/benchmark/official-v2/finqa-config-v2.json",
         "--out",
-        "eval/benchmark/official-v2/finqa-result.json"
+        "eval/benchmark/official-v2/finqa-result.json",
+        "--codex-auth-file",
+        "/tmp/codex-auth.json"
       ])
     ).toEqual({
       command: "benchmark-finqa-official",
       dataset: "/tmp/finqa",
       manifest: "eval/public-datasets/finqa/manifest.json",
-      config: "eval/benchmark/official-v2/finqa-config.json",
+      config: "eval/benchmark/official-v2/finqa-config-v2.json",
       out: "eval/benchmark/official-v2/finqa-result.json",
-      codexBinary: "codex"
+      codexBinary: "codex",
+      codexAuthFile: "/tmp/codex-auth.json"
     });
+  });
+
+  it("requires an explicit auth file for the official FinQA command", () => {
+    expect(() =>
+      parseTraceArgs([
+        "benchmark-finqa-official",
+        "--dataset",
+        "/tmp/finqa",
+        "--manifest",
+        "manifest.json",
+        "--config",
+        "config.json",
+        "--out",
+        "result.json"
+      ])
+    ).toThrow(CliUsageError);
   });
 
   it("rejects non-integer FinQA LLM pilot sizes", () => {

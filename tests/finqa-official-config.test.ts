@@ -15,7 +15,7 @@ const repositoryRoot = join(
 );
 const frozenConfigPath = join(
   repositoryRoot,
-  "eval/benchmark/official-v2/finqa-config.json"
+  "eval/benchmark/official-v2/finqa-config-v2.json"
 );
 
 describe("FinQA official preregistration", () => {
@@ -80,6 +80,27 @@ describe("FinQA official preregistration", () => {
       codexCliVersion: "codex-cli 0.142.5",
       codexBinarySha256:
         "0d9a9da26e49e62b2c36f11229920287fc05576e77140ec63621ef6fdb2ddcd1"
+    });
+    expect(config.technicalRerun).toEqual({
+      priorInvalidBenchmarkId:
+        "trace-internal-finqa-2026-07-28-v1",
+      reason: "all-v1-calls-rejected-before-model-inference",
+      designChangePolicy:
+        "runtime-remediation-only-no-sample-prompt-score-hypothesis-or-threshold-change",
+      schemaCompatibilityChange:
+        "remove-provider-unsupported-uniqueItems-retain-zod-uniqueness-check",
+      schemaSmokePreflight:
+        "two-arm-exact-schema-before-journal-v1",
+      codexHomeIsolation:
+        "per-call-ephemeral-authentication-seed-v1",
+      pluginsDisabled: true,
+      alternateAuthenticationEnvironmentStripped: true,
+      childEnvironmentPolicy:
+        "minimal-noncredential-allowlist-v1",
+      authenticationMutationPolicy:
+        "abort-entire-run-before-itt-scoring",
+      zeroInferencePublicationPolicy:
+        "hard-stop-before-scoring"
     });
     expect(config.inference.bootstrapSeedSha256).toBe(
       "0b85cde3a64dbaf27d2b263f580fd5641318ed7d467624cdbe0db9925eddf37b"

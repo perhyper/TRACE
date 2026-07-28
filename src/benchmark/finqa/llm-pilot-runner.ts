@@ -1,6 +1,11 @@
-import { createHash, randomUUID } from "node:crypto";
+import {
+  createHash,
+  randomUUID,
+  timingSafeEqual
+} from "node:crypto";
 import { spawn } from "node:child_process";
 import {
+  chmod,
   mkdtemp,
   readFile,
   rm,
@@ -38,6 +43,7 @@ export interface IsolatedCodexJsonPromptOptions {
   readonly codexBinary: string;
   readonly workingDirectory: string;
   readonly outputSchemaPath: string;
+  readonly authenticationSeed?: Uint8Array;
   readonly runLabel?: string;
 }
 
@@ -85,6 +91,13 @@ export class IsolatedCodexJsonPromptError extends Error {
   }
 }
 
+export class CodexIsolationInvariantError extends Error {
+  constructor(message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = "CodexIsolationInvariantError";
+  }
+}
+
 interface CapturedProcess {
   readonly exitCode: number;
   readonly stdout: string;
@@ -111,6 +124,7 @@ class CapturedProcessError extends Error {
 interface SpawnCaptureLimits {
   readonly timeoutMs: number;
   readonly maxOutputBytes: number;
+  readonly environment?: NodeJS.ProcessEnv;
 }
 
 interface CodexUsage {
@@ -228,6 +242,27 @@ export async function runIsolatedCodexJsonPrompt(
     "--ephemeral",
     "--ignore-user-config",
     "--ignore-rules",
+    "--strict-config",
+    "--disable",
+    "plugins",
+    "--disable",
+    "remote_plugin",
+    "--disable",
+    "apps",
+    "--disable",
+    "shell_tool",
+    "--disable",
+    "shell_snapshot",
+    "--disable",
+    "multi_agent",
+    "--disable",
+    "hooks",
+    "--disable",
+    "goals",
+    "--disable",
+    "memories",
+    "--config",
+    'web_search="disabled"',
     "--skip-git-repo-check",
     "-s",
     "read-only",
@@ -243,6 +278,14 @@ export async function runIsolatedCodexJsonPrompt(
     "-"
   ];
   const startedAt = performance.now();
+  const isolatedCodexHome =
+    options.authenticationSeed === undefined
+      ? undefined
+      : await createAuthenticationOnlyCodexHome(
+          options.authenticationSeed
+        );
+  let completedResult: IsolatedCodexJsonPromptResult | undefined;
+  let executionError: unknown;
 
   try {
     let processResult: CapturedProcess;
@@ -254,7 +297,13 @@ export async function runIsolatedCodexJsonPrompt(
         options.prompt,
         {
           timeoutMs: 180_000,
-          maxOutputBytes: 8_388_608
+          maxOutputBytes: 8_388_608,
+          ...(isolatedCodexHome === undefined
+            ? {}
+            : {
+                environment:
+                  isolatedCodexEnvironment(isolatedCodexHome)
+              })
         }
       );
     } catch (error) {
@@ -342,15 +391,216 @@ export async function runIsolatedCodexJsonPrompt(
       );
     }
 
-    return {
+    completedResult = {
       resultJsonText,
       ...validatedDiagnostics,
       toolInvocationCount: 0,
       eventTraceValidated: true,
       durationMs: elapsedDuration(startedAt)
     };
-  } finally {
-    await rm(resultPath, { force: true });
+
+    if (isolatedCodexHome !== undefined) {
+      await assertAuthenticationSeedUnchanged(
+        isolatedCodexHome,
+        options.authenticationSeed
+      );
+    }
+  } catch (error) {
+    executionError = error;
+
+    if (isolatedCodexHome !== undefined) {
+      try {
+        await assertAuthenticationSeedUnchanged(
+          isolatedCodexHome,
+          options.authenticationSeed
+        );
+      } catch (invariantError) {
+        executionError =
+          invariantError instanceof CodexIsolationInvariantError
+          ? invariantError
+          : new CodexIsolationInvariantError(
+              "Codex authentication isolation invariant could not be verified",
+              invariantError
+            );
+      }
+    }
+  }
+
+  const cleanupResults = await Promise.allSettled([
+    rm(resultPath, { force: true }),
+    ...(isolatedCodexHome === undefined
+      ? []
+      : [
+          rm(isolatedCodexHome, {
+            recursive: true,
+            force: true
+          })
+        ])
+  ]);
+  const cleanupErrors = cleanupResults
+    .filter(
+      (
+        result
+      ): result is PromiseRejectedResult =>
+        result.status === "rejected"
+    )
+    .map(({ reason }) => reason as unknown);
+
+  if (cleanupErrors.length > 0) {
+    throw new CodexIsolationInvariantError(
+      "Codex isolated runtime cleanup failed",
+      new AggregateError(cleanupErrors)
+    );
+  }
+
+  if (executionError !== undefined) {
+    throw executionError instanceof Error
+      ? executionError
+      : new Error(
+          "Codex isolated runtime failed with a non-Error rejection"
+        );
+  }
+
+  if (completedResult === undefined) {
+    throw new CodexIsolationInvariantError(
+      "Codex isolated runtime completed without a result or error"
+    );
+  }
+
+  return completedResult;
+}
+
+async function removeAuthenticationHomeAfterSetupFailure(
+  directory: string,
+  setupError: unknown
+): Promise<never> {
+  try {
+    await rm(directory, { recursive: true, force: true });
+  } catch (cleanupError) {
+    throw new CodexIsolationInvariantError(
+      "Codex authentication-only home setup and cleanup failed",
+      new AggregateError([setupError, cleanupError])
+    );
+  }
+
+  throw new CodexIsolationInvariantError(
+    "Codex authentication-only home setup failed",
+    setupError
+  );
+}
+
+async function createAuthenticationOnlyCodexHome(
+  authenticationSeed: Uint8Array
+): Promise<string> {
+  let directory: string;
+
+  try {
+    directory = await mkdtemp(
+      join(tmpdir(), "trace-codex-auth-only-")
+    );
+  } catch (error) {
+    throw new CodexIsolationInvariantError(
+      "Codex authentication-only home could not be created",
+      error
+    );
+  }
+
+  try {
+    await chmod(directory, 0o700);
+    const destination = join(directory, "auth.json");
+
+    await writeFile(destination, authenticationSeed, {
+      flag: "wx",
+      mode: 0o600
+    });
+    await chmod(destination, 0o600);
+    return directory;
+  } catch (error) {
+    return removeAuthenticationHomeAfterSetupFailure(
+      directory,
+      error
+    );
+  }
+}
+
+function isolatedCodexEnvironment(
+  isolatedCodexHome: string
+): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = {};
+
+  for (const name of [
+    "PATH",
+    "TMPDIR",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "TZ",
+    "TERM",
+    "COLORTERM",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+    "no_proxy",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "CURL_CA_BUNDLE",
+    "REQUESTS_CA_BUNDLE"
+  ]) {
+    const value = process.env[name];
+
+    if (value !== undefined) {
+      environment[name] = value;
+    }
+  }
+
+  environment.HOME = isolatedCodexHome;
+  environment.CODEX_HOME = isolatedCodexHome;
+  environment.CODEX_SQLITE_HOME = isolatedCodexHome;
+  environment.XDG_CONFIG_HOME = join(isolatedCodexHome, "xdg-config");
+  environment.XDG_CACHE_HOME = join(isolatedCodexHome, "xdg-cache");
+  environment.XDG_DATA_HOME = join(isolatedCodexHome, "xdg-data");
+  environment.XDG_STATE_HOME = join(isolatedCodexHome, "xdg-state");
+  environment.NO_COLOR = "1";
+  return environment;
+}
+
+async function assertAuthenticationSeedUnchanged(
+  isolatedCodexHome: string,
+  authenticationSeed: Uint8Array | undefined
+): Promise<void> {
+  if (authenticationSeed === undefined) {
+    throw new CodexIsolationInvariantError(
+      "Codex authentication isolation seed is unavailable"
+    );
+  }
+
+  let observed: Buffer;
+
+  try {
+    observed = await readFile(join(isolatedCodexHome, "auth.json"));
+  } catch (error) {
+    throw new CodexIsolationInvariantError(
+      "Codex mutated or removed the isolated authentication file",
+      error
+    );
+  }
+
+  const expected = Buffer.from(authenticationSeed);
+
+  if (
+    observed.byteLength !== expected.byteLength ||
+    !timingSafeEqual(observed, expected)
+  ) {
+    throw new CodexIsolationInvariantError(
+      "Codex mutated the isolated authentication file; aborting the benchmark to avoid OAuth refresh-token divergence"
+    );
   }
 }
 
@@ -651,7 +901,8 @@ function spawnCaptured(
 ): Promise<CapturedProcess> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
-      stdio: ["pipe", "pipe", "pipe"]
+      stdio: ["pipe", "pipe", "pipe"],
+      env: limits.environment
     });
     const stdout: Buffer[] = [];
     const stderr: Buffer[] = [];

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import {
+  access,
   chmod,
   mkdtemp,
   rm,
@@ -26,6 +27,7 @@ import type {
   FinQaLlmBatch
 } from "../src/benchmark/finqa/llm-pilot.js";
 import {
+  CodexIsolationInvariantError,
   inspectCodexJsonl,
   IsolatedCodexJsonPromptError,
   runIsolatedCodexJsonPrompt
@@ -90,7 +92,13 @@ describe("FinQA gold-hidden LLM pilot", () => {
     const fakeCodexPath = join(directory, "fake-codex.cjs");
     const outputSchemaPath = join(directory, "output-schema.json");
     const fakeCodexSource = String.raw`#!${process.execPath}
-const { writeFileSync } = require("node:fs");
+const {
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync
+} = require("node:fs");
+const { join } = require("node:path");
 const args = process.argv.slice(2);
 let prompt = "";
 process.stdin.setEncoding("utf8");
@@ -106,9 +114,42 @@ process.stdin.on("end", () => {
   }
   writeFileSync(
     args[outputIndex + 1],
-    JSON.stringify({ ok: true, prompt, args }),
+    JSON.stringify({
+      ok: true,
+      prompt,
+      args,
+      isolation: process.env.CODEX_HOME === undefined
+        ? null
+        : {
+            codexHome: process.env.CODEX_HOME,
+            sqliteHome: process.env.CODEX_SQLITE_HOME,
+            home: process.env.HOME,
+            xdgConfigHome: process.env.XDG_CONFIG_HOME,
+            entries: readdirSync(process.env.CODEX_HOME).sort(),
+            homeMode: statSync(process.env.CODEX_HOME).mode & 0o777,
+            authMode:
+              statSync(join(process.env.CODEX_HOME, "auth.json")).mode &
+              0o777,
+            authBytes:
+              readFileSync(join(process.env.CODEX_HOME, "auth.json")).length,
+            alternateAuthEnvironmentPresent: [
+              "CODEX_API_KEY",
+              "CODEX_ACCESS_TOKEN",
+              "OPENAI_API_KEY"
+            ].some((name) => process.env[name] !== undefined),
+            nonAllowlistedEnvironmentPresent:
+              process.env.TRACE_ISOLATION_SECRET !== undefined
+          }
+    }),
     "utf8"
   );
+  if (prompt.includes("MUTATE_AUTH")) {
+    writeFileSync(
+      join(process.env.CODEX_HOME, "auth.json"),
+      JSON.stringify({ mutated: true }),
+      "utf8"
+    );
+  }
   const events = [
     { type: "thread.started" },
     { type: "turn.started" },
@@ -187,10 +228,27 @@ process.stdin.on("end", () => {
         "--ephemeral",
         "--ignore-user-config",
         "--ignore-rules",
+        "--strict-config",
+        "--disable",
         "--skip-git-repo-check",
         "--json",
         "-"
       ]));
+      for (const feature of [
+        "plugins",
+        "remote_plugin",
+        "apps",
+        "shell_tool",
+        "shell_snapshot",
+        "multi_agent",
+        "hooks",
+        "goals",
+        "memories"
+      ]) {
+        expect(parsed.args).toEqual(
+          expect.arrayContaining(["--disable", feature])
+        );
+      }
       expect(flagValue(parsed.args, "--ask-for-approval")).toBe("never");
       expect(flagValue(parsed.args, "--config")).toBe(
         'model_reasoning_effort="medium"'
@@ -219,6 +277,74 @@ process.stdin.on("end", () => {
         eventType: "item.completed",
         itemType: "agent_message"
       });
+
+      const authenticationSeed = Buffer.from(
+        JSON.stringify({ fixture: "authentication-seed" }),
+        "utf8"
+      );
+      process.env.TRACE_ISOLATION_SECRET = "must-not-be-inherited";
+      let isolated: Awaited<
+        ReturnType<typeof runIsolatedCodexJsonPrompt>
+      >;
+
+      try {
+        isolated = await runIsolatedCodexJsonPrompt({
+          prompt: "Return isolated JSON.",
+          model: "test-model",
+          reasoningEffort: "medium",
+          codexBinary: fakeCodexPath,
+          authenticationSeed,
+          workingDirectory: directory,
+          outputSchemaPath
+        });
+      } finally {
+        delete process.env.TRACE_ISOLATION_SECRET;
+      }
+      const isolatedResult = JSON.parse(
+        isolated.resultJsonText
+      ) as {
+        readonly isolation: {
+          readonly codexHome: string;
+          readonly sqliteHome: string;
+          readonly home: string;
+          readonly xdgConfigHome: string;
+          readonly entries: readonly string[];
+          readonly homeMode: number;
+          readonly authMode: number;
+          readonly authBytes: number;
+          readonly alternateAuthEnvironmentPresent: boolean;
+          readonly nonAllowlistedEnvironmentPresent: boolean;
+        };
+      };
+
+      expect(isolatedResult.isolation).toMatchObject({
+        sqliteHome: isolatedResult.isolation.codexHome,
+        home: isolatedResult.isolation.codexHome,
+        xdgConfigHome: join(
+          isolatedResult.isolation.codexHome,
+          "xdg-config"
+        ),
+        entries: ["auth.json"],
+        homeMode: 0o700,
+        authMode: 0o600,
+        authBytes: authenticationSeed.byteLength,
+        alternateAuthEnvironmentPresent: false,
+        nonAllowlistedEnvironmentPresent: false
+      });
+      await expect(
+        access(isolatedResult.isolation.codexHome)
+      ).rejects.toMatchObject({ code: "ENOENT" });
+
+      await expect(
+        runIsolatedCodexJsonPrompt({
+          prompt: "MUTATE_AUTH",
+          model: "test-model",
+          codexBinary: fakeCodexPath,
+          authenticationSeed,
+          workingDirectory: directory,
+          outputSchemaPath
+        })
+      ).rejects.toBeInstanceOf(CodexIsolationInvariantError);
       expect(result.durationMs).toBeGreaterThanOrEqual(0);
 
       const toolFailure = await captureIsolatedPromptError(

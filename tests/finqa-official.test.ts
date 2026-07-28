@@ -25,9 +25,11 @@ import {
 import {
   auditFinQaOfficialGoldOracle,
   auditFinQaOfficialLabelIntegrity,
+  finQaOfficialDirectOutputJsonSchema,
   finQaOfficialLabelIntegrityVersion,
   finQaOfficialSelectionMethod,
   finQaOfficialSelectionSalt,
+  finQaOfficialStructuredOutputJsonSchema,
   parseFinQaOfficialDirectBatch,
   parseFinQaOfficialStructuredBatch,
   renderFinQaOfficialDirectPrompt,
@@ -36,13 +38,19 @@ import {
   selectFinQaOfficialCases,
   summarizeFinQaOfficialLabelIntegrity
 } from "../src/benchmark/finqa/official.js";
+import {
+  CodexIsolationInvariantError
+} from "../src/benchmark/finqa/llm-pilot-runner.js";
 import type {
   FinQaOfficialDirectCandidate,
   FinQaOfficialGenerationBatch,
   FinQaOfficialStructuredCandidate
 } from "../src/benchmark/finqa/official.js";
 import {
-  generateOfficialArm
+  generateOfficialArm,
+  mapWithConcurrency,
+  settleStartedPromises,
+  runOfficialSchemaSmokePreflight
 } from "../src/commands/benchmark-finqa-official.js";
 
 const repositoryRoot = join(
@@ -237,7 +245,7 @@ describe("FinQA official-internal objective benchmark", () => {
   it("locks the registered sample to 120 reports, 66 companies, and a 120/120 gold oracle when the verified dataset is present", async () => {
     const configPath = join(
       repositoryRoot,
-      "eval/benchmark/official-v2/finqa-config.json"
+      "eval/benchmark/official-v2/finqa-config-v2.json"
     );
     const manifestPath = join(
       repositoryRoot,
@@ -424,6 +432,193 @@ describe("FinQA official-internal objective benchmark", () => {
     ).toThrow(/case IDs differ/u);
   });
 
+  it("uses provider-compatible response schemas while retaining semantic evidence-ID uniqueness", () => {
+    expect(
+      JSON.stringify(finQaOfficialDirectOutputJsonSchema)
+    ).not.toContain("uniqueItems");
+    expect(
+      JSON.stringify(finQaOfficialStructuredOutputJsonSchema)
+    ).not.toContain("uniqueItems");
+
+    const duplicateEvidenceIds = JSON.stringify({
+      results: [
+        {
+          caseId: "duplicate",
+          abstain: false,
+          answer: 6,
+          confidence: 0.8,
+          evidenceIds: ["text_0", "text_0"]
+        }
+      ]
+    });
+
+    expect(() =>
+      parseFinQaOfficialDirectBatch(
+        duplicateEvidenceIds,
+        ["duplicate"]
+      )
+    ).toThrow(/unique/u);
+  });
+
+  it("hard-validates both exact schemas before registered generation", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "trace-finqa-schema-smoke-")
+    );
+    const fakeCodexPath = join(directory, "fake-smoke-codex.cjs");
+    const directSchemaPath = join(directory, "direct-schema.json");
+    const structuredSchemaPath = join(
+      directory,
+      "structured-schema.json"
+    );
+    const fakeCodexSource = String.raw`#!${process.execPath}
+const { writeFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+let prompt = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => { prompt += chunk; });
+process.stdin.on("end", () => {
+  const structured = prompt.includes("__trace_schema_smoke_structured__");
+  const caseId = structured
+    ? "__trace_schema_smoke_structured__"
+    : "__trace_schema_smoke_direct__";
+  const candidate = {
+    caseId,
+    abstain: true,
+    answer: null,
+    confidence: 0,
+    evidenceIds: [],
+    ...(structured ? { program: null } : {})
+  };
+  writeFileSync(
+    args[args.indexOf("-o") + 1],
+    JSON.stringify({ results: [candidate] }),
+    "utf8"
+  );
+  const events = [
+    { type: "thread.started" },
+    { type: "turn.started" },
+    {
+      type: "item.completed",
+      item: { type: "agent_message", text: "done" }
+    },
+    {
+      type: "turn.completed",
+      usage: {
+        input_tokens: 10,
+        cached_input_tokens: 0,
+        output_tokens: 4,
+        reasoning_output_tokens: 0
+      }
+    }
+  ];
+  process.stdout.write(events.map(JSON.stringify).join("\n") + "\n");
+});
+`;
+
+    try {
+      await Promise.all([
+        writeFile(fakeCodexPath, fakeCodexSource, "utf8"),
+        writeFile(
+          directSchemaPath,
+          JSON.stringify(finQaOfficialDirectOutputJsonSchema),
+          "utf8"
+        ),
+        writeFile(
+          structuredSchemaPath,
+          JSON.stringify(finQaOfficialStructuredOutputJsonSchema),
+          "utf8"
+        )
+      ]);
+      await chmod(fakeCodexPath, 0o755);
+
+      const result = await runOfficialSchemaSmokePreflight({
+        model: "test-model",
+        reasoningEffort: "medium",
+        codexBinary: fakeCodexPath,
+        authenticationSeed: Buffer.from(
+          JSON.stringify({ fixture: "auth" }),
+          "utf8"
+        ),
+        workingDirectory: directory,
+        directSchemaPath,
+        structuredSchemaPath
+      });
+
+      expect(result).toMatchObject({
+        policyVersion:
+          "trace.finqa-official.two-arm-schema-smoke.v1",
+        completedBeforeRegisteredCaseGeneration: true,
+        calls: [
+          {
+            arm: "direct-llm",
+            syntheticCaseId: "__trace_schema_smoke_direct__",
+            toolInvocationCount: 0,
+            eventTraceValidated: true
+          },
+          {
+            arm: "structured-llm",
+            syntheticCaseId:
+              "__trace_schema_smoke_structured__",
+            toolInvocationCount: 0,
+            eventTraceValidated: true
+          }
+        ]
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("drains started fatal work before rejecting and starts no later work", async () => {
+    const fatal = new CodexIsolationInvariantError(
+      "fixture isolation failure"
+    );
+    let siblingCompleted = false;
+    const sibling = new Promise<number>((resolvePromise) => {
+      setTimeout(() => {
+        siblingCompleted = true;
+        resolvePromise(2);
+      }, 30);
+    });
+
+    await expect(
+      settleStartedPromises([
+        Promise.reject(fatal),
+        sibling
+      ])
+    ).rejects.toBe(fatal);
+    expect(siblingCompleted).toBe(true);
+
+    const started: number[] = [];
+    let inFlightCompleted = false;
+
+    await expect(
+      mapWithConcurrency(
+        [0, 1, 2, 3],
+        2,
+        async (_value, index) => {
+          started.push(index);
+
+          if (index === 0) {
+            await new Promise((resolvePromise) => {
+              setTimeout(resolvePromise, 5);
+            });
+            throw fatal;
+          }
+
+          await new Promise((resolvePromise) => {
+            setTimeout(resolvePromise, 30);
+          });
+          inFlightCompleted = true;
+          return index;
+        }
+      )
+    ).rejects.toBe(fatal);
+
+    expect(started.sort((left, right) => left - right)).toEqual([0, 1]);
+    expect(inFlightCompleted).toBe(true);
+  });
+
   it("preserves raw runner diagnostics for official ITT failures", async () => {
     const directory = await mkdtemp(
       join(tmpdir(), "trace-finqa-official-diagnostics-")
@@ -438,6 +633,10 @@ describe("FinQA official-internal objective benchmark", () => {
       directory,
       "nonzero-schema.json"
     );
+    const authMutationSchemaPath = join(
+      directory,
+      "auth-mutation-schema.json"
+    );
     const fakeCodexSource = String.raw`#!${process.execPath}
 const { writeFileSync } = require("node:fs");
 const args = process.argv.slice(2);
@@ -447,6 +646,7 @@ process.stdin.on("end", () => {
   const schemaPath = args[args.indexOf("--output-schema") + 1];
   const isStructured = schemaPath.includes("structured");
   const isNonzero = schemaPath.includes("nonzero");
+  const isAuthMutation = schemaPath.includes("auth-mutation");
   const output = isStructured
     ? {
         results: [{
@@ -468,6 +668,13 @@ process.stdin.on("end", () => {
         }]
       };
   writeFileSync(outputPath, JSON.stringify(output), "utf8");
+  if (isAuthMutation) {
+    writeFileSync(
+      process.env.CODEX_HOME + "/auth.json",
+      JSON.stringify({ mutated: true }),
+      "utf8"
+    );
+  }
   const events = isNonzero
     ? [
         { type: "thread.started" },
@@ -518,7 +725,8 @@ process.stdin.on("end", () => {
       await Promise.all([
         writeFile(directSchemaPath, "{}", "utf8"),
         writeFile(structuredSchemaPath, "{}", "utf8"),
-        writeFile(nonzeroSchemaPath, "{}", "utf8")
+        writeFile(nonzeroSchemaPath, "{}", "utf8"),
+        writeFile(authMutationSchemaPath, "{}", "utf8")
       ]);
 
       const invalidOutput = await generateOfficialArm({
@@ -604,6 +812,23 @@ process.stdin.on("end", () => {
         eventCount: 3
       });
       expectTraceEnvelope(nonzeroFailure);
+
+      await expect(
+        generateOfficialArm({
+          arm: "direct-llm",
+          batchIndex: 4,
+          selectedCase,
+          model: "test-model",
+          reasoningEffort: "medium",
+          codexBinary: fakeCodexPath,
+          authenticationSeed: Buffer.from(
+            JSON.stringify({ fixture: "auth" }),
+            "utf8"
+          ),
+          workingDirectory: directory,
+          outputSchemaPath: authMutationSchemaPath
+        })
+      ).rejects.toBeInstanceOf(CodexIsolationInvariantError);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
