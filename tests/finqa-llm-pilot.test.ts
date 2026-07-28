@@ -1,3 +1,13 @@
+import { createHash } from "node:crypto";
+import {
+  chmod,
+  mkdtemp,
+  rm,
+  writeFile
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -16,7 +26,9 @@ import type {
   FinQaLlmBatch
 } from "../src/benchmark/finqa/llm-pilot.js";
 import {
-  inspectCodexJsonl
+  inspectCodexJsonl,
+  IsolatedCodexJsonPromptError,
+  runIsolatedCodexJsonPrompt
 } from "../src/benchmark/finqa/llm-pilot-runner.js";
 import {
   runBenchmarkFinQaLlmRescore
@@ -69,6 +81,242 @@ describe("FinQA gold-hidden LLM pilot", () => {
     expect(prompt).not.toContain('"gold_inds"');
     expect(prompt).not.toContain('"exe_ans"');
     expect(prompt).not.toContain('"answer":"6"');
+  });
+
+  it("runs schema-bound JSON prompts with explicit isolation and rejects tool items", async () => {
+    const directory = await mkdtemp(
+      join(tmpdir(), "trace-isolated-codex-test-")
+    );
+    const fakeCodexPath = join(directory, "fake-codex.cjs");
+    const outputSchemaPath = join(directory, "output-schema.json");
+    const fakeCodexSource = String.raw`#!${process.execPath}
+const { writeFileSync } = require("node:fs");
+const args = process.argv.slice(2);
+let prompt = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => {
+  prompt += chunk;
+});
+process.stdin.on("end", () => {
+  const outputIndex = args.indexOf("-o");
+  if (outputIndex < 0 || args[outputIndex + 1] === undefined) {
+    process.stderr.write("missing output path");
+    process.exitCode = 2;
+    return;
+  }
+  writeFileSync(
+    args[outputIndex + 1],
+    JSON.stringify({ ok: true, prompt, args }),
+    "utf8"
+  );
+  const events = [
+    { type: "thread.started" },
+    { type: "turn.started" },
+    {
+      type: "item.completed",
+      item: { type: "agent_message", text: "done" }
+    },
+    {
+      type: "turn.completed",
+      usage: {
+        input_tokens: 11,
+        cached_input_tokens: 2,
+        output_tokens: 3,
+        reasoning_output_tokens: 1
+      }
+    }
+  ];
+  if (prompt.includes("INCOMPLETE")) {
+    events.splice(
+      0,
+      events.length,
+      { type: "thread.started" },
+      { type: "turn.started" },
+      {
+        type: "item.completed",
+        item: { type: "command_execution" }
+      }
+    );
+  } else if (prompt.includes("USE_TOOL")) {
+    events.splice(2, 0, {
+      type: "item.completed",
+      item: { type: "command_execution" }
+    });
+  }
+  process.stdout.write(events.map(JSON.stringify).join("\n") + "\n");
+  if (prompt.includes("NONZERO")) {
+    process.stderr.write("intentional nonzero");
+    process.exitCode = 7;
+  }
+});
+`;
+
+    try {
+      await writeFile(fakeCodexPath, fakeCodexSource, "utf8");
+      await chmod(fakeCodexPath, 0o755);
+      await writeFile(
+        outputSchemaPath,
+        JSON.stringify({
+          type: "object",
+          additionalProperties: true
+        }),
+        "utf8"
+      );
+
+      const prompt = "Return one JSON object.";
+      const result = await runIsolatedCodexJsonPrompt({
+        prompt,
+        model: "test-model",
+        reasoningEffort: "medium",
+        codexBinary: fakeCodexPath,
+        workingDirectory: directory,
+        outputSchemaPath
+      });
+      const parsed = JSON.parse(result.resultJsonText) as {
+        readonly ok: boolean;
+        readonly prompt: string;
+        readonly args: readonly string[];
+      };
+
+      expect(parsed).toMatchObject({
+        ok: true,
+        prompt
+      });
+      expect(parsed.args).toEqual(expect.arrayContaining([
+        "exec",
+        "--ephemeral",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--skip-git-repo-check",
+        "--json",
+        "-"
+      ]));
+      expect(flagValue(parsed.args, "--ask-for-approval")).toBe("never");
+      expect(flagValue(parsed.args, "--config")).toBe(
+        'model_reasoning_effort="medium"'
+      );
+      expect(flagValue(parsed.args, "-s")).toBe("read-only");
+      expect(flagValue(parsed.args, "-C")).toBe(directory);
+      expect(flagValue(parsed.args, "-m")).toBe("test-model");
+      expect(flagValue(parsed.args, "--output-schema")).toBe(
+        outputSchemaPath
+      );
+      expect(result).toMatchObject({
+        usage: {
+          inputTokens: 11,
+          cachedInputTokens: 2,
+          outputTokens: 3,
+          reasoningOutputTokens: 1
+        },
+        toolInvocationCount: 0,
+        eventTraceValidated: true,
+        eventCount: 4,
+        promptSha256: createHash("sha256").update(prompt).digest("hex")
+      });
+      expect(result.eventTraceSha256).toMatch(/^[a-f0-9]{64}$/u);
+      expect(result.eventTraceManifest).toHaveLength(result.eventCount);
+      expect(result.eventTraceManifest).toContainEqual({
+        eventType: "item.completed",
+        itemType: "agent_message"
+      });
+      expect(result.durationMs).toBeGreaterThanOrEqual(0);
+
+      const toolFailure = await captureIsolatedPromptError(
+        runIsolatedCodexJsonPrompt({
+          prompt: "USE_TOOL",
+          model: "test-model",
+          codexBinary: fakeCodexPath,
+          workingDirectory: directory,
+          outputSchemaPath,
+          runLabel: "Tooling test"
+        })
+      );
+      expect(toolFailure.message).toBe(
+        "Tooling test used 1 disallowed tool item(s)"
+      );
+      expect(toolFailure.diagnostics).toMatchObject({
+        usage: {
+          inputTokens: 11,
+          cachedInputTokens: 2,
+          outputTokens: 3,
+          reasoningOutputTokens: 1
+        },
+        toolInvocationCount: 1,
+        eventTraceValidated: true,
+        eventCount: 5,
+        promptSha256: createHash("sha256")
+          .update("USE_TOOL")
+          .digest("hex")
+      });
+      expect(toolFailure.diagnostics.eventTraceSha256).toMatch(
+        /^[a-f0-9]{64}$/u
+      );
+      expect(toolFailure.diagnostics.eventTraceManifest).toContainEqual({
+        eventType: "item.completed",
+        itemType: "command_execution"
+      });
+      expect(toolFailure.diagnostics.durationMs).toBeGreaterThanOrEqual(
+        0
+      );
+
+      const nonzeroFailure = await captureIsolatedPromptError(
+        runIsolatedCodexJsonPrompt({
+          prompt: "NONZERO",
+          model: "test-model",
+          codexBinary: fakeCodexPath,
+          workingDirectory: directory,
+          outputSchemaPath,
+          runLabel: "Nonzero test"
+        })
+      );
+      expect(nonzeroFailure.message).toContain(
+        "Nonzero test failed with exit 7"
+      );
+      expect(nonzeroFailure.diagnostics).toMatchObject({
+        usage: {
+          inputTokens: 11,
+          cachedInputTokens: 2,
+          outputTokens: 3,
+          reasoningOutputTokens: 1
+        },
+        toolInvocationCount: 0,
+        eventTraceValidated: false,
+        eventCount: 4
+      });
+      expect(nonzeroFailure.diagnostics.eventTraceManifest).toHaveLength(
+        nonzeroFailure.diagnostics.eventCount
+      );
+
+      const incompleteFailure = await captureIsolatedPromptError(
+        runIsolatedCodexJsonPrompt({
+          prompt: "INCOMPLETE",
+          model: "test-model",
+          codexBinary: fakeCodexPath,
+          workingDirectory: directory,
+          outputSchemaPath,
+          runLabel: "Incomplete test"
+        })
+      );
+      expect(incompleteFailure.message).toContain(
+        "trace is incomplete"
+      );
+      expect(incompleteFailure.diagnostics).toMatchObject({
+        usage: {
+          inputTokens: 0,
+          cachedInputTokens: 0,
+          outputTokens: 0,
+          reasoningOutputTokens: 0
+        },
+        toolInvocationCount: 1,
+        eventTraceValidated: false,
+        eventCount: 3
+      });
+      expect(
+        incompleteFailure.diagnostics.eventTraceManifest
+      ).toHaveLength(incompleteFailure.diagnostics.eventCount);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("requires exactly the requested case IDs", () => {
@@ -194,15 +442,20 @@ describe("FinQA gold-hidden LLM pilot", () => {
           item: { type: "agent_message" }
         }),
         JSON.stringify({
+          type: "item.started",
+          item: { id: "tool-1", type: "web_search" }
+        }),
+        JSON.stringify({
           type: "item.completed",
-          item: { type: "web_search" }
+          item: { id: "tool-1", type: "web_search" }
         }),
         JSON.stringify({
           type: "turn.completed",
           usage: {
             input_tokens: 30,
             cached_input_tokens: 5,
-            output_tokens: 10
+            output_tokens: 10,
+            reasoning_output_tokens: 0
           }
         })
       ].join("\n")
@@ -216,7 +469,7 @@ describe("FinQA gold-hidden LLM pilot", () => {
         reasoningOutputTokens: 0
       },
       toolInvocationCount: 1,
-      eventCount: 5
+      eventCount: 6
     });
     expect(summary.eventTraceSha256).toMatch(/^[a-f0-9]{64}$/u);
   });
@@ -246,7 +499,12 @@ describe("FinQA gold-hidden LLM pilot", () => {
         [
           JSON.stringify({
             type: "turn.completed",
-            usage: {}
+            usage: {
+              input_tokens: 1,
+              cached_input_tokens: 0,
+              output_tokens: 1,
+              reasoning_output_tokens: 0
+            }
           }),
           JSON.stringify({
             type: "item.completed",
@@ -269,12 +527,38 @@ describe("FinQA gold-hidden LLM pilot", () => {
           }),
           JSON.stringify({
             type: "turn.completed",
-            usage: {}
+            usage: {
+              input_tokens: 1,
+              cached_input_tokens: 0,
+              output_tokens: 1,
+              reasoning_output_tokens: 0
+            }
           }),
           JSON.stringify({ type: "turn.started" })
         ].join("\n")
       )
     ).toThrow(/after turn completion/u);
+
+    expect(() =>
+      inspectCodexJsonl(
+        [
+          JSON.stringify({ type: "thread.started" }),
+          JSON.stringify({ type: "turn.started" }),
+          JSON.stringify({
+            type: "item.completed",
+            item: { type: "agent_message" }
+          }),
+          JSON.stringify({
+            type: "turn.completed",
+            usage: {
+              input_tokens: 1,
+              cached_input_tokens: 0,
+              output_tokens: 1
+            }
+          })
+        ].join("\n")
+      )
+    ).toThrow(/reasoning_output_tokens/u);
   });
 
   it("rejects citations that do not contain any program input", () => {
@@ -350,6 +634,31 @@ describe("FinQA gold-hidden LLM pilot", () => {
     ).rejects.toThrow(/input and output paths must be different/u);
   });
 });
+
+function flagValue(
+  args: readonly string[],
+  flag: string
+): string | undefined {
+  const index = args.indexOf(flag);
+
+  return index < 0 ? undefined : args[index + 1];
+}
+
+async function captureIsolatedPromptError(
+  promise: Promise<unknown>
+): Promise<IsolatedCodexJsonPromptError> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof IsolatedCodexJsonPromptError) {
+      return error;
+    }
+
+    throw error;
+  }
+
+  throw new Error("Expected the isolated Codex prompt to fail");
+}
 
 function minimalStoredArtifact() {
   return {

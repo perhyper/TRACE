@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import {
   mkdtemp,
@@ -8,6 +8,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { performance } from "node:perf_hooks";
 
 import type {
   FinQaLoadedCase
@@ -30,10 +31,81 @@ export interface FinQaCodexBatchOptions {
   readonly outputSchemaPath: string;
 }
 
+export interface IsolatedCodexJsonPromptOptions {
+  readonly prompt: string;
+  readonly model: string;
+  readonly reasoningEffort?: "low" | "medium" | "high" | "xhigh";
+  readonly codexBinary: string;
+  readonly workingDirectory: string;
+  readonly outputSchemaPath: string;
+  readonly runLabel?: string;
+}
+
+export interface IsolatedCodexJsonPromptUsage {
+  readonly inputTokens: number;
+  readonly cachedInputTokens: number;
+  readonly outputTokens: number;
+  readonly reasoningOutputTokens: number;
+}
+
+export interface IsolatedCodexEventManifestEntry {
+  readonly eventType: string;
+  readonly itemType: string | null;
+}
+
+export interface IsolatedCodexJsonPromptDiagnostics {
+  readonly usage: IsolatedCodexJsonPromptUsage;
+  readonly toolInvocationCount: number;
+  readonly eventTraceValidated: boolean;
+  readonly eventTraceManifest: readonly IsolatedCodexEventManifestEntry[];
+  readonly eventTraceSha256: string;
+  readonly eventCount: number;
+  readonly promptSha256: string;
+  readonly durationMs: number;
+}
+
+export interface IsolatedCodexJsonPromptResult
+  extends IsolatedCodexJsonPromptDiagnostics {
+  readonly resultJsonText: string;
+  readonly toolInvocationCount: 0;
+  readonly eventTraceValidated: true;
+}
+
+export class IsolatedCodexJsonPromptError extends Error {
+  readonly diagnostics: IsolatedCodexJsonPromptDiagnostics;
+
+  constructor(
+    message: string,
+    diagnostics: IsolatedCodexJsonPromptDiagnostics,
+    cause?: unknown
+  ) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = "IsolatedCodexJsonPromptError";
+    this.diagnostics = diagnostics;
+  }
+}
+
 interface CapturedProcess {
   readonly exitCode: number;
   readonly stdout: string;
   readonly stderr: string;
+}
+
+class CapturedProcessError extends Error {
+  readonly stdout: string;
+  readonly stderr: string;
+
+  constructor(
+    message: string,
+    stdout: string,
+    stderr: string,
+    cause?: unknown
+  ) {
+    super(message, cause === undefined ? undefined : { cause });
+    this.name = "CapturedProcessError";
+    this.stdout = stdout;
+    this.stderr = stderr;
+  }
 }
 
 interface SpawnCaptureLimits {
@@ -105,11 +177,53 @@ export async function generateFinQaCodexBatch(
   options: FinQaCodexBatchOptions
 ): Promise<FinQaLlmBatch> {
   const prompt = renderFinQaLlmBatchPrompt(options.cases);
+  const isolatedRun = await runIsolatedCodexJsonPrompt({
+    prompt,
+    model: options.model,
+    codexBinary: options.codexBinary,
+    workingDirectory: options.workingDirectory,
+    outputSchemaPath: options.outputSchemaPath,
+    runLabel: `Codex FinQA batch ${String(options.batchIndex)}`
+  });
+  const caseIds = options.cases.map(({ item }) => item.id);
+  const candidates = parseFinQaGeneratedBatch(
+    isolatedRun.resultJsonText,
+    caseIds
+  );
+
+  return {
+    batchIndex: options.batchIndex,
+    caseIds,
+    promptSha256: isolatedRun.promptSha256,
+    candidates,
+    usage: isolatedRun.usage,
+    toolInvocationCount: 0,
+    eventTraceValidated: true,
+    eventTraceSha256: isolatedRun.eventTraceSha256,
+    eventCount: isolatedRun.eventCount
+  };
+}
+
+export async function runIsolatedCodexJsonPrompt(
+  options: IsolatedCodexJsonPromptOptions
+): Promise<IsolatedCodexJsonPromptResult> {
+  const runLabel = options.runLabel ?? "Isolated Codex JSON prompt";
+  const promptSha256 = createHash("sha256")
+    .update(options.prompt)
+    .digest("hex");
   const resultPath = join(
     options.workingDirectory,
-    `batch-${String(options.batchIndex)}.json`
+    `codex-result-${randomUUID()}.json`
   );
   const args = [
+    "--ask-for-approval",
+    "never",
+    ...(options.reasoningEffort === undefined
+      ? []
+      : [
+          "--config",
+          `model_reasoning_effort="${options.reasoningEffort}"`
+        ]),
     "exec",
     "--ephemeral",
     "--ignore-user-config",
@@ -128,55 +242,122 @@ export async function generateFinQaCodexBatch(
     "--json",
     "-"
   ];
-  const processResult = await spawnCaptured(
-    options.codexBinary,
-    args,
-    prompt,
-    {
-      timeoutMs: 180_000,
-      maxOutputBytes: 8_388_608
+  const startedAt = performance.now();
+
+  try {
+    let processResult: CapturedProcess;
+
+    try {
+      processResult = await spawnCaptured(
+        options.codexBinary,
+        args,
+        options.prompt,
+        {
+          timeoutMs: 180_000,
+          maxOutputBytes: 8_388_608
+        }
+      );
+    } catch (error) {
+      const rawTrace =
+        error instanceof CapturedProcessError ? error.stdout : "";
+
+      throw new IsolatedCodexJsonPromptError(
+        error instanceof Error ? error.message : String(error),
+        bestEffortDiagnostics(rawTrace, promptSha256, startedAt),
+        error
+      );
     }
-  );
 
-  if (processResult.exitCode !== 0) {
-    throw new Error(
-      [
-        `Codex FinQA batch ${String(options.batchIndex)} failed with exit ${String(processResult.exitCode)}.`,
-        processResult.stderr.trim()
-      ]
-        .filter((message) => message.length > 0)
-        .join("\n")
-    );
+    if (processResult.exitCode !== 0) {
+      throw new IsolatedCodexJsonPromptError(
+        [
+          `${runLabel} failed with exit ${String(processResult.exitCode)}.`,
+          processResult.stderr.trim()
+        ]
+          .filter((message) => message.length > 0)
+          .join("\n"),
+        bestEffortDiagnostics(
+          processResult.stdout,
+          promptSha256,
+          startedAt
+        )
+      );
+    }
+
+    let eventSummary: ReturnType<typeof inspectCodexJsonl>;
+
+    try {
+      eventSummary = inspectCodexJsonl(processResult.stdout);
+    } catch (error) {
+      throw new IsolatedCodexJsonPromptError(
+        error instanceof Error ? error.message : String(error),
+        bestEffortDiagnostics(
+          processResult.stdout,
+          promptSha256,
+          startedAt
+        ),
+        error
+      );
+    }
+
+    const validatedDiagnostics: IsolatedCodexJsonPromptDiagnostics = {
+      ...eventSummary,
+      eventTraceValidated: true,
+      promptSha256,
+      durationMs: elapsedDuration(startedAt)
+    };
+
+    if (eventSummary.toolInvocationCount > 0) {
+      throw new IsolatedCodexJsonPromptError(
+        `${runLabel} used ${String(eventSummary.toolInvocationCount)} disallowed tool item(s)`,
+        validatedDiagnostics
+      );
+    }
+
+    let resultJsonText: string;
+
+    try {
+      resultJsonText = await readFile(resultPath, "utf8");
+    } catch (error) {
+      throw new IsolatedCodexJsonPromptError(
+        `${runLabel} did not produce a readable JSON result`,
+        {
+          ...validatedDiagnostics,
+          durationMs: elapsedDuration(startedAt)
+        },
+        error
+      );
+    }
+
+    try {
+      JSON.parse(resultJsonText);
+    } catch (error) {
+      throw new IsolatedCodexJsonPromptError(
+        `${runLabel} returned invalid JSON`,
+        {
+          ...validatedDiagnostics,
+          durationMs: elapsedDuration(startedAt)
+        },
+        error
+      );
+    }
+
+    return {
+      resultJsonText,
+      ...validatedDiagnostics,
+      toolInvocationCount: 0,
+      eventTraceValidated: true,
+      durationMs: elapsedDuration(startedAt)
+    };
+  } finally {
+    await rm(resultPath, { force: true });
   }
-
-  const eventSummary = inspectCodexJsonl(processResult.stdout);
-
-  if (eventSummary.toolInvocationCount > 0) {
-    throw new Error(
-      `Codex FinQA batch ${String(options.batchIndex)} used ${String(eventSummary.toolInvocationCount)} disallowed tool item(s)`
-    );
-  }
-
-  const caseIds = options.cases.map(({ item }) => item.id);
-  const resultText = await readFile(resultPath, "utf8");
-  const candidates = parseFinQaGeneratedBatch(resultText, caseIds);
-
-  return {
-    batchIndex: options.batchIndex,
-    caseIds,
-    promptSha256: createHash("sha256").update(prompt).digest("hex"),
-    candidates,
-    usage: eventSummary.usage,
-    toolInvocationCount: 0,
-    eventTraceValidated: true,
-    eventTraceSha256: eventSummary.eventTraceSha256,
-    eventCount: eventSummary.eventCount
-  };
 }
 
 export function inspectCodexJsonl(jsonl: string): {
-  readonly usage: FinQaLlmBatch["usage"];
+  readonly usage: IsolatedCodexJsonPromptUsage;
   readonly toolInvocationCount: number;
+  readonly eventTraceManifest: readonly IsolatedCodexEventManifestEntry[];
   readonly eventTraceSha256: string;
   readonly eventCount: number;
 } {
@@ -184,7 +365,7 @@ export function inspectCodexJsonl(jsonl: string): {
   let cachedInputTokens = 0;
   let outputTokens = 0;
   let reasoningOutputTokens = 0;
-  let toolInvocationCount = 0;
+  const toolItems = new ToolItemCounter();
   let lifecycleState:
     | "expect-thread"
     | "expect-turn"
@@ -192,6 +373,7 @@ export function inspectCodexJsonl(jsonl: string): {
     | "completed" = "expect-thread";
   let sawAgentMessage = false;
   let eventCount = 0;
+  const eventTraceManifest: IsolatedCodexEventManifestEntry[] = [];
   const allowedEventTypes = new Set([
     "thread.started",
     "turn.started",
@@ -227,6 +409,17 @@ export function inspectCodexJsonl(jsonl: string): {
         `Codex CLI emitted an event without a string type at JSONL line ${String(index + 1)}`
       );
     }
+
+    eventTraceManifest.push({
+      eventType: event.type,
+      itemType:
+        (event.type === "item.started" ||
+          event.type === "item.completed") &&
+        isRecord(event.item) &&
+        typeof event.item.type === "string"
+          ? event.item.type
+          : null
+    });
 
     if (event.type === "error" || event.type === "turn.failed") {
       throw new Error(
@@ -287,7 +480,7 @@ export function inspectCodexJsonl(jsonl: string): {
       }
 
       if (itemType !== "agent_message" && itemType !== "reasoning") {
-        toolInvocationCount += 1;
+        toolItems.observe(event.type, event.item);
       }
 
       sawAgentMessage ||=
@@ -343,9 +536,110 @@ export function inspectCodexJsonl(jsonl: string): {
       outputTokens,
       reasoningOutputTokens
     },
-    toolInvocationCount,
+    toolInvocationCount: toolItems.count(),
+    eventTraceManifest,
     eventTraceSha256: createHash("sha256").update(jsonl).digest("hex"),
     eventCount
+  };
+}
+
+function bestEffortDiagnostics(
+  jsonl: string,
+  promptSha256: string,
+  startedAt: number
+): IsolatedCodexJsonPromptDiagnostics {
+  let inputTokens = 0;
+  let cachedInputTokens = 0;
+  let outputTokens = 0;
+  let reasoningOutputTokens = 0;
+  const toolItems = new ToolItemCounter();
+  let eventCount = 0;
+  const eventTraceManifest: IsolatedCodexEventManifestEntry[] = [];
+
+  for (const line of jsonl.split(/\r?\n/u)) {
+    if (line.trim().length === 0) {
+      continue;
+    }
+    eventCount += 1;
+
+    let event: unknown;
+
+    try {
+      event = JSON.parse(line) as unknown;
+    } catch {
+      eventTraceManifest.push({
+        eventType: "invalid-json",
+        itemType: null
+      });
+      continue;
+    }
+
+    if (!isRecord(event) || typeof event.type !== "string") {
+      eventTraceManifest.push({
+        eventType: "invalid-event",
+        itemType: null
+      });
+      continue;
+    }
+
+    eventTraceManifest.push({
+      eventType: event.type,
+      itemType:
+        (event.type === "item.started" ||
+          event.type === "item.completed") &&
+        isRecord(event.item) &&
+        typeof event.item.type === "string"
+          ? event.item.type
+          : null
+    });
+
+    if (
+      (event.type === "item.started" ||
+        event.type === "item.completed") &&
+      isRecord(event.item) &&
+      typeof event.item.type === "string" &&
+      event.item.type !== "agent_message" &&
+      event.item.type !== "reasoning" &&
+      event.item.type !== "error"
+    ) {
+      toolItems.observe(event.type, event.item);
+    }
+
+    if (
+      event.type === "turn.completed" &&
+      isRecord(event.usage)
+    ) {
+      inputTokens += bestEffortUsageInteger(
+        event.usage.input_tokens
+      );
+      cachedInputTokens += bestEffortUsageInteger(
+        event.usage.cached_input_tokens
+      );
+      outputTokens += bestEffortUsageInteger(
+        event.usage.output_tokens
+      );
+      reasoningOutputTokens += bestEffortUsageInteger(
+        event.usage.reasoning_output_tokens
+      );
+    }
+  }
+
+  return {
+    usage: {
+      inputTokens,
+      cachedInputTokens,
+      outputTokens,
+      reasoningOutputTokens
+    },
+    toolInvocationCount: toolItems.count(),
+    eventTraceValidated: false,
+    eventTraceManifest,
+    eventTraceSha256: createHash("sha256")
+      .update(jsonl)
+      .digest("hex"),
+    eventCount,
+    promptSha256,
+    durationMs: elapsedDuration(startedAt)
   };
 }
 
@@ -411,7 +705,14 @@ function spawnCaptured(
       if (forceKillTimer !== undefined) {
         clearTimeout(forceKillTimer);
       }
-      reject(error);
+      reject(
+        new CapturedProcessError(
+          error.message,
+          Buffer.concat(stdout).toString("utf8"),
+          Buffer.concat(stderr).toString("utf8"),
+          error
+        )
+      );
     });
     child.once("close", (exitCode) => {
       clearTimeout(timeout);
@@ -420,7 +721,14 @@ function spawnCaptured(
       }
 
       if (terminalError !== undefined) {
-        reject(terminalError);
+        reject(
+          new CapturedProcessError(
+            terminalError.message,
+            Buffer.concat(stdout).toString("utf8"),
+            Buffer.concat(stderr).toString("utf8"),
+            terminalError
+          )
+        );
         return;
       }
 
@@ -443,11 +751,51 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function nonNegativeInteger(value: unknown, name: string): number {
-  if (value === undefined) {
-    return 0;
+class ToolItemCounter {
+  private readonly identified = new Set<string>();
+  private readonly anonymous = new Map<
+    string,
+    { started: number; completed: number }
+  >();
+
+  observe(
+    eventType: "item.started" | "item.completed",
+    item: Record<string, unknown>
+  ): void {
+    const itemType =
+      typeof item.type === "string" ? item.type : "unknown";
+
+    if (typeof item.id === "string" && item.id.length > 0) {
+      this.identified.add(`${itemType}:${item.id}`);
+      return;
+    }
+
+    const counts = this.anonymous.get(itemType) ?? {
+      started: 0,
+      completed: 0
+    };
+
+    if (eventType === "item.started") {
+      counts.started += 1;
+    } else {
+      counts.completed += 1;
+    }
+    this.anonymous.set(itemType, counts);
   }
 
+  count(): number {
+    return (
+      this.identified.size +
+      [...this.anonymous.values()].reduce(
+        (total, { started, completed }) =>
+          total + Math.max(started, completed),
+        0
+      )
+    );
+  }
+}
+
+function nonNegativeInteger(value: unknown, name: string): number {
   if (
     typeof value !== "number" ||
     !Number.isSafeInteger(value) ||
@@ -457,4 +805,16 @@ function nonNegativeInteger(value: unknown, name: string): number {
   }
 
   return value;
+}
+
+function bestEffortUsageInteger(value: unknown): number {
+  return typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+    ? value
+    : 0;
+}
+
+function elapsedDuration(startedAt: number): number {
+  return Math.max(0, performance.now() - startedAt);
 }

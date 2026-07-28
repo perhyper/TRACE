@@ -171,6 +171,29 @@ describe("parseTraceArgs", () => {
     });
   });
 
+  it("parses the preregistered official-internal FinQA command", () => {
+    expect(
+      parseTraceArgs([
+        "benchmark-finqa-official",
+        "--dataset",
+        "/tmp/finqa",
+        "--manifest",
+        "eval/public-datasets/finqa/manifest.json",
+        "--config",
+        "eval/benchmark/official-v2/finqa-config.json",
+        "--out",
+        "eval/benchmark/official-v2/finqa-result.json"
+      ])
+    ).toEqual({
+      command: "benchmark-finqa-official",
+      dataset: "/tmp/finqa",
+      manifest: "eval/public-datasets/finqa/manifest.json",
+      config: "eval/benchmark/official-v2/finqa-config.json",
+      out: "eval/benchmark/official-v2/finqa-result.json",
+      codexBinary: "codex"
+    });
+  });
+
   it("rejects non-integer FinQA LLM pilot sizes", () => {
     expect(() =>
       parseTraceArgs([
