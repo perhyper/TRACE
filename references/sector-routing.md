@@ -1,6 +1,6 @@
 # Sector routing policy
 
-Last reviewed: 2026-07-28
+Last reviewed: 2026-07-29
 
 Use this policy when selecting an analysis route. It complements
 `references/evidence-policy.md`, `references/research-basis.md`, and
@@ -12,7 +12,7 @@ Score sufficiency before valuation. The router must decide whether the evidence
 can support entity resolution, route selection, and the requested decision mode
 without using a desired valuation conclusion as an input. Sparse or conflicting
 evidence should select `insufficient-evidence` or abstain rather than force a
-route in `trace.report.v1`. That strict result remains the regression oracle.
+route in `trace.report.v2`. That strict result remains the regression oracle.
 The active-answer layer may derive a provisional working route for research
 and cohort selection, but it must label the basis and may not overwrite the
 strict route decision.
@@ -34,12 +34,22 @@ transaction remains a calibration overlay. It becomes the primary route only
 when transaction evidence is sufficient and no operating-sector route is
 supported. `general-private-company` is the operating fallback.
 
-Typed facts carry a `subjectRole`. Only unscoped legacy facts and
-`subjectRole=target` may establish the target's business model or supply its
-operating metrics. `peer` and `market` facts may supply compatible comparison
-context but must not be substituted for target facts. A typed peer/market
-`company-valuation` may support only the active headline cohort prior and must
-retain fact- and source-level provenance.
+Typed facts carry a `subjectRole` and optional `researchIntent`. Only unscoped
+legacy facts or `target-gap` facts scoped to the target may establish its
+business model or operating metrics. `peer` and `market` facts may supply
+compatible comparison context but must not be substituted for target facts.
+Only legacy or explicit `peer-cohort` company valuations may supply the active
+headline cohort prior; `peer-market-position` facts remain diagnostic.
+
+Every working route also receives a peer market-position diagnostic. It may use
+public-company growth or scale, M&A transaction values, private financing
+valuations, route-compatible trading multiples, and industry aggregates. A
+recent-transaction route inherits the supported underlying operating route for
+this purpose, or the general-private-company route when none is supportable.
+This broad evidence is grouped by comparison basis and typed metric; it does
+not become a target operating input or a pooled valuation method. Specialized
+routes admit only evidence with a positive text- or metric-implied sector
+match; sector-unknown evidence is allowed only for the general route.
 
 ## Period selection and alignment
 
@@ -143,9 +153,11 @@ total equity value.
 When identity, eligible evidence, route-defining facts, or operating coverage
 fails the sufficiency gate, return an abstained route with explicit gaps.
 `trace research` may then try distinct configured sources within its round,
-task, cost, document, record, and time limits. It prioritizes identity and
-route-defining gaps before a target-free, route- and stage-specific cohort
-search.
+task, cost, document, record, and time limits. It prioritizes identity,
+route-defining, and valuation-input gaps before target-free market-position
+research. Market-position recovery changes evidence class from public
+comparables, to M&A/private transactions, to industry aggregates instead of
+repeating the same search.
 
 After research stops, the strict route remains abstained. The active-answer
 layer hands off to a provisional route plug-in and then to the cohort-prior

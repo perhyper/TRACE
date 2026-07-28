@@ -17,6 +17,10 @@ import type {
   ValuationOutput
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
+import {
+  canSupplyTargetAnalysis,
+  canSupplyTargetValuation
+} from "./fact-scope.js";
 
 type TransactionType = "secondary" | "primary" | "mixed" | "unknown";
 
@@ -259,7 +263,7 @@ function extractTransactionFromRecord(
     return undefined;
   }
 
-  const text = targetOrUnscopedEvidenceText(record, eligibleFacts);
+  const text = evidenceTextForFacts(record, eligibleFacts);
   const hasTransactionText = textMatchesAny(text, transactionPatterns);
   const headline = extractHeadlineValue(eligibleFacts, text);
 
@@ -577,7 +581,17 @@ function extractFxRateFromRecord(
   record: EvidenceRecord,
   measurementDate: string
 ): FxRateObservation | undefined {
-  const text = evidenceText(record);
+  const facts = record.observedFacts.filter(
+    (fact) =>
+      fact.subjectRole !== "peer" &&
+      canSupplyTargetValuation(fact.researchIntent)
+  );
+
+  if (facts.length === 0) {
+    return undefined;
+  }
+
+  const text = evidenceTextForFacts(record, facts);
 
   if (
     record.sourceClass !== "government" ||
@@ -587,11 +601,11 @@ function extractFxRateFromRecord(
     return undefined;
   }
 
-  const facts = [...record.observedFacts].sort((left, right) =>
+  const sortedFacts = [...facts].sort((left, right) =>
     compareStrings(left.id, right.id)
   );
 
-  for (const fact of facts) {
+  for (const fact of sortedFacts) {
     const factText = [fact.id, fact.statement, fact.unit, String(fact.value ?? "")]
       .join("\n");
     const date = fact.period?.instantDate ?? record.effectiveDate ?? record.publishedDate;
@@ -738,12 +752,10 @@ function securityEvidenceSegments(evidence: EvidenceRecord): string[] {
 }
 
 function targetOrUnscopedFacts(record: EvidenceRecord): ObservedFact[] {
-  return record.observedFacts.filter(
-    (fact) => fact.subjectRole === undefined || fact.subjectRole === "target"
-  );
+  return record.observedFacts.filter(canSupplyTargetAnalysis);
 }
 
-function targetOrUnscopedEvidenceText(
+function evidenceTextForFacts(
   record: EvidenceRecord,
   eligibleFacts: readonly ObservedFact[]
 ): string {
@@ -1155,27 +1167,6 @@ function textMatchesAny(text: string, patterns: readonly RegExp[]): boolean {
   return patterns.some((pattern) => pattern.test(text));
 }
 
-function evidenceText(record: EvidenceRecord): string {
-  return [
-    record.sourceTitle,
-    record.sourceClass,
-    record.epistemicClass,
-    record.locator,
-    record.shortExcerpt,
-    ...record.observedFacts.flatMap((fact) => [
-      fact.id,
-      fact.statement,
-      fact.unit,
-      typeof fact.value === "string"
-        ? fact.value
-        : Array.isArray(fact.value)
-          ? fact.value.filter((value): value is string => typeof value === "string").join(" ")
-          : undefined
-    ])
-  ]
-    .filter((value): value is string => value !== undefined)
-    .join("\n");
-}
 
 function daysBetween(startDate: string, endDate: string): number {
   const start = Date.parse(`${startDate}T00:00:00Z`);

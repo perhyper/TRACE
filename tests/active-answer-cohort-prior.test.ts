@@ -129,8 +129,8 @@ describe("active-answer cohort fallback", () => {
     expect(analysis.route.status).toBe("abstained");
     expect(analysis.valuation.headlineValuation.status).toBe("abstained");
     expect(answer).toMatchObject({
-      schemaVersion: "trace.answer.v1",
-      policyVersion: "trace-active-answer-policy-2026-07-28-v1",
+      schemaVersion: "trace.answer.v2",
+      policyVersion: "trace-active-answer-policy-2026-07-29-v2",
       company: target,
       measurementDate: "2026-07-28",
       status: "answered",
@@ -256,6 +256,45 @@ describe("active-answer cohort fallback", () => {
       ).toBe(true);
       expect(member.sourceReferenceId).toBeUndefined();
     }
+  });
+
+  it("keeps peer market-position valuations out of the cohort headline prior", () => {
+    const broadPeerRecords = [100, 200, 300].map((value, index) =>
+      record(
+        `broad-peer-${String(index + 1)}`,
+        [
+          fact(
+            `broad-peer-valuation-${String(index + 1)}`,
+            `Broad SaaS software peer ${String(index + 1)} had a USD ${String(value)} million valuation.`,
+            {
+              metric: "company-valuation",
+              subjectRole: "peer",
+              researchIntent: "peer-market-position",
+              value,
+              unit: "USD millions"
+            }
+          )
+        ],
+        {
+          sourceClass: "market-data"
+        }
+      )
+    );
+    const ledger = sparseSoftwareLedger(
+      "2026-07-28",
+      broadPeerRecords
+    );
+    const cohort = expectCohortConclusion(
+      buildCohortPriorConclusion(ledger, "software-saas")
+    );
+
+    expect(countLedgerCohortValuations(ledger)).toBe(0);
+    expect(
+      cohort.cohort.members.some(
+        (member) => member.evidenceId !== undefined
+      )
+    ).toBe(false);
+    expect(cohort.range.base.amount).toBe(24.3);
   });
 
   it("does not mistake an amount raised for a company valuation", () => {

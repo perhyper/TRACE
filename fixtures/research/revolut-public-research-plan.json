@@ -7,9 +7,22 @@
       "url": "https://www.revolut.com/news/revolut_completes_fundraising_process_establishing_75_billion_valuation/",
       "sourceClass": "company-primary",
       "subjectRole": "target",
+      "researchIntent": "target-gap",
       "title": "Revolut completes share sale establishing a USD 75 billion valuation",
       "publishedDate": "2025-11-24",
       "priority": 100,
+      "budgetCost": 1
+    },
+    {
+      "id": "sofi-q2-2025-peer-results",
+      "kind": "document-url",
+      "url": "https://investors.sofi.com/news/news-details/2025/SoFi-Reports-Second-Quarter-2025-Accelerates-Net-Revenue-Growth-to-Record-855-Million-Record-Member-and-Product-Growth-and-Net-Income-of-97-Million/default.aspx",
+      "sourceClass": "company-primary",
+      "subjectRole": "peer",
+      "researchIntent": "peer-market-position",
+      "title": "SoFi Reports Second Quarter 2025 Results",
+      "publishedDate": "2025-07-29",
+      "priority": 90,
       "budgetCost": 1
     }
   ],

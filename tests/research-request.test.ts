@@ -39,6 +39,15 @@ function plan() {
         kind: "clinical-trial-by-nct",
         nctId: "nct02993146",
         priority: 70
+      },
+      {
+        id: "peer-market-context",
+        kind: "document-url",
+        url: "https://peer.example/market-context",
+        sourceClass: "other",
+        subjectRole: "market",
+        researchIntent: "peer-market-position",
+        priority: 60
       }
     ],
     policy: {
@@ -103,6 +112,158 @@ describe("TRACE planned research request", () => {
     });
   });
 
+  it("binds explicit sources by declared research intent", () => {
+    const runtime = buildPlannedResearchRuntime({
+      schemaVersion: "trace.research-plan.v1",
+      sources: [
+        {
+          id: "valuation-multiple",
+          kind: "document-url",
+          url: "https://market.example/valuation-multiple",
+          sourceClass: "other",
+          subjectRole: "market",
+          researchIntent: "target-gap"
+        },
+        {
+          id: "broad-peer-context",
+          kind: "document-url",
+          url: "https://market.example/broad-peer-context",
+          sourceClass: "other",
+          subjectRole: "market",
+          researchIntent: "peer-market-position"
+        },
+        {
+          id: "public-peer-growth",
+          kind: "sec-companyfacts",
+          cik: "320193",
+          userAgent: "TRACE research contact@example.com",
+          subjectRole: "peer",
+          researchIntent: "peer-market-position"
+        },
+        {
+          id: "peer-trial-cohort",
+          kind: "clinical-trial-by-nct",
+          nctId: "NCT02993146",
+          subjectRole: "peer",
+          researchIntent: "peer-cohort"
+        }
+      ]
+    });
+    const tasks = runtime.planner.plan({
+      bundle: {} as never,
+      ledger: {} as never,
+      missingInformation: [
+        {
+          id: "missing-peer-market-position",
+          topic: "Peer and market-position context",
+          description: "Broad peer evidence is missing.",
+          consequence: "Market position remains unresolved.",
+          requiredFor: ["review", "report"]
+        },
+        {
+          id: "missing-peer-cohort-prior",
+          topic: "Peer valuation cohort",
+          description: "A peer cohort is missing.",
+          consequence: "The cohort prior remains unresolved.",
+          requiredFor: ["headline-valuation", "review"]
+        },
+        {
+          id: "missing-software-saas-market-multiple-inputs",
+          topic: "SaaS market-multiple inputs",
+          description: "A valuation-calibration multiple is missing.",
+          consequence: "Enterprise value cannot be calculated.",
+          requiredFor: ["enterprise-value"]
+        }
+      ],
+      round: 1,
+      remainingBudgetUnits: 10,
+      remainingTaskSlots: 10,
+      attemptedTaskFingerprints: new Set()
+    });
+
+    expect(
+      tasks.find((candidate) => candidate.id === "source-valuation-multiple")
+    ).toMatchObject({
+      missingInformationId:
+        "missing-software-saas-market-multiple-inputs",
+      query: {
+        subjectRole: "market",
+        researchIntent: "target-gap"
+      }
+    });
+    expect(
+      tasks.find((candidate) => candidate.id === "source-broad-peer-context")
+    ).toMatchObject({
+      missingInformationId: "missing-peer-market-position",
+      query: {
+        subjectRole: "market",
+        researchIntent: "peer-market-position"
+      }
+    });
+    expect(
+      tasks.find((candidate) => candidate.id === "source-public-peer-growth")
+    ).toMatchObject({
+      missingInformationId: "missing-peer-market-position",
+      query: {
+        subjectRole: "peer",
+        researchIntent: "peer-market-position"
+      }
+    });
+    expect(
+      tasks.find((candidate) => candidate.id === "source-peer-trial-cohort")
+    ).toMatchObject({
+      missingInformationId: "missing-peer-cohort-prior",
+      query: {
+        subjectRole: "peer",
+        researchIntent: "peer-cohort"
+      }
+    });
+  });
+
+  it("rejects target-only and undeclared peer research plans", () => {
+    const targetOnlyPlan = {
+      schemaVersion: "trace.research-plan.v1",
+      sources: [
+        {
+          id: "target-announcement",
+          kind: "document-url",
+          url: "https://company.example/announcement",
+          sourceClass: "company-primary",
+          subjectRole: "target"
+        }
+      ]
+    };
+
+    expect(() =>
+      traceResearchPlanSchema.parse(targetOnlyPlan)
+    ).toThrow("explicit peer-market-position source");
+
+    expect(() =>
+      traceResearchPlanSchema.parse({
+        ...targetOnlyPlan,
+        sources: [
+          {
+            ...targetOnlyPlan.sources[0],
+            subjectRole: "peer"
+          }
+        ]
+      })
+    ).toThrow("explicit peer-market-position source");
+
+    expect(() =>
+      traceResearchPlanSchema.parse({
+        ...targetOnlyPlan,
+        sources: [
+          {
+            ...targetOnlyPlan.sources[0],
+            subjectRole: "market",
+            researchIntent: "target-gap"
+          }
+        ]
+      })
+    ).toThrow("explicit peer-market-position source");
+  });
+
   it("rejects duplicate source ids and invalid source-specific fields", () => {
     expect(() =>
       traceResearchPlanSchema.parse({
@@ -156,6 +317,22 @@ describe("TRACE planned research request", () => {
         ]
       })
     ).toThrow();
+
+    expect(() =>
+      traceResearchPlanSchema.parse({
+        schemaVersion: "trace.research-plan.v1",
+        sources: [
+          {
+            id: "invalid-peer-target-role",
+            kind: "document-url",
+            url: "https://market.example/peer",
+            sourceClass: "market-data",
+            subjectRole: "target",
+            researchIntent: "peer-market-position"
+          }
+        ]
+      })
+    ).toThrow();
   });
 
   it("allows autonomous web research without explicit sources and applies safe defaults", () => {
@@ -183,7 +360,7 @@ describe("TRACE planned research request", () => {
         schemaVersion: "trace.research-plan.v1",
         sources: []
       })
-    ).toThrow("at least one explicit source or autonomousWeb");
+    ).toThrow("autonomousWeb or an explicit peer-market-position source");
   });
 
   it("registers an injected connector that honors the autonomous web contract", () => {

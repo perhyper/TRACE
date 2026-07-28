@@ -411,6 +411,108 @@ describe("sufficiency gate and sector routing", () => {
     expect(result.route.selectedRoute).toBe("software-saas");
   });
 
+  it("does not route from target-labeled peer-research facts", () => {
+    const identityRecord = makeRecord("target-identity", {
+      shortExcerpt: "Example Wallet Ltd is the resolved legal entity.",
+      observedFacts: [
+        {
+          ...makeFact(
+            "target-identity-fact",
+            "Example Wallet Ltd is the resolved legal entity."
+          ),
+          subjectRole: "target"
+        }
+      ]
+    });
+    const mislabeledPeerResearch = makeRecord(
+      "mislabeled-peer-software",
+      {
+        sourceClass: "market-data",
+        shortExcerpt:
+          "A public peer sells subscription SaaS software and reports ARR.",
+        observedFacts: [
+          {
+            ...makeFact(
+              "mislabeled-peer-software-fact",
+              "A public peer sells subscription SaaS software and reports ARR."
+            ),
+            subjectRole: "target",
+            researchIntent: "peer-market-position"
+          }
+        ]
+      }
+    );
+    const result = selectAnalysisRoute(
+      normalizeEvidenceBundle(
+        makeBundle(
+          [identityRecord, mislabeledPeerResearch],
+          {
+            target: sparseTarget
+          }
+        )
+      )
+    );
+
+    expect(
+      result.route.status === "selected"
+        ? result.route.selectedRoute
+        : "abstained"
+    ).not.toBe("software-saas");
+  });
+
+  it("does not let broad-peer records change target sufficiency or routing", () => {
+    const targetRecord = makeRecord("target-software-profile", {
+      shortExcerpt:
+        "Example Wallet Ltd sells subscription SaaS software and reports revenue.",
+      observedFacts: [
+        {
+          ...makeFact(
+            "target-software-profile-fact",
+            "Example Wallet Ltd sells subscription SaaS software and reports revenue."
+          ),
+          subjectRole: "target",
+          researchIntent: "target-gap"
+        }
+      ]
+    });
+    const broadPeerRecord = makeRecord("broad-peer-government-data", {
+      sourceClass: "government",
+      shortExcerpt:
+        "A public software peer employed 5,000 people.",
+      observedFacts: [
+        {
+          ...makeFact(
+            "broad-peer-employee-count",
+            "A public software peer employed 5,000 people.",
+            5_000
+          ),
+          metric: "employee-count",
+          unit: "count",
+          subjectRole: "market",
+          researchIntent: "peer-market-position"
+        }
+      ]
+    });
+    const baseline = selectAnalysisRoute(
+      normalizeEvidenceBundle(
+        makeBundle([targetRecord], {
+          target: sparseTarget
+        })
+      )
+    );
+    const withBroadPeer = selectAnalysisRoute(
+      normalizeEvidenceBundle(
+        makeBundle([targetRecord, broadPeerRecord], {
+          target: sparseTarget
+        })
+      )
+    );
+
+    expect(withBroadPeer).toEqual(baseline);
+    expect(withBroadPeer.sufficiency.status).toBe("insufficient");
+    expect(withBroadPeer.route.status).toBe("abstained");
+  });
+
   it("recognizes plural clinical-trial and therapeutics evidence as biotech-rnpv", () => {
     const clinicalRecord = makeRecord("clinical-program", {
       shortExcerpt:

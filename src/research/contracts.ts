@@ -9,6 +9,7 @@ import {
 import type {
   CompanyIdentity,
   DecisionMode,
+  FactResearchIntent,
   MissingInformation
 } from "../domain/schemas.js";
 import type {
@@ -176,6 +177,30 @@ export type ResearchTask = z.infer<typeof researchTaskSchema>;
 export type AcquiredSource = z.infer<typeof acquiredSourceSchema>;
 export type ConnectorFailure = z.infer<typeof connectorFailureSchema>;
 export type ResearchLoopPolicy = z.infer<typeof researchLoopPolicySchema>;
+
+export function researchIntentForTask(
+  task: Pick<ResearchTask, "missingInformationId" | "query">
+): FactResearchIntent {
+  if (task.missingInformationId === "missing-peer-market-position") {
+    return "peer-market-position";
+  }
+
+  if (task.missingInformationId === "missing-peer-cohort-prior") {
+    return "peer-cohort";
+  }
+
+  const declaredIntent = task.query["researchIntent"];
+
+  if (
+    declaredIntent === "target-gap" ||
+    declaredIntent === "peer-cohort" ||
+    declaredIntent === "peer-market-position"
+  ) {
+    return declaredIntent;
+  }
+
+  return "target-gap";
+}
 
 export type ResearchConnectorResult =
   | {

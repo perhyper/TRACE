@@ -1,6 +1,6 @@
 # Data source catalogue
 
-Last reviewed: 2026-07-28
+Last reviewed: 2026-07-29
 
 Raw documents are not redistributed unless their terms clearly permit it.
 TRACE stores URLs, retrieval timestamps, hashes, short supporting excerpts,
@@ -54,6 +54,21 @@ release.
 - Risks: the publication is a reference observation, not a tradeable quote
 - TRACE use: deterministic unit normalization at the measurement date
 
+### SoFi second-quarter 2025 results
+
+- Provider: SoFi Technologies, Inc.
+- URL:
+  https://investors.sofi.com/news/news-details/2025/SoFi-Reports-Second-Quarter-2025-Accelerates-Net-Revenue-Growth-to-Record-855-Million-Record-Member-and-Product-Growth-and-Net-Income-of-97-Million/default.aspx
+- Published: 2025-07-29
+- Coverage: quarterly GAAP and adjusted net revenue, year-over-year growth,
+  EBITDA, members, products, tangible book value, and operating commentary
+- Source class: `company-primary`
+- Risks: company-originated disclosure; adjusted measures require their stated
+  reconciliations; one listed fintech is not a sufficient comparable set
+- TRACE use: explicit `peer-market-position` attempt in the Revolut example
+  research plan; it cannot supply Revolut target inputs, headline-cohort
+  anchors, or an independent market multiple
+
 ## Implemented runtime providers
 
 ### SEC EDGAR data APIs
@@ -106,10 +121,11 @@ release.
 - Access: opt-in `autonomousWeb` plan block and a credential resolved from the
   environment variable named by `apiKeyEnv`
 - Coverage: discovery of public HTTPS pages for a concrete
-  missing-information gap; initial authoritative query, alias/query rewrite,
-  then source/evidence-type expansion. Cohort queries omit the target name,
-  use the inferred route and exact funding stage when available, and run only
-  after identity and route-defining gaps.
+  missing-information gap. Peer market-position discovery omits the target
+  name and changes evidence class across public comparables, M&A/private
+  transactions, and industry aggregates. Legacy cohort queries use the inferred
+  route and exact funding stage when available. Both run after
+  decision-controlling identity, route, and target-input gaps.
 - Evidence rule: titles and snippets are never ledger evidence. A selected URL
   must be reacquired, hashed, cutoff-checked, identity-scoped, and
   clause-attributed by the generic document connector.
@@ -141,9 +157,10 @@ release.
   identity checks, clause-local target/market attribution, historical-cutoff
   rejection when an exact publication date is unavailable, and
   failed-access/extraction records. The extractor recognizes explicit
-  company-valuation and employee-count constructions; amount raised is not a
-  valuation, ambiguous multi-money clauses are skipped, and explicit typed
-  currency/scale units take precedence over unrelated words in a sentence.
+  company-valuation, M&A transaction-value, and employee-count constructions;
+  amount raised is neither a valuation nor a transaction value, ambiguous
+  multi-money clauses are skipped, and explicit typed currency/scale units take
+  precedence over unrelated words in a sentence.
 - Authority rule: this generic connector cannot label a source as
   `audited-filing`, `regulatory-filing`, `government`, `legal-record`, or
   `market-data`.

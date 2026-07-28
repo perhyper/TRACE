@@ -43,11 +43,12 @@ const resolvePublicHost = (): Promise<readonly string[]> =>
   Promise.resolve(["93.184.216.34"]);
 
 function researchTask(
-  query: ResearchTask["query"]
+  query: ResearchTask["query"],
+  missingInformationId = "missing-document-evidence"
 ): ResearchTask {
   return {
     id: "document-task-1",
-    missingInformationId: "missing-document-evidence",
+    missingInformationId,
     connectorId: "research-document-url",
     sourceType: "document",
     query,
@@ -393,6 +394,191 @@ describe("ResearchDocumentConnector", () => {
       )
     ).toBe(false);
   });
+
+  it("extracts M&A transaction values without relabeling fundraising or company valuations", async () => {
+    const connector = new ResearchDocumentConnector({
+      acquire: (inputUrl) =>
+        Promise.resolve({
+          sourceUrl: String(inputUrl),
+          finalUrl: String(inputUrl),
+          retrievedAt: context.now,
+          kind: "text",
+          contentType: "text/plain",
+          documentHash: {
+            algorithm: "sha256",
+            value:
+              "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            contentType: "text/plain",
+            byteLength: 420
+          },
+          titleCandidates: [
+            {
+              value: "Comparable M&A transactions",
+              source: "url:path"
+            }
+          ],
+          publishedDateCandidates: [
+            {
+              value: "2025-11-20",
+              source: "test"
+            }
+          ],
+          normalizedText:
+            "Peer Alpha was acquired for USD 600 million. " +
+            "The transaction value was EUR 750 million. " +
+            "Peer Beta announced a deal value of GBP 400 million. " +
+            "The purchase price was USD 300 million. " +
+            "Total consideration amounted to EUR 250 million. " +
+            "Peer Gamma was acquired for USD 900 million after raising USD 90 million. " +
+            "Buyer agreed to acquire Peer Zeta for USD 1.2 billion. " +
+            "The acquisition of Peer Eta for EUR 450 million was announced. " +
+            "Peer Alpha acquired customer leads for USD 50 million. " +
+            "Peer Delta raised USD 100 million in funding. " +
+            "Peer Epsilon completed a financing at a USD 2 billion post-money valuation.",
+          pageCount: 1,
+          tableTextCandidates: []
+        })
+    });
+    const result = await connector.execute(
+      researchTask({
+        kind: "document-url",
+        url: "https://example.com/comparable-transactions.txt",
+        sourceClass: "news",
+        subjectRole: "market"
+      }),
+      context
+    );
+
+    expect(result.status).toBe("acquired");
+
+    if (result.status !== "acquired") {
+      throw new Error("Expected acquired M&A transaction evidence");
+    }
+
+    const typedFacts = result.sourceRecords.flatMap((record) =>
+      record.observedFacts.filter((fact) => fact.metric !== undefined)
+    );
+    const transactionFacts = typedFacts.filter(
+      (fact) => fact.metric === "transaction-value"
+    );
+
+    expect(
+      transactionFacts.map((fact) => [
+        fact.value,
+        fact.unit,
+        fact.subjectRole
+      ])
+    ).toEqual(
+      expect.arrayContaining([
+        [600, "USD millions", "market"],
+        [750, "EUR millions", "market"],
+        [400, "GBP millions", "market"],
+        [300, "USD millions", "market"],
+        [250, "EUR millions", "market"],
+        [900, "USD millions", "market"],
+        [1.2, "USD billions", "market"],
+        [450, "EUR millions", "market"]
+      ])
+    );
+    expect(transactionFacts).toHaveLength(8);
+    expect(
+      transactionFacts.some(
+        (fact) =>
+          fact.value === 50 ||
+          fact.value === 90 ||
+          fact.value === 100
+      )
+    ).toBe(false);
+    expect(typedFacts).toContainEqual(
+      expect.objectContaining({
+        metric: "company-valuation",
+        value: 2,
+        unit: "USD billions",
+        subjectRole: "market"
+      })
+    );
+    expect(
+      typedFacts.some(
+        (fact) =>
+          fact.metric === "transaction-value" &&
+          fact.value === 2
+      )
+    ).toBe(false);
+  });
+
+  it.each([
+    ["missing-document-evidence", "target-gap"],
+    ["missing-peer-cohort-prior", "peer-cohort"],
+    ["missing-peer-market-position", "peer-market-position"]
+  ] as const)(
+    "persists %s as the %s fact research intent",
+    async (missingInformationId, expectedIntent) => {
+      const connector = new ResearchDocumentConnector({
+        acquire: (inputUrl) =>
+          Promise.resolve({
+            sourceUrl: String(inputUrl),
+            finalUrl: String(inputUrl),
+            retrievedAt: context.now,
+            kind: "text",
+            contentType: "text/plain",
+            documentHash: {
+              algorithm: "sha256",
+              value:
+                "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+              contentType: "text/plain",
+              byteLength: 120
+            },
+            titleCandidates: [
+              {
+                value: "SaaS comparison multiples",
+                source: "document"
+              }
+            ],
+            publishedDateCandidates: [
+              {
+                value: "2025-11-20",
+                source: "test"
+              }
+            ],
+            normalizedText:
+              "Public SaaS peers traded at a 20x EV/revenue multiple.",
+            pageCount: 1,
+            tableTextCandidates: []
+          })
+      });
+      const result = await connector.execute(
+        researchTask(
+          {
+            kind: "document-url",
+            url: "https://example.com/saas-comparison-multiples.txt",
+            sourceClass: "news",
+            subjectRole: "market"
+          },
+          missingInformationId
+        ),
+        context
+      );
+
+      expect(result.status).toBe("acquired");
+
+      if (result.status !== "acquired") {
+        throw new Error("Expected acquired comparison evidence");
+      }
+
+      expect(
+        result.sourceRecords.flatMap((record) => record.observedFacts)
+          .every((fact) => fact.researchIntent === expectedIntent)
+      ).toBe(true);
+      expect(
+        result.sourceRecords.flatMap((record) => record.observedFacts)
+          .find((fact) => fact.metric === "ev-revenue-multiple")
+      ).toMatchObject({
+        subjectRole: "market",
+        researchIntent: expectedIntent,
+        value: 20
+      });
+    }
+  );
 
   it("uses explicit task metadata and preserves post-cutoff dates for loop normalization", async () => {
     const fetchMock = mockFetch(

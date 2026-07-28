@@ -72,6 +72,16 @@ const cohortGap = {
   requiredFor: ["headline-valuation", "review"]
 } satisfies MissingInformation;
 
+const peerMarketPositionGap = {
+  id: "missing-peer-market-position",
+  topic: "Peer and market-position context",
+  description:
+    "Public comparables, precedent transactions, and industry benchmarks are required.",
+  consequence:
+    "TRACE cannot place the target's growth and valuation inputs in market context.",
+  requiredFor: ["review", "report"]
+} satisfies MissingInformation;
+
 function evidenceRecord(
   id: string,
   statement: string,
@@ -229,6 +239,176 @@ describe("autonomous web research planner", () => {
     expect(query.query.toLowerCase()).toContain("series c");
     expect(query.query).not.toContain(target.legalName);
     expect(query.query).not.toContain('"Example"');
+  });
+
+  it("uses three target-free market-position searches for distinct comparison evidence", () => {
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      })
+    );
+    const stageLedger = evidenceLedger([
+      evidenceRecord(
+        "software-stage",
+        "Example Systems provides Series C workflow automation SaaS software."
+      )
+    ]);
+    const initial = planner.plan(
+      context(1, [peerMarketPositionGap], new Set(), 10, [], {
+        ledger: stageLedger,
+        remainingRounds: 3,
+        remainingBudgetUnits: 12
+      })
+    )[0];
+
+    if (initial === undefined) {
+      throw new Error("Expected an initial market-position task");
+    }
+
+    const initialExecution = failedExecution(
+      initial,
+      "all-candidates-failed"
+    );
+    const recoveryOne = planner.plan(
+      context(
+        2,
+        [peerMarketPositionGap],
+        new Set(),
+        10,
+        [initialExecution],
+        {
+          ledger: stageLedger,
+          remainingRounds: 2,
+          remainingBudgetUnits: 8
+        }
+      )
+    )[0];
+
+    if (recoveryOne === undefined) {
+      throw new Error("Expected a precedent-transaction recovery task");
+    }
+
+    const recoveryOneExecution = failedExecution(
+      recoveryOne,
+      "candidates-unusable"
+    );
+    const recoveryTwo = planner.plan(
+      context(
+        3,
+        [peerMarketPositionGap],
+        new Set(),
+        10,
+        [initialExecution, recoveryOneExecution],
+        {
+          ledger: stageLedger,
+          remainingRounds: 1,
+          remainingBudgetUnits: 4
+        }
+      )
+    )[0];
+
+    if (recoveryTwo === undefined) {
+      throw new Error("Expected an industry-aggregate recovery task");
+    }
+
+    const queries = [initial, recoveryOne, recoveryTwo].map((task) =>
+      braveWebSearchQuerySchema.parse(task.query)
+    );
+    const queryTexts = queries.map((query) => query.query.toLowerCase());
+
+    expect([initial, recoveryOne, recoveryTwo].map((task) => task.priority)).toEqual([
+      69,
+      69,
+      69
+    ]);
+    expect(queries.map((query) => query.stage)).toEqual([
+      "initial",
+      "recovery-1",
+      "recovery-2"
+    ]);
+    expect(
+      queries.every(
+        (query) => query.intent === "peer-market-position"
+      )
+    ).toBe(true);
+    expect(queries.every((query) => query.subjectRole === "market")).toBe(true);
+    expect(queryTexts.every((query) => query.includes("software"))).toBe(true);
+    expect(queryTexts.every((query) => query.includes("workflow"))).toBe(true);
+    expect(queryTexts.every((query) => query.includes("automation"))).toBe(true);
+    expect(queryTexts.every((query) => query.includes("2026"))).toBe(true);
+    expect(
+      queryTexts.every(
+        (query) =>
+          !query.includes(target.legalName.toLowerCase()) &&
+          !query.includes('"example"')
+      )
+    ).toBe(true);
+
+    expect(queryTexts[0]).toContain("public company comparables");
+    expect(queryTexts[0]).toContain("operating growth");
+    expect(queryTexts[0]).toContain("trading multiples");
+    expect(queryTexts[0]).not.toContain("precedent transactions");
+    expect(queryTexts[0]).not.toContain("industry aggregate");
+
+    expect(queryTexts[1]).toContain("m&a");
+    expect(queryTexts[1]).toContain("precedent transactions");
+    expect(queryTexts[1]).toContain("private financing");
+    expect(queryTexts[1]).not.toContain("public company comparables");
+    expect(queryTexts[1]).not.toContain("industry aggregate");
+
+    expect(queryTexts[2]).toContain("industry aggregate");
+    expect(queryTexts[2]).toContain("growth benchmark");
+    expect(queryTexts[2]).toContain("median valuation multiples");
+    expect(queryTexts[2]).not.toContain("public company comparables");
+    expect(queryTexts[2]).not.toContain("precedent transactions");
+  });
+
+  it("prioritizes decision-controlling target gaps over market positioning", () => {
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      })
+    );
+    const tasks = planner.plan(
+      context(1, [peerMarketPositionGap, saasGap], new Set(), 10, [], {
+        remainingRounds: 3,
+        remainingBudgetUnits: 12,
+        remainingTasksThisRound: 4
+      })
+    );
+
+    expect(tasks.map((task) => task.missingInformationId)).toEqual([
+      saasGap.id,
+      peerMarketPositionGap.id
+    ]);
+    expect(tasks.map((task) => task.priority)).toEqual([90, 69]);
+  });
+
+  it("uses a constrained global slot for an unattempted mandatory peer gap", () => {
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      })
+    );
+    const tasks = planner.plan(
+      context(
+        3,
+        [peerMarketPositionGap, saasGap],
+        new Set(),
+        1,
+        [],
+        {
+          remainingRounds: 3,
+          remainingBudgetUnits: 4,
+          remainingTasksThisRound: 1
+        }
+      )
+    );
+
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]?.missingInformationId).toBe(
+      peerMarketPositionGap.id
+    );
   });
 
   it("emits three materially distinct bounded recovery stages and then stops", () => {

@@ -1,6 +1,6 @@
 # Research and professional basis
 
-Last reviewed: 2026-07-28
+Last reviewed: 2026-07-29
 
 This file records why a rule exists and where it should appear in code or
 tests. It is not an execution-specific evidence ledger.
@@ -44,13 +44,38 @@ tests. It is not an execution-specific evidence ledger.
   generally more useful as a sanity check than as the main fair-value method.
 - Implementation consequence: transaction-age and quality checks, explicit
   share-right visibility, method limitations, reviewer output, backtest
-  records, and a low-confidence active-answer fallback that widens for missing
-  information without relabeling a cohort headline as verified fair value
+  records, a low-confidence active-answer fallback that widens for missing
+  information without relabeling a cohort headline as verified fair value, and
+  a separate peer market-position sanity check that can consider operating
+  growth, public trading multiples, M&A precedents, private financings, and
+  industry aggregates without pooling unlike value concepts
 - Implemented locations: `references/valuation-policy.md`, valuation modules,
   review module, evaluation protocol
 - Limitation: the guidelines' legal terms restrict some reuse and translation;
   TRACE cites and operationalizes high-level principles without reproducing
   the document
+
+TRACE's requirement for three independent sources spanning two comparison
+bases, and its below/within/above observed-range labels, are local engineering
+controls rather than IPEV requirements or empirically calibrated confidence
+thresholds. The diagnostic is therefore reported separately from the executable
+valuation method and remains unresolved unless the target and peers share a
+typed metric and compatible unit.
+
+The additional comparison-definition gates (ARR versus GAAP revenue growth,
+period duration, forward/NTM versus trailing/LTM multiple horizons,
+financing/transaction subtype, and clinical phase), the publisher/issuer
+deduplication heuristic, and the two-year operating/multiple versus five-year
+transaction vintage windows are also local fail-closed engineering controls.
+They operationalize IPEV's high-level comparability and recent-transaction
+principles; the cited guidance does not prescribe these exact labels, source
+counts, or time windows. TRACE therefore exposes them in the report and tests
+rather than presenting them as calibrated confidence levels.
+
+`researchIntent` is a TRACE provenance control rather than a literature-derived
+valuation method. It separates decision-controlling target research,
+headline-cohort anchors, and broad market-position research so retrieval
+expansion cannot silently change the route valuation or cohort prior.
 
 ### Carta private-market cohort references
 

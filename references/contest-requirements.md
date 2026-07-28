@@ -60,7 +60,7 @@ binding project targets unless later evidence supports a documented change.
 | P-10 | Markdown and machine-readable JSON are emitted from the same validated result. | End-to-end test |
 | P-11 | The first public-data case runs without manual edits after input preparation and preserves a source hash and run metadata. | Clean local run |
 | P-12 | The primary benchmark metric is evidence-supported claim precision; baseline and Trace outputs use the same evidence cutoff. | Evaluation protocol and scorer |
-| P-13 | Sparse and fully cutoff-excluded inputs still produce `trace.answer.v1` with `status: answered`, while strict abstentions and reviewer failures remain visible. | Active-answer integration tests |
+| P-13 | Sparse and fully cutoff-excluded inputs still produce `trace.answer.v2` with `status: answered`, while strict abstentions and reviewer failures remain visible. | Active-answer integration tests |
 | P-14 | Cohort anchors are cutoff-eligible, provenance-linked, route/stage screened, and restricted to headline valuation. | Cohort engine and schema tests |
 | P-15 | The execution log records active-answer paths and a deterministic active-answer hash. | Reporting integration test |
 

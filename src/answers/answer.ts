@@ -17,6 +17,9 @@ import type {
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
 import {
+  renderPeerMarketPositionMarkdown
+} from "../reports/peer-market-position.js";
+import {
   buildCohortPriorConclusion
 } from "../runtime/cohort-prior.js";
 import type {
@@ -100,13 +103,14 @@ export function composeActiveAnswer(
     answerReview
   );
   const answer = {
-    schemaVersion: "trace.answer.v1",
+    schemaVersion: "trace.answer.v2",
     policyVersion: activeAnswerPolicyVersion,
     company: analysis.ledger.target,
     measurementDate: analysis.ledger.measurementDate,
     status: "answered",
     mode,
     route: projection.route,
+    peerMarketPosition: analysis.peerMarketPosition,
     conclusions,
     confidence: answerConfidence(
       analysis.sufficiency.score,
@@ -157,6 +161,10 @@ export function renderActiveAnswerMarkdown(
     answer.route.evidenceIds.length > 0
       ? `Evidence: ${answer.route.evidenceIds.join(", ")}`
       : "Evidence: no target-ledger route citation; fallback classification.",
+    "",
+    "## Peer Market Position",
+    "",
+    ...renderPeerMarketPositionMarkdown(answer.peerMarketPosition),
     "",
     "## Confidence Rationale",
     "",
@@ -228,7 +236,8 @@ function answerProjection(analysis: ReportRuntimeResult): {
     ledger: analysis.ledger,
     sufficiency: analysis.sufficiency,
     route: provisionalRoute,
-    valuation
+    valuation,
+    peerMarketPosition: analysis.peerMarketPosition
   });
 
   return {
@@ -407,7 +416,9 @@ function collectValidationWarnings(
 ): ActiveAnswerValidationWarning[] {
   const warnings = [
     ...reviewWarnings("strict-runtime", strictReview),
-    ...reviewWarnings("active-answer", answerReview)
+    ...(strictReview === answerReview
+      ? []
+      : reviewWarnings("active-answer", answerReview))
   ];
 
   if (

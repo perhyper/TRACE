@@ -1,4 +1,5 @@
 import type {
+  PeerMarketPosition,
   Review,
   RouteDecision,
   Sufficiency,
@@ -11,5 +12,6 @@ export interface ReportRuntimeResult {
   readonly sufficiency: Sufficiency;
   readonly route: RouteDecision;
   readonly valuation: ValuationOutput;
+  readonly peerMarketPosition: PeerMarketPosition;
   readonly review: Review;
 }

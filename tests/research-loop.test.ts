@@ -49,6 +49,14 @@ const missingRevenue = {
   requiredFor: ["headline-valuation"]
 } satisfies MissingInformation;
 
+const missingPeerMarketPosition = {
+  id: "missing-peer-market-position",
+  topic: "Peer and market-position context",
+  description: "Peer comparison evidence is missing.",
+  consequence: "Market position remains unresolved.",
+  requiredFor: ["review", "report"]
+} satisfies MissingInformation;
+
 function initialBundle(): EvidenceBundle {
   return evidenceBundleSchema.parse({
     schemaVersion: "trace.evidence-bundle.v1",
@@ -220,8 +228,158 @@ describe("bounded research loop", () => {
     expect(result.durationMs).toBe(0);
     expect(result.bundle.sourceRecords).toHaveLength(2);
     expect(result.ledger.evidence).toHaveLength(2);
+    expect(
+      result.ledger.evidence.flatMap((record) => record.observedFacts)
+        .find((fact) => fact.statement.includes("Annual recurring revenue"))
+    ).toMatchObject({
+      researchIntent: "target-gap"
+    });
     expect(result.rounds[0]?.newEligibleEvidenceIds).toHaveLength(1);
     expect(result.rounds[0]?.decision).toBe("complete");
+  });
+
+  it("stamps custom connector facts with the task's peer research intent", async () => {
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(
+        acquiredResult(
+          context,
+          acquiredRecord(context, {
+            id: "peer-market-multiple",
+            sourceUrl: "https://market.example/peer-multiple",
+            sourceTitle: "Peer comparison multiple",
+            sourceClass: "market-data",
+            shortExcerpt:
+              "Public software peers traded at a 20x EV/revenue multiple.",
+            observedFacts: [
+              {
+                id: "peer-multiple-fact",
+                statement:
+                  "Public software peers traded at a 20x EV/revenue multiple.",
+                epistemicClass: "extracted",
+                metric: "ev-revenue-multiple",
+                subjectRole: "market",
+                value: 20,
+                unit: "x",
+                period: {
+                  instantDate: "2026-03-20"
+                }
+              }
+            ]
+          })
+        )
+      )
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingPeerMarketPosition],
+      planner: {
+        plan: () => [
+          task({
+            id: "find-peer-market-position",
+            missingInformationId: missingPeerMarketPosition.id
+          })
+        ]
+      },
+      assessor: {
+        assess: () => []
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 1
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(
+      result.ledger.evidence.flatMap((record) => record.observedFacts)
+        .find((fact) => fact.metric === "ev-revenue-multiple")
+    ).toMatchObject({
+      subjectRole: "market",
+      researchIntent: "peer-market-position",
+      value: 20
+    });
+  });
+
+  it("reserves a final-round slot for an unattempted mandatory peer task in a mixed plan", async () => {
+    const primaryTargetTask = task({
+      id: "explicit-target-primary",
+      query: {
+        kind: "mock-document",
+        document: "explicit-target-primary"
+      },
+      priority: 100
+    });
+    const secondaryTargetTask = task({
+      id: "explicit-target-secondary",
+      query: {
+        kind: "mock-document",
+        document: "explicit-target-secondary"
+      },
+      priority: 90
+    });
+    const mandatoryPeerTask = task({
+      id: "autonomous-peer-market-position",
+      missingInformationId: missingPeerMarketPosition.id,
+      query: {
+        kind: "mock-document",
+        document: "autonomous-peer-market-position"
+      },
+      priority: 10
+    });
+    const mockConnector = connector((_researchTask, context) =>
+      Promise.resolve({
+        status: "failed",
+        failure: {
+          stage: "access",
+          code: "no-result",
+          note: "No eligible document was acquired.",
+          retryable: false,
+          attemptedAt: context.now
+        }
+      })
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [
+        missingRevenue,
+        missingPeerMarketPosition
+      ],
+      planner: {
+        plan: () => [
+          secondaryTargetTask,
+          mandatoryPeerTask,
+          primaryTargetTask
+        ]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 1,
+        maxTasks: 2,
+        maxTasksPerRound: 2,
+        maxBudgetUnits: 2
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(result.rounds[0]?.plannedTaskIds).toEqual([
+      primaryTargetTask.id,
+      secondaryTargetTask.id,
+      mandatoryPeerTask.id
+    ]);
+    expect(
+      result.rounds[0]?.executions.map(
+        (execution) => execution.task.id
+      )
+    ).toEqual([
+      primaryTargetTask.id,
+      mandatoryPeerTask.id
+    ]);
+    expect(result.tasksExecuted).toBe(2);
+    expect(result.budgetUnitsConsumed).toBe(2);
   });
 
   it("preserves post-cutoff acquisition provenance but stops when it adds no eligible evidence", async () => {

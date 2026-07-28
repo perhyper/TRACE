@@ -370,6 +370,7 @@ function observedFactKey(fact: ObservedFact): string {
     epistemicClass: fact.epistemicClass,
     metric: fact.metric,
     subjectRole: fact.subjectRole,
+    researchIntent: fact.researchIntent,
     value: fact.value,
     unit: fact.unit,
     period: fact.period

@@ -25,6 +25,9 @@ import type {
   ReportRuntimeResult
 } from "../runtime/contracts.js";
 import {
+  renderPeerMarketPositionMarkdown
+} from "./peer-market-position.js";
+import {
   valuationConclusions
 } from "../runtime/valuation.js";
 
@@ -55,7 +58,7 @@ const authorityBoundaryLimitation =
 
 export function composeReport(input: ReportCompositionInput): Report {
   const report = {
-    schemaVersion: "trace.report.v1",
+    schemaVersion: "trace.report.v2",
     company: input.ledger.target,
     measurementDate: input.ledger.measurementDate,
     decisionMode: input.ledger.decisionMode,
@@ -63,6 +66,7 @@ export function composeReport(input: ReportCompositionInput): Report {
     sufficiency: input.sufficiency,
     route: input.route,
     valuation: input.valuation,
+    peerMarketPosition: input.peerMarketPosition,
     review: input.review,
     sections: buildReportSections(input),
     run: input.run
@@ -128,6 +132,9 @@ export function renderMarkdownReport(report: Report): string {
     "## Valuation",
     ...renderValuation(report.valuation),
     "",
+    "## Peer Market Position",
+    ...renderPeerMarketPositionMarkdown(report.peerMarketPosition),
+    "",
     "## Limitations",
     ...renderList(report.sections.limitations),
     "",
@@ -181,7 +188,8 @@ function buildInferenceSections(input: ReportCompositionInput): string[] {
       `Sufficiency is ${input.sufficiency.status} with score ${formatScore(input.sufficiency.score)}: ${input.sufficiency.rationale}`
     ),
     ...routeInferences(input.route),
-    ...valuationInferences(input.valuation)
+    ...valuationInferences(input.valuation),
+    sectionText(input.peerMarketPosition.rationale)
   ];
 
   return uniqueSorted(inferences);
@@ -238,7 +246,12 @@ function buildLimitationSections(input: ReportCompositionInput): string[] {
       conclusion.status === "concluded"
         ? conclusion.basis.limitations
         : [conclusion.abstention.explanation]
-    )
+    ),
+    ...(input.peerMarketPosition.status === "insufficient"
+      ? [
+          "Peer market-position coverage is insufficient; the target valuation remains available, but compatible market placement is not independently triangulated."
+        ]
+      : [])
   ].map(sectionText));
 }
 
@@ -294,6 +307,7 @@ function renderSummary(report: Report): string[] {
     `- Decision mode: ${report.decisionMode}`,
     `- Sufficiency: ${report.sufficiency.status} (${formatScore(report.sufficiency.score)})`,
     `- Route: ${routeSummary(report.route)}`,
+    `- Peer market position: ${report.peerMarketPosition.status} (${String(report.peerMarketPosition.sourceCount)} sources; ${String(report.peerMarketPosition.basisCount)} bases)`,
     `- Review: ${report.review.status}`,
     `- Run ID: ${report.run.runId}`
   ];
@@ -470,6 +484,7 @@ function runtimeResultHash(input: ReportRuntimeResult, runtimeVersion: string): 
     sufficiency: input.sufficiency,
     route: input.route,
     valuation: input.valuation,
+    peerMarketPosition: input.peerMarketPosition,
     review: input.review
   });
 }

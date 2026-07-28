@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   evidenceRecordSchema,
+  factMetricSchema,
+  factResearchIntentSchema,
+  peerMarketPositionSchema,
   reportSchema,
   runMetadataSchema,
   valuationOutputSchema
@@ -55,6 +58,16 @@ const capitalStructureMissing = {
   description: "The evidence bundle does not disclose share rights, preferences, or dilution.",
   consequence: "TRACE cannot support enterprise, total-equity, or security-level fair value.",
   requiredFor: ["enterprise-value", "total-equity-value", "security-level-fair-value"]
+} satisfies MissingInformation;
+
+const peerMarketPositionMissing = {
+  id: "missing-peer-market-position",
+  topic: "Peer and market-position context",
+  description:
+    "Three independent cutoff-eligible sources across two comparison bases are required.",
+  consequence:
+    "TRACE cannot independently place the target in a compatible peer range.",
+  requiredFor: ["review", "report"]
 } satisfies MissingInformation;
 
 const capitalStructureAbstention = {
@@ -159,7 +172,7 @@ const validRoute = {
 } satisfies RouteDecision;
 
 const validReport = {
-  schemaVersion: "trace.report.v1",
+  schemaVersion: "trace.report.v2",
   company: {
     legalName: "Example Holdings Ltd",
     jurisdiction: "GB",
@@ -179,6 +192,23 @@ const validReport = {
   sufficiency: validSufficiency,
   route: validRoute,
   valuation: validValuation,
+  peerMarketPosition: {
+    status: "insufficient",
+    route: "financial-services",
+    sourceCount: 0,
+    basisCount: 0,
+    coveredBases: [],
+    missingBases: [
+      "operating-performance",
+      "valuation-transaction",
+      "market-multiple"
+    ],
+    evidenceIds: [],
+    observations: [],
+    metricAssessments: [],
+    rationale:
+      "No eligible peer market-position observations are available."
+  },
   review: {
     status: "warnings",
     reviewerVersion: "0.1.0",
@@ -190,6 +220,15 @@ const validReport = {
         message: "Security-level fair value is explicitly abstained.",
         evidenceIds: ["ev-annual-report"],
         missingInformation: [capitalStructureMissing]
+      },
+      {
+        id: "review-peer-market-position",
+        severity: "warning",
+        category: "evidence",
+        message:
+          "Peer market-position evidence remains insufficient.",
+        evidenceIds: [],
+        missingInformation: [peerMarketPositionMissing]
       }
     ]
   },
@@ -199,7 +238,10 @@ const validReport = {
     conflicts: [],
     limitations: ["Security-level fair value is not concluded."],
     counterarguments: ["The headline valuation may not transfer to every security."],
-    missingInformation: [capitalStructureMissing],
+    missingInformation: [
+      capitalStructureMissing,
+      peerMarketPositionMissing
+    ],
     nextDiligenceQuestions: ["What rights attach to the securities being valued?"]
   },
   run: {
@@ -259,6 +301,121 @@ describe("core domain schemas", () => {
       evidenceRecordSchema.parse({
         ...validEvidence,
         sourceClass: "search-snippet"
+      })
+    ).toThrow(ZodError);
+  });
+
+  it("recognizes M&A transaction values as a distinct typed metric", () => {
+    expect(factMetricSchema.parse("transaction-value")).toBe(
+      "transaction-value"
+    );
+  });
+
+  it("keeps peer research intent distinct from valuation-target research", () => {
+    expect(factResearchIntentSchema.options).toEqual([
+      "target-gap",
+      "peer-cohort",
+      "peer-market-position"
+    ]);
+  });
+
+  it("enforces peer market-position coverage thresholds", () => {
+    expect(() =>
+      peerMarketPositionSchema.parse({
+        ...validReport.peerMarketPosition,
+        status: "sufficient"
+      })
+    ).toThrow(ZodError);
+
+    expect(() =>
+      peerMarketPositionSchema.parse({
+        ...validReport.peerMarketPosition,
+        status: "sufficient",
+        sourceCount: 3,
+        basisCount: 2,
+        coveredBases: [
+          "operating-performance",
+          "valuation-transaction"
+        ],
+        missingBases: ["market-multiple"],
+        rationale:
+          "Declared coverage must not be accepted without observations."
+      })
+    ).toThrow(ZodError);
+
+    expect(() =>
+      peerMarketPositionSchema.parse({
+        status: "insufficient",
+        route: "software-saas",
+        sourceCount: 2,
+        basisCount: 1,
+        coveredBases: ["operating-performance"],
+        missingBases: [
+          "valuation-transaction",
+          "market-multiple"
+        ],
+        evidenceIds: ["peer-a", "peer-b"],
+        observations: [
+          {
+            basis: "operating-performance",
+            metric: "employee-count",
+            subjectRole: "peer",
+            value: 10,
+            unit: "employees",
+            normalizedValue: 10,
+            normalizedUnit: "employees",
+            evidenceId: "peer-a",
+            factId: "peer-a-employees",
+            sourceKey: "publisher:a.example",
+            publishedDate: "2026-03-01",
+            referenceDate: "2026-03-01"
+          },
+          {
+            basis: "operating-performance",
+            metric: "employee-count",
+            subjectRole: "peer",
+            value: 20,
+            unit: "employees",
+            normalizedValue: 20,
+            normalizedUnit: "employees",
+            evidenceId: "peer-b",
+            factId: "peer-b-employees",
+            sourceKey: "publisher:b.example",
+            publishedDate: "2026-03-01",
+            referenceDate: "2026-03-01"
+          }
+        ],
+        metricAssessments: [
+          {
+            basis: "operating-performance",
+            metric: "employee-count",
+            normalizedUnit: "employees",
+            observedRange: {
+              low: 10,
+              high: 20
+            },
+            observationCount: 2,
+            sourceCount: 2,
+            evidenceIds: ["peer-a", "peer-b"],
+            factIds: [
+              "peer-a-employees",
+              "peer-b-employees"
+            ],
+            target: {
+              metric: "employee-count",
+              value: 5,
+              unit: "employees",
+              normalizedValue: 5,
+              normalizedUnit: "employees",
+              evidenceIds: ["target"],
+              factIds: ["target-employees"],
+              referenceDate: "2026-03-01"
+            },
+            position: "above-observed-range"
+          }
+        ],
+        rationale:
+          "The declared position contradicts the target and peer range."
       })
     ).toThrow(ZodError);
   });

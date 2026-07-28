@@ -21,6 +21,7 @@ import {
   connectorFailureSchema,
   defaultResearchLoopPolicy,
   parseMissingInformation,
+  researchIntentForTask,
   researchLoopPolicySchema,
   researchTaskSchema
 } from "./contracts.js";
@@ -36,6 +37,9 @@ import type {
   ResearchTask,
   ResearchTaskExecution
 } from "./contracts.js";
+
+const mandatoryPeerMarketPositionGapId =
+  "missing-peer-market-position";
 
 export class ResearchIntegrityError extends Error {
   public constructor(message: string) {
@@ -196,7 +200,17 @@ export async function runBoundedResearchLoop(
     const executableTasks = selectExecutableTasks(
       plannedTasks,
       Math.min(policy.maxTasksPerRound, remainingTaskSlots),
-      remainingBudgetUnits
+      remainingBudgetUnits,
+      (
+        missingInformation.some(
+          (item) => item.id === mandatoryPeerMarketPositionGapId
+        ) &&
+        !attemptHistory.some(
+          (execution) =>
+            execution.task.missingInformationId ===
+            mandatoryPeerMarketPositionGapId
+        )
+      )
     );
 
     if (executableTasks.length === 0) {
@@ -772,6 +786,53 @@ function truncateError(error: unknown): string {
 function selectExecutableTasks(
   plannedTasks: readonly ResearchTask[],
   taskLimit: number,
+  remainingBudgetUnits: number,
+  reserveUnattemptedPeerMarketPosition: boolean
+): ResearchTask[] {
+  const greedySelection = selectTasksWithinLimits(
+    plannedTasks,
+    taskLimit,
+    remainingBudgetUnits
+  );
+
+  if (
+    !reserveUnattemptedPeerMarketPosition ||
+    greedySelection.some(isMandatoryPeerMarketPositionTask)
+  ) {
+    return greedySelection;
+  }
+
+  const reservedPeerTask = plannedTasks.find(
+    (task) =>
+      isMandatoryPeerMarketPositionTask(task) &&
+      task.budgetCost <= remainingBudgetUnits
+  );
+
+  if (reservedPeerTask === undefined || taskLimit <= 0) {
+    return greedySelection;
+  }
+
+  /*
+   * Keep one bounded slot and its budget for the mandatory first peer attempt.
+   * The remaining tasks still use the planner's priority order, and filtering
+   * the final set through plannedTasks preserves that order during execution.
+   */
+  const selectedWithoutPeer = selectTasksWithinLimits(
+    plannedTasks.filter((task) => task.id !== reservedPeerTask.id),
+    taskLimit - 1,
+    remainingBudgetUnits - reservedPeerTask.budgetCost
+  );
+  const selectedIds = new Set([
+    reservedPeerTask.id,
+    ...selectedWithoutPeer.map((task) => task.id)
+  ]);
+
+  return plannedTasks.filter((task) => selectedIds.has(task.id));
+}
+
+function selectTasksWithinLimits(
+  plannedTasks: readonly ResearchTask[],
+  taskLimit: number,
   remainingBudgetUnits: number
 ): ResearchTask[] {
   const tasks: ResearchTask[] = [];
@@ -791,6 +852,15 @@ function selectExecutableTasks(
   }
 
   return tasks;
+}
+
+function isMandatoryPeerMarketPositionTask(
+  task: ResearchTask
+): boolean {
+  return (
+    task.missingInformationId ===
+    mandatoryPeerMarketPositionGapId
+  );
 }
 
 function validateConnectorResult(
@@ -813,9 +883,33 @@ function validateConnectorResult(
   }
 
   const source = acquiredSourceSchema.parse(rawResult.source);
-  const sourceRecords = z
+  const parsedSourceRecords = z
     .array(evidenceBundleSourceRecordSchema)
     .parse(rawResult.sourceRecords);
+  const researchIntent = researchIntentForTask(task);
+
+  if (
+    researchIntent !== "target-gap" &&
+    parsedSourceRecords.some((record) =>
+      record.observedFacts.some(
+        (fact) => fact.subjectRole === "target"
+      )
+    )
+  ) {
+    throw new ResearchIntegrityError(
+      `Research task ${task.id} declared ${researchIntent} but returned target-scoped facts`
+    );
+  }
+
+  const sourceRecords = parsedSourceRecords.map((record) =>
+    evidenceBundleSourceRecordSchema.parse({
+      ...record,
+      observedFacts: record.observedFacts.map((fact) => ({
+        ...fact,
+        researchIntent
+      }))
+    })
+  );
 
   if (source.connectorId !== connector.id) {
     throw new ResearchIntegrityError(

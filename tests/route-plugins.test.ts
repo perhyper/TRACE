@@ -7,6 +7,7 @@ import type {
 } from "../src/providers/evidence-bundle.js";
 import {
   evidenceBundleSchema,
+  evidenceIdForSourceUrl,
   normalizeEvidenceBundle
 } from "../src/providers/evidence-bundle.js";
 import { runTraceAnalyzer } from "../src/runtime/analyzer.js";
@@ -187,6 +188,150 @@ describe("route valuation plugin registry", () => {
       }
     });
   });
+
+  it("does not let broad peer-research multiples replace a valuation-calibration multiple", () => {
+    const result = valueWithRoutePlugin(
+      ledger([
+        record("saas-target-inputs", [
+          numericFact(
+            "saas-arr",
+            "Annual recurring revenue ARR",
+            100,
+            "USD millions"
+          ),
+          numericFact(
+            "saas-growth",
+            "ARR year-over-year growth rate",
+            25,
+            "percent"
+          )
+        ]),
+        record(
+          "valuation-calibration-multiple",
+          [
+            {
+              ...numericFact(
+                "valuation-calibration-multiple-value",
+                "Comparable SaaS EV/revenue multiple",
+                8,
+                "x"
+              ),
+              metric: "ev-revenue-multiple",
+              subjectRole: "market",
+              researchIntent: "target-gap"
+            }
+          ],
+          {
+            sourceClass: "market-data"
+          }
+        ),
+        record(
+          "broad-peer-position-multiple",
+          [
+            {
+              ...numericFact(
+                "broad-peer-position-multiple-value",
+                "A broad public SaaS peer set traded at a 20x EV/revenue multiple.",
+                20,
+                "x",
+                { instantDate: "2026-03-20" }
+              ),
+              metric: "ev-revenue-multiple",
+              subjectRole: "market",
+              researchIntent: "peer-market-position"
+            }
+          ],
+          {
+            sourceClass: "market-data"
+          }
+        ),
+        record(
+          "broad-cohort-multiple",
+          [
+            {
+              ...numericFact(
+                "broad-cohort-multiple-value",
+                "A broad private-company cohort reported a 30x EV/revenue multiple.",
+                30,
+                "x",
+                { instantDate: "2026-03-20" }
+              ),
+              metric: "ev-revenue-multiple",
+              subjectRole: "peer",
+              researchIntent: "peer-cohort"
+            }
+          ],
+          {
+            sourceClass: "market-data"
+          }
+        )
+      ]),
+      "software-saas"
+    );
+
+    expectConcludedBase(result, "enterpriseValue", 800);
+
+    if (result.enterpriseValue.status !== "concluded") {
+      throw new Error("Expected a concluded enterprise value");
+    }
+
+    expect(result.enterpriseValue.basis.evidenceIds).not.toContain(
+      evidenceIdForSourceUrl(
+        "https://evidence.example/broad-peer-position-multiple"
+      )
+    );
+    expect(result.enterpriseValue.basis.evidenceIds).not.toContain(
+      evidenceIdForSourceUrl(
+        "https://evidence.example/broad-cohort-multiple"
+      )
+    );
+  });
+
+  it.each(["target", "market"] as const)(
+    "preserves a legitimate %s-role target-gap multiple",
+    (subjectRole) => {
+      const result = valueWithRoutePlugin(
+        ledger([
+          record("saas-target-inputs", [
+            numericFact(
+              "saas-arr",
+              "Annual recurring revenue ARR",
+              100,
+              "USD millions"
+            ),
+            numericFact(
+              "saas-growth",
+              "ARR year-over-year growth rate",
+              25,
+              "percent"
+            )
+          ]),
+          record(
+            `legitimate-${subjectRole}-multiple`,
+            [
+              {
+                ...numericFact(
+                  `legitimate-${subjectRole}-multiple-value`,
+                  "Evidence-backed SaaS EV/revenue multiple",
+                  8,
+                  "x"
+                ),
+                metric: "ev-revenue-multiple",
+                subjectRole,
+                researchIntent: "target-gap"
+              }
+            ],
+            {
+              sourceClass: "market-data"
+            }
+          )
+        ]),
+        "software-saas"
+      );
+
+      expectConcludedBase(result, "enterpriseValue", 800);
+    }
+  );
 
   it("uses the latest cutoff-eligible fact period instead of fact-id order", () => {
     const result = valueWithRoutePlugin(

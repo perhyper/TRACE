@@ -76,7 +76,13 @@ export const braveWebSearchQuerySchema = z
   .object({
     kind: z.literal("autonomous-web-search"),
     provider: z.literal("brave"),
-    intent: z.enum(["target-gap", "peer-cohort"]).default("target-gap"),
+    intent: z
+      .enum([
+        "target-gap",
+        "peer-cohort",
+        "peer-market-position"
+      ])
+      .default("target-gap"),
     subjectRole: z.enum(["target", "market"]).default("target"),
     query: boundedSearchQuerySchema,
     stage: autonomousWebStageSchema,
@@ -154,8 +160,12 @@ export function planAutonomousWebTasks(
     const parsedQuery = braveWebSearchQuerySchema.parse({
       kind: "autonomous-web-search",
       provider: config.provider,
-      intent: isCohortGap(gap) ? "peer-cohort" : "target-gap",
-      subjectRole: isCohortGap(gap) ? "market" : "target",
+      intent: isPeerMarketPositionGap(gap)
+        ? "peer-market-position"
+        : isCohortGap(gap)
+          ? "peer-cohort"
+          : "target-gap",
+      subjectRole: isMarketRoleGap(gap) ? "market" : "target",
       query: queryText,
       stage,
       maxResults: config.maxResultsPerQuery,
@@ -274,6 +284,83 @@ function selectWebLineageCohort(
   maximumTasksThisRound: number
 ): ResearchTask[] {
   const ordered = [...candidates].sort(compareWebTaskCandidates);
+  const mandatoryPeer = ordered.find(
+    (candidate) =>
+      !candidate.isContinuation &&
+      candidate.task.missingInformationId ===
+        "missing-peer-market-position"
+  );
+  const highestPriorityTarget = ordered.find(
+    (candidate) =>
+      candidate.task.missingInformationId !==
+        "missing-peer-market-position"
+  );
+  const canScheduleMandatoryPair =
+    mandatoryPeer !== undefined &&
+    highestPriorityTarget !== undefined &&
+    maximumTasksThisRound >= 2 &&
+    mandatoryPeer.task.budgetCost +
+      highestPriorityTarget.task.budgetCost <=
+      context.remainingBudgetUnits &&
+    context.remainingTaskSlots >= 2;
+
+  if (canScheduleMandatoryPair) {
+    const pairedCandidates = [
+      mandatoryPeer,
+      highestPriorityTarget
+    ];
+
+    if (
+      (context.remainingRounds ?? 1) <= 1 &&
+      maximumTasksThisRound > pairedCandidates.length
+    ) {
+      let immediateBudgetUnits = pairedCandidates.reduce(
+        (sum, candidate) => sum + candidate.task.budgetCost,
+        0
+      );
+
+      for (const candidate of ordered) {
+        if (
+          pairedCandidates.includes(candidate) ||
+          pairedCandidates.length >= maximumTasksThisRound
+        ) {
+          continue;
+        }
+
+        if (
+          immediateBudgetUnits + candidate.task.budgetCost >
+            context.remainingBudgetUnits ||
+          pairedCandidates.length >= context.remainingTaskSlots
+        ) {
+          continue;
+        }
+
+        pairedCandidates.push(candidate);
+        immediateBudgetUnits += candidate.task.budgetCost;
+      }
+    }
+
+    return pairedCandidates
+      .map((candidate) => candidate.task)
+      .sort(compareTasks);
+  }
+
+  if (
+    mandatoryPeer !== undefined &&
+    highestPriorityTarget !== undefined &&
+    mandatoryPeer.task.budgetCost <=
+      context.remainingBudgetUnits &&
+    context.remainingTaskSlots > 0
+  ) {
+    /*
+     * If the remaining global task or query budget cannot fit both lineages,
+     * spend the reachable slot on the still-unattempted mandatory peer task.
+     * Waiting for the final round is unsafe because a global task limit can
+     * terminate the loop immediately after a higher-priority target task.
+     */
+    return [mandatoryPeer.task];
+  }
+
   const selected: WebTaskCandidate[] = [];
   let reservedBudgetUnits = 0;
   let reservedTaskSlots = 0;
@@ -444,6 +531,15 @@ function buildStageQuery(
   const route = queryProfile(gap, context);
   const gapKeywords = queryTermsForGap(gap);
 
+  if (isPeerMarketPositionGap(gap)) {
+    return buildPeerMarketPositionStageQuery(
+      stage,
+      route,
+      targetIndustryTerms(context),
+      context.ledger.measurementDate.slice(0, 4)
+    );
+  }
+
   if (isCohortGap(gap)) {
     return buildCohortStageQuery(
       stage,
@@ -484,6 +580,135 @@ function buildStageQuery(
       ]);
   }
 }
+
+function buildPeerMarketPositionStageQuery(
+  stage: AutonomousWebStage,
+  route: RouteProfile,
+  industryTerms: readonly string[],
+  measurementYear: string
+): string {
+  switch (stage) {
+    case "initial":
+      return boundedQuery([
+        ...route.initialTerms,
+        ...industryTerms,
+        measurementYear,
+        "public company comparables",
+        "operating growth",
+        "revenue growth",
+        "trading multiples",
+        "EV revenue",
+        "EV EBITDA"
+      ]);
+    case "recovery-1":
+      return boundedQuery([
+        ...route.initialTerms,
+        ...route.recoveryTerms,
+        ...industryTerms,
+        measurementYear,
+        "M&A",
+        "precedent transactions",
+        "transaction multiples",
+        "private financing",
+        "valuation"
+      ]);
+    case "recovery-2":
+      return boundedQuery([
+        ...route.initialTerms,
+        ...route.expansionTerms,
+        ...industryTerms,
+        measurementYear,
+        "industry aggregate",
+        "growth benchmark",
+        "median valuation multiples",
+        "public data"
+      ]);
+  }
+}
+
+function targetIndustryTerms(
+  context: ResearchPlanContext
+): string[] {
+  const identityTokens = new Set(
+    [
+      context.ledger.target.legalName,
+      ...(context.ledger.target.aliases ?? [])
+    ]
+      .flatMap(tokenizeQueryText)
+  );
+  const selected: string[] = [];
+
+  for (const record of [...context.ledger.evidence].sort(
+    (left, right) => compareStrings(left.id, right.id)
+  )) {
+    for (const fact of [...record.observedFacts].sort(
+      (left, right) => compareStrings(left.id, right.id)
+    )) {
+      if (
+        fact.subjectRole !== undefined &&
+        fact.subjectRole !== "target"
+      ) {
+        continue;
+      }
+
+      for (const token of tokenizeQueryText(fact.statement)) {
+        if (
+          token.length < 4 ||
+          identityTokens.has(token) ||
+          peerIndustryStopWords.has(token) ||
+          selected.includes(token)
+        ) {
+          continue;
+        }
+
+        selected.push(token);
+
+        if (selected.length >= 4) {
+          return selected;
+        }
+      }
+    }
+  }
+
+  return selected;
+}
+
+function tokenizeQueryText(value: string): string[] {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .match(/[\p{L}][\p{L}\p{N}-]*/gu) ?? [];
+}
+
+const peerIndustryStopWords = new Set([
+  "annual",
+  "billion",
+  "business",
+  "company",
+  "completed",
+  "customer",
+  "customers",
+  "evidence",
+  "growth",
+  "market",
+  "metric",
+  "metrics",
+  "million",
+  "operating",
+  "percent",
+  "private",
+  "product",
+  "provides",
+  "reported",
+  "revenue",
+  "saas",
+  "series",
+  "software",
+  "subscription",
+  "target",
+  "transaction",
+  "valuation"
+]);
 
 function buildCohortStageQuery(
   stage: AutonomousWebStage,
@@ -535,7 +760,7 @@ function queryProfile(
   gap: MissingInformation,
   context: ResearchPlanContext
 ): RouteProfile {
-  if (isCohortGap(gap)) {
+  if (isMarketRoleGap(gap)) {
     return routeProfile(
       inferResearchRouteHint(context.ledger) ?? "neutral"
     );
@@ -637,6 +862,14 @@ function isGenericResearchGap(gap: MissingInformation): boolean {
 
 function isCohortGap(gap: MissingInformation): boolean {
   return gap.id === "missing-peer-cohort-prior";
+}
+
+function isPeerMarketPositionGap(gap: MissingInformation): boolean {
+  return gap.id === "missing-peer-market-position";
+}
+
+function isMarketRoleGap(gap: MissingInformation): boolean {
+  return isCohortGap(gap) || isPeerMarketPositionGap(gap);
 }
 
 function queryTermsForGap(gap: MissingInformation): string[] {
@@ -843,6 +1076,10 @@ function webQueryText(task: ResearchTask): string | undefined {
 function priorityForGap(gap: MissingInformation): number {
   if (gap.requiredFor.includes("entity-resolution")) {
     return 100;
+  }
+
+  if (isPeerMarketPositionGap(gap)) {
+    return 69;
   }
 
   if (isCohortGap(gap)) {

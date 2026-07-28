@@ -6,8 +6,9 @@
 - Decision mode: valuation-review
 - Sufficiency: sufficient (1)
 - Route: financial-services
-- Review: passed
-- Run ID: run-2aae4f2c21048a7b
+- Peer market position: insufficient (0 sources; 0 bases)
+- Review: warnings
+- Run ID: run-1d6eadc23582d724
 
 ## Evidence Ledger
 | Evidence ID | Source class | Published | Retrieved | Source | Excerpt |
@@ -39,8 +40,9 @@
 - Transaction terms, share rights, preferences, dilution, discounts, transaction volume, and cap-table data were not disclosed. value=not disclosed; period=instant 2025-11-24; epistemic=inferred [ev-6b6628513a49]
 
 ## Inferences
-- Enterprise Value abstained: The observed transaction headline is not an enterprise-value conclusion because operating valuation inputs and bridge evidence are unavailable. [ev-6b6628513a49]
+- Enterprise Value abstained: TRACE does not use a generic enterprise-value multiple for a deposit-led financial-services route.
 - Headline Valuation concluded at low USD 60 billions; base USD 75 billions; high USD 90 billions using recent-secondary-calibration [ev-6b6628513a49]
+- Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources.
 - Security-Level Fair Value abstained: TRACE abstains from security-level fair value because share rights, preferences, dilution, and cap-table data are not sufficiently available. [ev-0f93378b5977, ev-6b6628513a49, ev-86e40ac15712]
 - Selected route financial-services: Audited or regulator-linked statements provide financial-asset, liability, or balance-sheet facts. [ev-86e40ac15712]
 - Selected route financial-services: Evidence describes banking or financial-technology products such as partner-bank services, payments, lending, or electronic money. [ev-86e40ac15712]
@@ -48,7 +50,7 @@
 - Selected route financial-services: Operating facts such as revenue, profit or loss, customers or active members, deposits, assets, and purchase or payment volume require financial-services interpretation. [ev-6b6628513a49, ev-86e40ac15712]
 - Selected route financial-services: Transaction evidence is treated as a route context and not as an enterprise-value or security-level conclusion. [ev-6b6628513a49]
 - Sufficiency is sufficient with score 1: Evidence coverage is sufficient for route selection before valuation.
-- Total Equity Value abstained: The observed transaction headline is not a total-equity-value conclusion because capitalization and equity bridge evidence are unavailable. [ev-6b6628513a49]
+- Total Equity Value abstained: TRACE cannot apply a financial-services equity method without compatible book-value or earnings inputs and a cited peer multiple.
 
 ## Valuation
 ### Headline Valuation
@@ -79,23 +81,23 @@
 
 ### Enterprise Value
 - Status: abstained
-- Reason: headline-reference-not-enterprise-value
-- Explanation: The observed transaction headline is not an enterprise-value conclusion because operating valuation inputs and bridge evidence are unavailable.
-- Evidence: ev-6b6628513a49
+- Reason: financial-services-enterprise-value-not-primary
+- Explanation: TRACE does not use a generic enterprise-value multiple for a deposit-led financial-services route.
+- Evidence: None
 - Missing information:
 | ID | Topic | Required for | Consequence |
 | --- | --- | --- | --- |
-| missing-enterprise-value-support | Enterprise-value support | enterprise-value | TRACE must keep the headline calibration separate from enterprise value. |
+| missing-financial-services-enterprise-value-method | Financial-services enterprise-value method | enterprise-value | TRACE keeps enterprise value abstained. |
 
 ### Total Equity Value
 - Status: abstained
-- Reason: headline-reference-not-total-equity-value
-- Explanation: The observed transaction headline is not a total-equity-value conclusion because capitalization and equity bridge evidence are unavailable.
-- Evidence: ev-6b6628513a49
+- Reason: financial-services-missing-equity-multiple-inputs
+- Explanation: TRACE cannot apply a financial-services equity method without compatible book-value or earnings inputs and a cited peer multiple.
+- Evidence: None
 - Missing information:
 | ID | Topic | Required for | Consequence |
 | --- | --- | --- | --- |
-| missing-total-equity-capitalization | Total equity capitalization | total-equity-value, security-level-fair-value | TRACE must keep the headline calibration separate from total equity value. |
+| missing-financial-services-equity-multiple-inputs | Financial-services equity-multiple inputs | total-equity-value | TRACE abstains from total equity value. |
 
 ### Security-Level Fair Value
 - Status: abstained
@@ -110,20 +112,30 @@
 | missing-share-preferences | Share preferences | security-level-fair-value | TRACE cannot determine whether the security participates equally in the headline value. |
 | missing-share-rights | Share rights | security-level-fair-value | TRACE cannot assign the headline reference to a specific share class. |
 
+## Peer Market Position
+- Status: insufficient
+- Working route: financial-services
+- Independent sources: 0 / 3
+- Comparison bases: 0 / 2 required
+- Covered bases: None
+- Rationale: Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources.
+- Compatible metric ranges: None.
+
 ## Limitations
 - Cap-table data is not disclosed.
 - Cap-table evidence is unavailable in the evidence ledger.
 - Dilution evidence is unavailable in the evidence ledger.
 - Dilution is not disclosed.
 - Merged 2 evidence records that cite the same originating source.
+- Peer market-position coverage is insufficient; the target valuation remains available, but compatible market placement is not independently triangulated.
 - Share preferences are not disclosed.
 - Share preferences are unavailable in the evidence ledger.
 - Share rights are not disclosed.
 - Share rights are unavailable in the evidence ledger.
 - TRACE abstains from security-level fair value because share rights, preferences, dilution, and cap-table data are not sufficiently available.
+- TRACE cannot apply a financial-services equity method without compatible book-value or earnings inputs and a cited peer multiple.
+- TRACE does not use a generic enterprise-value multiple for a deposit-led financial-services route.
 - TRACE output is decision support, not an appraisal, investment recommendation, benchmark-superiority claim, or contest-compliance claim; official contest rules are not supplied.
-- The observed transaction headline is not a total-equity-value conclusion because capitalization and equity bridge evidence are unavailable.
-- The observed transaction headline is not an enterprise-value conclusion because operating valuation inputs and bridge evidence are unavailable.
 - Transaction discounts are not disclosed.
 - Transaction terms are not disclosed.
 - Transaction volume is not disclosed.
@@ -140,22 +152,24 @@
 | --- | --- | --- | --- |
 | missing-cap-table | Cap table | total-equity-value, security-level-fair-value | TRACE cannot allocate value across securities or holders. |
 | missing-dilution | Dilution | total-equity-value, security-level-fair-value | TRACE cannot convert company-level headline value into per-security fair value. |
-| missing-enterprise-value-support | Enterprise-value support | enterprise-value | TRACE must keep the headline calibration separate from enterprise value. |
+| missing-financial-services-enterprise-value-method | Financial-services enterprise-value method | enterprise-value | TRACE keeps enterprise value abstained. |
+| missing-financial-services-equity-multiple-inputs | Financial-services equity-multiple inputs | total-equity-value | TRACE abstains from total equity value. |
+| missing-peer-market-position | Peer and market-position context | review, report | TRACE can still issue the target valuation, but it cannot independently place compatible target metrics below, within, or above an adequately triangulated peer range. |
 | missing-share-preferences | Share preferences | security-level-fair-value | TRACE cannot determine whether the security participates equally in the headline value. |
 | missing-share-rights | Share rights | security-level-fair-value | TRACE cannot assign the headline reference to a specific share class. |
-| missing-total-equity-capitalization | Total equity capitalization | total-equity-value, security-level-fair-value | TRACE must keep the headline calibration separate from total equity value. |
 
 ## Next Diligence Questions
 - What evidence resolves Cap table for total-equity-value, security-level-fair-value?
 - What evidence resolves Dilution for total-equity-value, security-level-fair-value?
-- What evidence resolves Enterprise-value support for enterprise-value?
+- What evidence resolves Financial-services enterprise-value method for enterprise-value?
+- What evidence resolves Financial-services equity-multiple inputs for total-equity-value?
+- What evidence resolves Peer and market-position context for review, report?
 - What evidence resolves Share preferences for security-level-fair-value?
 - What evidence resolves Share rights for security-level-fair-value?
-- What evidence resolves Total equity capitalization for total-equity-value, security-level-fair-value?
 
 ## Reviewer Findings
-- Reviewer version: trace-reviewer.v1
-- Status: passed
+- Reviewer version: trace-reviewer.v2
+- Status: warnings
 
 | ID | Severity | Category | Evidence | Message |
 | --- | --- | --- | --- | --- |
@@ -165,17 +179,18 @@
 | review-cutoff-compliance | pass | cutoff | ev-0f93378b5977, ev-6b6628513a49, ev-86e40ac15712 | Included evidence satisfies the measurement-date publication cutoff. |
 | review-entity-certainty | pass | entity | ev-6b6628513a49, ev-86e40ac15712 | Target identity is resolved and supported by included evidence. |
 | review-evidence-coverage | pass | evidence | ev-0f93378b5977, ev-6b6628513a49, ev-86e40ac15712 | Evidence coverage satisfies the sufficiency gate for route selection. |
+| review-peer-market-position | warning | evidence | None | Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources. The target answer remains available, but its market position is not independently triangulated. |
 | review-route-appropriateness | pass | route | ev-0f93378b5977, ev-6b6628513a49, ev-86e40ac15712 | Route selection is consistent with sufficiency status: financial-services. |
 | review-valuation-field-separation | pass | valuation-separation | ev-0f93378b5977, ev-6b6628513a49, ev-86e40ac15712 | Headline valuation, enterprise value, total equity value, and security-level fair value remain separate fields. |
 
 ## Run Metadata
-- Run ID: run-2aae4f2c21048a7b
+- Run ID: run-1d6eadc23582d724
 - Runtime version: 0.1.0
 - Command: trace analyze --input fixtures/evidence/revolut-2025-evidence-bundle.json --out eval/revolut-first-slice
 - Measurement date: 2026-03-24
-- Started at: 2026-07-26T13:28:50.677Z
-- Completed at: 2026-07-26T13:28:50.690Z
-- Duration ms: 13
+- Started at: 2026-07-28T16:21:00.509Z
+- Completed at: 2026-07-28T16:21:00.528Z
+- Duration ms: 19
 - Input path: fixtures/evidence/revolut-2025-evidence-bundle.json
 - Output directory: eval/revolut-first-slice
 - Warnings:

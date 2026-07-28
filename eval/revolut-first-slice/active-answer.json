@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "trace.answer.v2",
+  "policyVersion": "trace-active-answer-policy-2026-07-29-v2",
+  "company": {
+    "legalName": "Revolut Group Holdings Ltd",
+    "jurisdiction": "GB",
+    "identifiers": [
+      {
+        "scheme": "company-number",
+        "value": "GB-12743269",
+        "jurisdiction": "GB"
+      }
+    ],
+    "aliases": [
+      "Revolut"
+    ],
+    "identityConfidence": "resolved"
+  },
+  "measurementDate": "2026-03-24",
+  "status": "answered",
+  "mode": "supported",
+  "route": {
+    "route": "financial-services",
+    "basis": "verified",
+    "rationale": "Evidence shows bank-like or deposit-led balance-sheet items. Evidence describes banking or financial-technology products such as partner-bank services, payments, lending, or electronic money. Audited or regulator-linked statements provide financial-asset, liability, or balance-sheet facts. Operating facts such as revenue, profit or loss, customers or active members, deposits, assets, and purchase or payment volume require financial-services interpretation. Transaction evidence is treated as a route context and not as an enterprise-value or security-level conclusion.",
+    "evidenceIds": [
+      "ev-6b6628513a49",
+      "ev-86e40ac15712"
+    ]
+  },
+  "peerMarketPosition": {
+    "status": "insufficient",
+    "route": "financial-services",
+    "sourceCount": 0,
+    "basisCount": 0,
+    "coveredBases": [],
+    "missingBases": [
+      "operating-performance",
+      "valuation-transaction",
+      "market-multiple"
+    ],
+    "evidenceIds": [],
+    "observations": [],
+    "metricAssessments": [],
+    "rationale": "Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources."
+  },
+  "conclusions": [
+    {
+      "support": "verified-range",
+      "field": "headline-valuation",
+      "statement": "Headline Valuation working range: low USD 60 billions; base USD 75 billions; high USD 90 billions using recent-secondary-calibration.",
+      "range": {
+        "low": {
+          "amount": 60,
+          "currency": "USD",
+          "scale": "billions"
+        },
+        "base": {
+          "amount": 75,
+          "currency": "USD",
+          "scale": "billions"
+        },
+        "high": {
+          "amount": 90,
+          "currency": "USD",
+          "scale": "billions"
+        }
+      },
+      "method": "recent-secondary-calibration",
+      "evidenceIds": [
+        "ev-6b6628513a49"
+      ],
+      "sourceReferences": [],
+      "assumptions": [
+        "Source class company-primary is treated as an observed transaction reference, not independent fair-value proof.",
+        "The base case equals the observed headline transaction value after deterministic currency normalization.",
+        "The disclosed USD headline valuation is retained in USD with no currency conversion.",
+        "The headline transaction reference is not copied into enterprise value, total equity value, or security-level fair value.",
+        "The selected transaction date is 2025-11-24.",
+        "Uncertainty is widened because share rights, preferences, dilution, or cap-table data are unavailable.",
+        "Uncertainty is widened because the transaction is secondary."
+      ],
+      "limitations": [
+        "Cap-table data is not disclosed.",
+        "Cap-table evidence is unavailable in the evidence ledger.",
+        "Dilution evidence is unavailable in the evidence ledger.",
+        "Dilution is not disclosed.",
+        "Share preferences are not disclosed.",
+        "Share preferences are unavailable in the evidence ledger.",
+        "Share rights are not disclosed.",
+        "Share rights are unavailable in the evidence ledger.",
+        "Transaction discounts are not disclosed.",
+        "Transaction terms are not disclosed.",
+        "Transaction volume is not disclosed."
+      ]
+    },
+    {
+      "support": "qualitative",
+      "field": "enterprise-value",
+      "statement": "Working answer: apply book equity × P/B or attributable income × P/E (an enterprise-value multiple is not the primary method) only after the named target metric and a compatible market input are available. The unresolved inputs are: Financial-services enterprise-value method.",
+      "evidenceIds": [],
+      "sourceReferences": [],
+      "assumptions": [
+        "The working method is stated without inserting an unsupported numeric input."
+      ],
+      "limitations": [
+        "TRACE does not use a generic enterprise-value multiple for a deposit-led financial-services route.",
+        "TRACE keeps enterprise value abstained."
+      ]
+    },
+    {
+      "support": "qualitative",
+      "field": "total-equity-value",
+      "statement": "Working answer: bridge a route-appropriate enterprise or equity-method value with compatible target cash and debt; do not copy the headline financing value. The unresolved inputs are: Financial-services equity-multiple inputs.",
+      "evidenceIds": [],
+      "sourceReferences": [],
+      "assumptions": [
+        "The working method is stated without inserting an unsupported numeric input."
+      ],
+      "limitations": [
+        "TRACE abstains from total equity value.",
+        "TRACE cannot apply a financial-services equity method without compatible book-value or earnings inputs and a cited peer multiple."
+      ]
+    },
+    {
+      "support": "qualitative",
+      "field": "security-level-fair-value",
+      "statement": "Working answer: allocate total equity value only after share rights, preferences, dilution, and the fully diluted cap table are represented; until then the directional conclusion is that security-level value may differ materially from the company headline. The unresolved inputs are: Cap table, Dilution, Share preferences, Share rights.",
+      "evidenceIds": [
+        "ev-0f93378b5977",
+        "ev-6b6628513a49",
+        "ev-86e40ac15712"
+      ],
+      "sourceReferences": [],
+      "assumptions": [
+        "The working method is stated without inserting an unsupported numeric input."
+      ],
+      "limitations": [
+        "TRACE abstains from security-level fair value because share rights, preferences, dilution, and cap-table data are not sufficiently available.",
+        "TRACE cannot allocate value across securities or holders.",
+        "TRACE cannot assign the headline reference to a specific share class.",
+        "TRACE cannot convert company-level headline value into per-security fair value.",
+        "TRACE cannot determine whether the security participates equally in the headline value."
+      ]
+    }
+  ],
+  "confidence": {
+    "level": "medium",
+    "evidenceCoverageScore": 1,
+    "rationale": [
+      "At least one numeric range passed the applicable structural checks.",
+      "No cohort-prior penalty is applied.",
+      "Strict evidence sufficiency score is 1; it is coverage, not a probability that the answer is correct.",
+      "The active projection retains deterministic review warnings."
+    ]
+  },
+  "assumptions": [
+    "Source class company-primary is treated as an observed transaction reference, not independent fair-value proof.",
+    "The base case equals the observed headline transaction value after deterministic currency normalization.",
+    "The disclosed USD headline valuation is retained in USD with no currency conversion.",
+    "The headline transaction reference is not copied into enterprise value, total equity value, or security-level fair value.",
+    "The selected transaction date is 2025-11-24.",
+    "The strict sufficiency gate selected the working route.",
+    "The working method is stated without inserting an unsupported numeric input.",
+    "Uncertainty is widened because share rights, preferences, dilution, or cap-table data are unavailable.",
+    "Uncertainty is widened because the transaction is secondary.",
+    "Validation failures are disclosed as confidence and usability limits rather than converted into a refusal."
+  ],
+  "unresolvedValidationWarnings": [
+    {
+      "stage": "strict-runtime",
+      "findingId": "review-peer-market-position",
+      "severity": "warning",
+      "category": "evidence",
+      "message": "Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources. The target answer remains available, but its market position is not independently triangulated.",
+      "evidenceIds": [],
+      "missingInformation": [
+        {
+          "id": "missing-peer-market-position",
+          "topic": "Peer and market-position context",
+          "description": "Retrieve 3 more independent cutoff-eligible source(s) and cover 2 more comparison basis(es). Currently covered: none. Search public-company operating growth and trading multiples, M&A or private-financing precedents, then industry aggregates.",
+          "consequence": "TRACE can still issue the target valuation, but it cannot independently place compatible target metrics below, within, or above an adequately triangulated peer range.",
+          "requiredFor": [
+            "review",
+            "report"
+          ]
+        }
+      ]
+    }
+  ],
+  "missingInformation": [
+    {
+      "id": "missing-cap-table",
+      "topic": "Cap table",
+      "description": "The evidence ledger does not disclose capitalization table data.",
+      "consequence": "TRACE cannot allocate value across securities or holders.",
+      "requiredFor": [
+        "total-equity-value",
+        "security-level-fair-value"
+      ]
+    },
+    {
+      "id": "missing-dilution",
+      "topic": "Dilution",
+      "description": "The evidence ledger does not disclose fully diluted shares, options, warrants, or convertibles.",
+      "consequence": "TRACE cannot convert company-level headline value into per-security fair value.",
+      "requiredFor": [
+        "total-equity-value",
+        "security-level-fair-value"
+      ]
+    },
+    {
+      "id": "missing-financial-services-enterprise-value-method",
+      "topic": "Financial-services enterprise-value method",
+      "description": "Deposits and financial liabilities make generic enterprise value non-comparable; an explicitly supported institution-specific EV method would be required.",
+      "consequence": "TRACE keeps enterprise value abstained.",
+      "requiredFor": [
+        "enterprise-value"
+      ]
+    },
+    {
+      "id": "missing-financial-services-equity-multiple-inputs",
+      "topic": "Financial-services equity-multiple inputs",
+      "description": "Provide tangible or total book equity with P/TBV or P/B, or attributable net income with P/E.",
+      "consequence": "TRACE abstains from total equity value.",
+      "requiredFor": [
+        "total-equity-value"
+      ]
+    },
+    {
+      "id": "missing-peer-market-position",
+      "topic": "Peer and market-position context",
+      "description": "Retrieve 3 more independent cutoff-eligible source(s) and cover 2 more comparison basis(es). Currently covered: none. Search public-company operating growth and trading multiples, M&A or private-financing precedents, then industry aggregates.",
+      "consequence": "TRACE can still issue the target valuation, but it cannot independently place compatible target metrics below, within, or above an adequately triangulated peer range.",
+      "requiredFor": [
+        "review",
+        "report"
+      ]
+    },
+    {
+      "id": "missing-share-preferences",
+      "topic": "Share preferences",
+      "description": "The evidence ledger does not disclose liquidation or economic preferences.",
+      "consequence": "TRACE cannot determine whether the security participates equally in the headline value.",
+      "requiredFor": [
+        "security-level-fair-value"
+      ]
+    },
+    {
+      "id": "missing-share-rights",
+      "topic": "Share rights",
+      "description": "The evidence ledger does not disclose rights attached to the specific security.",
+      "consequence": "TRACE cannot assign the headline reference to a specific share class.",
+      "requiredFor": [
+        "security-level-fair-value"
+      ]
+    }
+  ]
+}

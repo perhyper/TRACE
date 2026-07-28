@@ -103,10 +103,10 @@ describe("autonomous natural-language web research", () => {
         },
         policy: {
           maxRounds: 1,
-          maxTasks: 1,
-          maxTasksPerRound: 1,
-          maxBudgetUnits: 4,
-          maxDocuments: 1,
+          maxTasks: 2,
+          maxTasksPerRound: 2,
+          maxBudgetUnits: 8,
+          maxDocuments: 2,
           maxEvidenceRecords: 100
         }
       },
@@ -115,14 +115,36 @@ describe("autonomous natural-language web research", () => {
           BRAVE_SEARCH_API_KEY: "test-secret"
         },
         autonomousWebOptions: {
-          search: () => {
+          search: (options) => {
             searchCalls += 1;
+            const isTargetQuery =
+              options.query.includes("Example Cloud");
 
-            return Promise.resolve(discovery);
+            return Promise.resolve({
+              ...discovery,
+              query: options.query,
+              results: [
+                {
+                  rank: 1,
+                  title: isTargetQuery
+                    ? "Example Cloud product overview"
+                    : "Public SaaS peer operating results",
+                  url: isTargetQuery
+                    ? "https://research.example/example-cloud-product"
+                    : "https://research.example/public-saas-peer",
+                  discoverySnippet:
+                    "DISCOVERY_SNIPPET_ONLY is never admitted as evidence."
+                }
+              ]
+            });
           },
           document: {
-            acquire: (inputUrl) =>
-              Promise.resolve({
+            acquire: (inputUrl) => {
+              const isPeerSource =
+                String(inputUrl) ===
+                "https://research.example/public-saas-peer";
+
+              return Promise.resolve({
                 sourceUrl: String(inputUrl),
                 finalUrl: String(inputUrl),
                 retrievedAt: "2026-07-30T12:00:00Z",
@@ -131,13 +153,17 @@ describe("autonomous natural-language web research", () => {
                 documentHash: {
                   algorithm: "sha256",
                   value:
-                    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    isPeerSource
+                      ? "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                      : "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
                   contentType: "text/plain",
                   byteLength: 170
                 },
                 titleCandidates: [
                   {
-                    value: "Example Cloud product overview",
+                    value: isPeerSource
+                      ? "Public SaaS peer operating results"
+                      : "Example Cloud product overview",
                     source: "document"
                   }
                 ],
@@ -148,11 +174,14 @@ describe("autonomous natural-language web research", () => {
                   }
                 ],
                 normalizedText:
-                  "Example Cloud Ltd operates subscription SaaS collaboration software. " +
-                  "Example Cloud Ltd sells paid cloud plans to product teams.",
+                  isPeerSource
+                    ? "Public SaaS Peer plc reported year-over-year revenue growth of 30 percent."
+                    : "Example Cloud Ltd operates subscription SaaS collaboration software. " +
+                      "Example Cloud Ltd sells paid cloud plans to product teams.",
                 pageCount: 1,
                 tableTextCandidates: []
-              })
+              });
+            }
           }
         }
       }
@@ -163,34 +192,39 @@ describe("autonomous natural-language web research", () => {
       connectors: runtime.connectors,
       policy: {
         maxRounds: 1,
-        maxTasks: 1,
-        maxTasksPerRound: 1,
-        maxBudgetUnits: 4,
-        maxDocuments: 1,
+        maxTasks: 2,
+        maxTasksPerRound: 2,
+        maxBudgetUnits: 8,
+        maxDocuments: 2,
         maxEvidenceRecords: 100
       },
       now: () => "2026-07-30T12:00:00Z"
     });
 
-    expect(searchCalls).toBe(1);
+    expect(searchCalls).toBe(2);
     expect(result.initialAnalysis.route.status).toBe("abstained");
     expect(result.finalAnalysis.route).toMatchObject({
       status: "selected",
       selectedRoute: "software-saas"
     });
-    expect(result.research.tasksExecuted).toBe(1);
-    expect(result.research.rounds[0]?.executions[0]?.task).toMatchObject({
+    expect(result.research.tasksExecuted).toBe(2);
+    const targetExecution = result.research.rounds[0]?.executions.find(
+      (execution) =>
+        execution.task.query.kind === "autonomous-web-search" &&
+        execution.task.query.intent === "target-gap"
+    );
+
+    expect(targetExecution?.task).toMatchObject({
       connectorId: "brave-web-search",
       sourceType: "web",
       query: {
         kind: "autonomous-web-search",
+        intent: "target-gap",
         stage: "initial",
         snippetsAreEvidence: false
       }
     });
-    expect(
-      result.research.rounds[0]?.executions[0]?.result
-    ).toMatchObject({
+    expect(targetExecution?.result).toMatchObject({
       status: "acquired",
       attemptedSourceUrls: [
         "https://research.example/example-cloud-product"

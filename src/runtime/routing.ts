@@ -13,6 +13,7 @@ import type {
   SufficiencyCriterion
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
+import { canSupplyTargetAnalysis } from "./fact-scope.js";
 
 export interface RoutingGateResult {
   readonly sufficiency: Sufficiency;
@@ -203,13 +204,14 @@ export function selectAnalysisRoute(ledger: EvidenceLedger): RoutingGateResult {
 export function selectBestEffortAnalysisRoute(
   ledger: EvidenceLedger
 ): Extract<RouteDecision, { status: "selected" }> | undefined {
-  const evidenceIds = sortedEvidenceIds(ledger.evidence);
+  const evidence = targetAnalysisEvidence(ledger.evidence);
+  const evidenceIds = sortedEvidenceIds(evidence);
 
   if (evidenceIds.length === 0) {
     return undefined;
   }
 
-  const signals = buildRouteSignals(ledger.evidence);
+  const signals = buildRouteSignals(evidence);
   const selectedRoute = chooseSelectedRoute(signals);
   const candidates = buildSelectedDecisionCandidates(
     selectedRoute,
@@ -246,7 +248,9 @@ export function selectBestEffortAnalysisRoute(
 export function inferResearchRouteHint(
   ledger: EvidenceLedger
 ): ResearchRouteHint | undefined {
-  const rankedSignals = buildRouteSignals(ledger.evidence)
+  const rankedSignals = buildRouteSignals(
+    targetAnalysisEvidence(ledger.evidence)
+  )
     .filter(
       (signal): signal is RouteSignal & { readonly route: ResearchRouteHint } =>
         isResearchRouteHint(signal.route) &&
@@ -269,16 +273,21 @@ export function inferResearchRouteHint(
 }
 
 export function scoreEvidenceSufficiency(ledger: EvidenceLedger): Sufficiency {
-  const evidenceIds = sortedEvidenceIds(ledger.evidence);
+  const evidence = targetAnalysisEvidence(ledger.evidence);
+  const evidenceIds = sortedEvidenceIds(evidence);
   const entityEvidence = matchTargetIdentityEvidence(ledger);
-  const routeEvidence = matchAnyRouteDefiningEvidence(ledger.evidence);
-  const highAuthorityEvidence = matchBySourceClass(ledger.evidence, highAuthoritySourceClasses);
-  const financialOrOperatingEvidence = matchFinancialOrOperatingEvidence(ledger.evidence);
+  const routeEvidence = matchAnyRouteDefiningEvidence(evidence);
+  const highAuthorityEvidence = matchBySourceClass(
+    evidence,
+    highAuthoritySourceClasses
+  );
+  const financialOrOperatingEvidence =
+    matchFinancialOrOperatingEvidence(evidence);
 
   const criteria = [
     buildEntityCriterion(ledger, entityEvidence),
-    buildEligibleEvidenceCriterion(ledger.evidence),
-    buildSourceQualityCriterion(ledger.evidence, highAuthorityEvidence),
+    buildEligibleEvidenceCriterion(evidence),
+    buildSourceQualityCriterion(evidence, highAuthorityEvidence),
     buildRouteEvidenceCriterion(routeEvidence, evidenceIds),
     buildFinancialOperatingCriterion(financialOrOperatingEvidence, evidenceIds)
   ];
@@ -311,8 +320,9 @@ export function scoreEvidenceSufficiency(ledger: EvidenceLedger): Sufficiency {
 }
 
 function decideRoute(ledger: EvidenceLedger, sufficiency: Sufficiency): RouteDecision {
-  const evidenceIds = sortedEvidenceIds(ledger.evidence);
-  const signals = buildRouteSignals(ledger.evidence);
+  const evidence = targetAnalysisEvidence(ledger.evidence);
+  const evidenceIds = sortedEvidenceIds(evidence);
+  const signals = buildRouteSignals(evidence);
 
   if (sufficiency.status === "insufficient") {
     return buildInsufficientEvidenceDecision(sufficiency, evidenceIds, signals);
@@ -840,7 +850,10 @@ function matchTargetIdentityEvidence(ledger: EvidenceLedger): EvidenceMatch {
   ].map(escapeRegExp);
   const patterns = identityTerms.map((term) => new RegExp(term, "iu"));
 
-  return matchEvidencePatterns(ledger.evidence, patterns);
+  return matchEvidencePatterns(
+    targetAnalysisEvidence(ledger.evidence),
+    patterns
+  );
 }
 
 function matchAnyRouteDefiningEvidence(evidence: readonly EvidenceRecord[]): EvidenceMatch {
@@ -915,10 +928,7 @@ function textMatchesPatterns(text: string, patterns: readonly RegExp[]): boolean
 }
 
 function evidenceText(record: EvidenceRecord): string {
-  const targetFacts = record.observedFacts.filter(
-    (fact) =>
-      fact.subjectRole === undefined || fact.subjectRole === "target"
-  );
+  const targetFacts = record.observedFacts.filter(canSupplyTargetAnalysis);
 
   if (targetFacts.length === 0) {
     return "";
@@ -955,6 +965,14 @@ function evidenceText(record: EvidenceRecord): string {
   ]
     .filter((value): value is string => value !== undefined)
     .join("\n");
+}
+
+function targetAnalysisEvidence(
+  evidence: readonly EvidenceRecord[]
+): EvidenceRecord[] {
+  return evidence.filter((record) =>
+    record.observedFacts.some(canSupplyTargetAnalysis)
+  );
 }
 
 function weightedCriterionScore(

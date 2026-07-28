@@ -10,6 +10,7 @@ import type {
   SourceClass
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
+import { canSupplyTargetAnalysis } from "./fact-scope.js";
 
 type WorkingRoute = ActiveAnswerRoute["route"];
 export type CohortFundingStage =
@@ -441,6 +442,10 @@ function extractRawDynamicMembers(
       if (
         fact.metric !== "company-valuation" ||
         (fact.subjectRole !== "peer" && fact.subjectRole !== "market") ||
+        (
+          fact.researchIntent !== undefined &&
+          fact.researchIntent !== "peer-cohort"
+        ) ||
         !(
           fact.epistemicClass === "observed" ||
           fact.epistemicClass === "extracted" ||
@@ -1030,11 +1035,7 @@ function targetEvidenceText(ledger: EvidenceLedger): string {
   return ledger.evidence
     .flatMap((record) =>
       record.observedFacts
-        .filter(
-          (fact) =>
-            fact.subjectRole === undefined ||
-            fact.subjectRole === "target"
-        )
+        .filter(canSupplyTargetAnalysis)
         .map((fact) => fact.statement)
     )
     .join("\n");

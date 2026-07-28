@@ -202,6 +202,29 @@ describe("recent-secondary valuation calibration", () => {
     expect(valuation.headlineValuation.range.base.amount).toBe(75);
   });
 
+  it("does not use target-labeled peer-research facts as a target transaction", () => {
+    const targetLabeledPeerResearch = scopeFacts(
+      makeSecondaryTransactionRecord(),
+      "target"
+    );
+    const ledger = normalizedLedger([
+      {
+        ...targetLabeledPeerResearch,
+        observedFacts: targetLabeledPeerResearch.observedFacts.map(
+          (fact) => ({
+            ...fact,
+            researchIntent: "peer-market-position" as const
+          })
+        )
+      }
+    ]);
+
+    expect(extractRecentSecondaryTransactions(ledger)).toEqual([]);
+    expect(
+      valueFromRecentSecondaryTransaction(ledger).headlineValuation.status
+    ).toBe("abstained");
+  });
+
   it.each(["peer", "market"] as const)(
     "does not treat a %s-scoped transaction record as the target transaction",
     (subjectRole) => {
@@ -297,6 +320,46 @@ describe("recent-secondary valuation calibration", () => {
     expect(headline.range.high.amount).toBe(160.596);
     expect(headline.basis.evidenceIds).toHaveLength(2);
     expect(headline.basis.assumptions.join("\n")).toContain("Federal Reserve H.10 GBP/USD 1.3383");
+  });
+
+  it("isolates broad-peer FX evidence from target headline normalization", () => {
+    const broadPeerFx = scopeFacts(makeFedH10Record(), "market");
+    const ledger = normalizedLedger([
+      makeSecondaryTransactionRecord({}, 100, "GBP billions"),
+      {
+        ...broadPeerFx,
+        observedFacts: broadPeerFx.observedFacts.map((fact) => ({
+          ...fact,
+          researchIntent: "peer-market-position" as const
+        }))
+      }
+    ]);
+
+    expect(
+      valueFromRecentSecondaryTransaction(ledger).headlineValuation.status
+    ).toBe("abstained");
+  });
+
+  it("allows market-scoped target-gap FX evidence for target normalization", () => {
+    const targetGapFx = scopeFacts(makeFedH10Record(), "market");
+    const headline = expectConcludedHeadline(
+      normalizedLedger([
+        makeSecondaryTransactionRecord({}, 100, "GBP billions"),
+        {
+          ...targetGapFx,
+          observedFacts: targetGapFx.observedFacts.map((fact) => ({
+            ...fact,
+            researchIntent: "target-gap" as const
+          }))
+        }
+      ])
+    );
+
+    expect(headline.range.base).toEqual({
+      amount: 133.83,
+      currency: "USD",
+      scale: "billions"
+    });
   });
 
   it("widens uncertainty for secondary transactions and opaque share rights", () => {

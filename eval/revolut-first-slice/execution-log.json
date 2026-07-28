@@ -1,17 +1,19 @@
 {
   "schemaVersion": "trace.execution-log.v1",
-  "runId": "run-2aae4f2c21048a7b",
+  "runId": "run-1d6eadc23582d724",
   "runtimeVersion": "0.1.0",
   "measurementDate": "2026-03-24",
   "inputPath": "fixtures/evidence/revolut-2025-evidence-bundle.json",
   "outputPaths": {
     "jsonReport": "eval/revolut-first-slice/report.json",
     "markdownReport": "eval/revolut-first-slice/report.md",
-    "executionLog": "eval/revolut-first-slice/execution-log.json"
+    "executionLog": "eval/revolut-first-slice/execution-log.json",
+    "activeAnswerJson": "eval/revolut-first-slice/active-answer.json",
+    "activeAnswerMarkdown": "eval/revolut-first-slice/active-answer.md"
   },
-  "startedAt": "2026-07-26T13:28:50.677Z",
-  "completedAt": "2026-07-26T13:28:50.690Z",
-  "durationMs": 13,
+  "startedAt": "2026-07-28T16:21:00.509Z",
+  "completedAt": "2026-07-28T16:21:00.528Z",
+  "durationMs": 19,
   "validationWarnings": [
     "Merged 2 evidence records that cite the same originating source."
   ],
@@ -88,6 +90,25 @@
       "missingInformation": []
     },
     {
+      "id": "review-peer-market-position",
+      "severity": "warning",
+      "category": "evidence",
+      "message": "Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources. The target answer remains available, but its market position is not independently triangulated.",
+      "evidenceIds": [],
+      "missingInformation": [
+        {
+          "id": "missing-peer-market-position",
+          "topic": "Peer and market-position context",
+          "description": "Retrieve 3 more independent cutoff-eligible source(s) and cover 2 more comparison basis(es). Currently covered: none. Search public-company operating growth and trading multiples, M&A or private-financing precedents, then industry aggregates.",
+          "consequence": "TRACE can still issue the target valuation, but it cannot independently place compatible target metrics below, within, or above an adequately triangulated peer range.",
+          "requiredFor": [
+            "review",
+            "report"
+          ]
+        }
+      ]
+    },
+    {
       "id": "review-route-appropriateness",
       "severity": "pass",
       "category": "route",
@@ -114,6 +135,7 @@
   ],
   "deterministicIdentifiers": {
     "evidenceLedgerHash": "f989baa85cb660c376d22b1816fad9adf5edcb30d83165b73b9f490498476ad8",
-    "runtimeResultHash": "2aae4f2c21048a7bcb86e1acb00a1aa94b17c2c31ea3244ddc506f403fe05cb4"
+    "runtimeResultHash": "1d6eadc23582d72440ccd8eba5bc762ff9878e5ee9ae9d5894de93fd3f35cbc3",
+    "activeAnswerHash": "c02fed62375741f83f935ad08b9a47495a66fe189ee041e0ac592ede96e46a70"
   }
 }

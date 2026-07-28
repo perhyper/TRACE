@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import {
+  factResearchIntentSchema,
   factSubjectRoleSchema,
   isoDateSchema
 } from "../../domain/schemas.js";
@@ -28,7 +29,8 @@ export const clinicalTrialQuerySchema = z
       .trim()
       .toUpperCase()
       .regex(/^NCT\d{8}$/u),
-    subjectRole: factSubjectRoleSchema.default("target")
+    subjectRole: factSubjectRoleSchema.default("target"),
+    researchIntent: factResearchIntentSchema.optional()
   })
   .strict();
 

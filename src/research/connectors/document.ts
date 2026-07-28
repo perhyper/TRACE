@@ -3,12 +3,14 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import {
+  factResearchIntentSchema,
   factSubjectRoleSchema,
   isoDateSchema,
   sourceClassSchema
 } from "../../domain/schemas.js";
 import type {
   FactMetric,
+  FactResearchIntent,
   FactSubjectRole
 } from "../../domain/schemas.js";
 import {
@@ -28,7 +30,8 @@ import type {
 } from "../../providers/research-document.js";
 import {
   acquiredSourceSchema,
-  connectorFailureSchema
+  connectorFailureSchema,
+  researchIntentForTask
 } from "../contracts.js";
 import type {
   ConnectorFailure,
@@ -54,6 +57,7 @@ export const documentUrlQuerySchema = z
     url: z.url(),
     sourceClass: genericDocumentSourceClassSchema,
     subjectRole: factSubjectRoleSchema.default("target"),
+    researchIntent: factResearchIntentSchema.optional(),
     publishedDate: isoDateSchema.optional(),
     effectiveDate: isoDateSchema.optional(),
     title: nonEmptyStringSchema.max(240).optional()
@@ -185,7 +189,8 @@ export class ResearchDocumentConnector implements ResearchConnector {
         document,
         query,
         context,
-        publishedDate
+        publishedDate,
+        researchIntentForTask(task)
       );
     } catch (error) {
       return failedResult({
@@ -210,7 +215,8 @@ function acquiredResult(
   document: ResearchDocumentResult,
   query: DocumentUrlQuery,
   context: ResearchConnectorContext,
-  publishedDate: string | undefined
+  publishedDate: string | undefined,
+  researchIntent: FactResearchIntent
 ): Extract<ResearchConnectorResult, { status: "acquired" }> {
   const sourceTitle = selectSourceTitle(document, query);
   const effectiveDate = query.effectiveDate;
@@ -221,7 +227,8 @@ function acquiredResult(
     publishedDate,
     effectiveDate,
     query.subjectRole,
-    targetIdentityNames(context)
+    targetIdentityNames(context),
+    researchIntent
   );
   const source = acquiredSourceSchema.parse({
     connectorId,
@@ -253,7 +260,8 @@ function buildSourceRecords(
   publishedDate: string | undefined,
   effectiveDate: string | undefined,
   subjectRole: FactSubjectRole,
-  targetNames: readonly string[]
+  targetNames: readonly string[],
+  researchIntent: FactResearchIntent
 ): EvidenceBundleSourceRecord[] {
   const retrievedDate = document.retrievedAt.slice(0, 10);
   const chunks = buildFactChunks(document);
@@ -295,7 +303,8 @@ function buildSourceRecords(
         chunk,
         digest,
         subjectRole,
-        targetNames
+        targetNames,
+        researchIntent
       ),
       documentHash: {
         algorithm: "sha256",
@@ -311,7 +320,8 @@ function buildObservedFacts(
   chunk: FactChunk,
   digest: string,
   subjectRole: FactSubjectRole,
-  targetNames: readonly string[]
+  targetNames: readonly string[],
+  researchIntent: FactResearchIntent
 ): EvidenceBundleSourceRecord["observedFacts"] {
   const clauses = splitFactClauses(chunk.text);
   const contextualFacts = clauses.map((clause, clauseIndex) => {
@@ -332,7 +342,8 @@ function buildObservedFacts(
       id: `document-context-${clauseDigest}`,
       statement: truncate(clause, maximumFactChunkChars),
       epistemicClass: "extracted" as const,
-      subjectRole: clauseSubjectRole
+      subjectRole: clauseSubjectRole,
+      researchIntent
     };
   });
 
@@ -342,7 +353,8 @@ function buildObservedFacts(
       clauses,
       digest,
       subjectRole,
-      targetNames
+      targetNames,
+      researchIntent
     )
   ];
 }
@@ -351,7 +363,8 @@ function extractQuantitativeFacts(
   clauses: readonly string[],
   digest: string,
   subjectRole: FactSubjectRole,
-  targetNames: readonly string[]
+  targetNames: readonly string[],
+  researchIntent: FactResearchIntent
 ): EvidenceBundleSourceRecord["observedFacts"] {
   const facts: EvidenceBundleSourceRecord["observedFacts"] = [];
   const seen = new Set<string>();
@@ -390,6 +403,7 @@ function extractQuantitativeFacts(
         epistemicClass: "extracted",
         metric: candidate.metric,
         subjectRole: candidateSubjectRole,
+        researchIntent,
         value: candidate.value,
         unit: candidate.unit
       });
@@ -481,6 +495,8 @@ function numericCandidates(
   const moneyMatch =
     moneyMetric === "company-valuation"
       ? closestMoneyMatchToValuation(normalized, moneyMatches)
+      : moneyMetric === "transaction-value"
+        ? closestMoneyMatchToTransaction(normalized, moneyMatches)
       : moneyMatches.length === 1
         ? moneyMatches[0]
         : undefined;
@@ -588,6 +604,77 @@ function closestMoneyMatchToValuation(
   return moneyMatches.length === 1 ? moneyMatches[0] : undefined;
 }
 
+function closestMoneyMatchToTransaction(
+  clause: string,
+  moneyMatches: readonly RegExpMatchArray[]
+): RegExpMatchArray | undefined {
+  const change =
+    /\b(?:transaction value|deal value|purchase price|(?:total )?consideration)\b[^.]{0,80}\bfrom\b[^.]{0,60}\bto\b/iu.exec(
+      clause
+    );
+
+  if (change?.index !== undefined) {
+    const toIndex =
+      change.index + change[0].toLowerCase().lastIndexOf("to") + 2;
+    const changedValue = firstMoneyAfter(
+      moneyMatches,
+      toIndex,
+      40
+    );
+
+    if (changedValue !== undefined) {
+      return changedValue;
+    }
+  }
+
+  const afterValuePattern =
+    /\b(?:transaction value|deal value|purchase price|(?:total )?consideration)\s*(?:of|at|was|is|total(?:ed)?|amount(?:ed)? to|equal(?:ed)?)\b/giu;
+
+  for (const match of clause.matchAll(afterValuePattern)) {
+    const selected = firstMoneyAfter(
+      moneyMatches,
+      match.index + match[0].length,
+      40
+    );
+
+    if (selected !== undefined) {
+      return selected;
+    }
+  }
+
+  for (const anchor of acquisitionTransactionAnchors(clause)) {
+    const selected = firstMoneyAfter(
+      moneyMatches,
+      anchor.end,
+      40
+    );
+
+    if (selected !== undefined) {
+      return selected;
+    }
+  }
+
+  const transactionIndexes = [
+    ...clause.matchAll(
+      /\b(?:transaction value|deal value|purchase price|(?:total )?consideration)\b/giu
+    )
+  ].map((match) => match.index);
+
+  for (const transactionIndex of transactionIndexes) {
+    const selected = lastMoneyBefore(
+      moneyMatches,
+      transactionIndex,
+      40
+    );
+
+    if (selected !== undefined) {
+      return selected;
+    }
+  }
+
+  return moneyMatches.length === 1 ? moneyMatches[0] : undefined;
+}
+
 function firstMoneyAfter(
   moneyMatches: readonly RegExpMatchArray[],
   index: number,
@@ -678,6 +765,13 @@ function moneyMetricForClause(clause: string): FactMetric | undefined {
     !/\benterprise value\b/iu.test(clause)
   ) {
     metrics.push("company-valuation");
+  } else if (
+    /\b(?:transaction value|deal value|purchase price|(?:total )?consideration)\b/iu.test(
+      clause
+    ) ||
+    acquisitionTransactionAnchors(clause).length > 0
+  ) {
+    metrics.push("transaction-value");
   } else if (/\b(?:annual recurring revenue|arr)\b/iu.test(clause)) {
     metrics.push("annual-recurring-revenue");
   } else if (/\brevenue\b/iu.test(clause)) {
@@ -747,6 +841,70 @@ function moneyMetricForClause(clause: string): FactMetric | undefined {
   );
 
   return uniqueMetric(metrics);
+}
+
+interface AcquisitionTransactionAnchor {
+  readonly start: number;
+  readonly end: number;
+}
+
+function acquisitionTransactionAnchors(
+  clause: string
+): AcquisitionTransactionAnchor[] {
+  const matches: AcquisitionTransactionAnchor[] = [];
+  const patterns = [
+    /(?<object>[^.;]{1,80}?)\s+(?:was|is|will be|has been)\s+acquired\s+for\b/giu,
+    /\b(?:acquired|acquires|will acquire|to acquire)\s+(?<object>[^.;]{1,100}?)\s+for\b/giu,
+    /\b(?:acquisition|takeover)\s+of\s+(?<object>[^.;]{1,100}?)\s+for\b/giu
+  ];
+
+  for (const pattern of patterns) {
+    for (const match of clause.matchAll(pattern)) {
+      const object = match.groups?.["object"];
+
+      if (
+        object === undefined ||
+        !looksLikeAcquisitionObject(object)
+      ) {
+        continue;
+      }
+
+      matches.push({
+        start: match.index,
+        end: match.index + match[0].length
+      });
+    }
+  }
+
+  return matches.sort(
+    (left, right) => left.start - right.start || left.end - right.end
+  );
+}
+
+function looksLikeAcquisitionObject(value: string): boolean {
+  const normalized = value.replace(/\s+/gu, " ").trim();
+  const lower = normalized.toLowerCase();
+
+  if (
+    /\b(?:company|business|firm|startup|subsidiary|division|operations|shares?|equity|assets?)\b/u.test(
+      lower
+    )
+  ) {
+    return true;
+  }
+
+  const words =
+    normalized.match(/[\p{L}\p{N}&'.-]+/gu) ?? [];
+  const capitalizedWords = words.filter((word) =>
+    /^(?:[\p{Lu}][\p{L}\p{N}&'.-]*|[\p{Lu}\p{N}]{2,})$/u.test(
+      word
+    )
+  );
+
+  return (
+    capitalizedWords.length >= 2 ||
+    (words.length === 1 && capitalizedWords.length === 1)
+  );
 }
 
 function addMetricWhen(

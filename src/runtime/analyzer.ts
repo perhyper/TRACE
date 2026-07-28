@@ -1,4 +1,5 @@
 import {
+  peerMarketPositionSchema,
   valuationOutputSchema
 } from "../domain/schemas.js";
 import type {
@@ -8,6 +9,7 @@ import type {
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
 import type { ReportRuntimeResult } from "./contracts.js";
+import { assessPeerMarketPosition } from "./peer-market-position.js";
 import { reviewRuntimeResult } from "./reviewer.js";
 import { valueWithRoutePlugin } from "./routes/registry.js";
 import { selectAnalysisRoute } from "./routing.js";
@@ -20,17 +22,27 @@ export function runTraceAnalyzer(ledger: EvidenceLedger): ReportRuntimeResult {
     routeResult.route.status === "selected"
       ? valueWithRoutePlugin(ledger, routeResult.route.selectedRoute)
       : abstainValuationForRouteAbstention(routeResult.route);
+  const peerMarketPosition = peerMarketPositionSchema.parse(
+    assessPeerMarketPosition(
+      ledger,
+      routeResult.route.status === "selected"
+        ? routeResult.route.selectedRoute
+        : undefined
+    )
+  );
 
   return {
     ledger,
     sufficiency: routeResult.sufficiency,
     route: routeResult.route,
     valuation,
+    peerMarketPosition,
     review: reviewRuntimeResult({
       ledger,
       sufficiency: routeResult.sufficiency,
       route: routeResult.route,
-      valuation
+      valuation,
+      peerMarketPosition
     })
   };
 }

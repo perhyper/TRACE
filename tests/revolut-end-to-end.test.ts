@@ -111,7 +111,7 @@ async function readArtifacts(outputDirectory: string): Promise<ReportArtifacts> 
 function expectRevolutReportContract(artifacts: ReportArtifacts): void {
   const { report, markdown, executionLog } = artifacts;
 
-  expect(report.schemaVersion).toBe("trace.report.v1");
+  expect(report.schemaVersion).toBe("trace.report.v2");
   expect(report.company.legalName).toBe("Revolut Group Holdings Ltd");
   expect(report.measurementDate).toBe("2026-03-24");
   expect(report.decisionMode).toBe("valuation-review");
@@ -123,7 +123,25 @@ function expectRevolutReportContract(artifacts: ReportArtifacts): void {
   }
 
   expect(report.route.selectedRoute).toBe("financial-services");
-  expect(report.review.status).toBe("passed");
+  expect(report.review.status).toBe("warnings");
+  expect(report.peerMarketPosition).toMatchObject({
+    status: "insufficient",
+    sourceCount: 0,
+    basisCount: 0
+  });
+  expect(
+    report.review.findings.find(
+      (finding) =>
+        finding.id === "review-peer-market-position"
+    )
+  ).toMatchObject({
+    severity: "warning",
+    missingInformation: [
+      expect.objectContaining({
+        id: "missing-peer-market-position"
+      })
+    ]
+  });
   expect(executionLog.runId).toBe(report.run.runId);
   expect(executionLog.reviewerFindings).toEqual(report.review.findings);
   expect(executionLog.deterministicIdentifiers.evidenceLedgerHash).toMatch(/^[a-f0-9]{64}$/u);
@@ -255,7 +273,7 @@ describe("Revolut end-to-end analyze command", () => {
         out: outputDirectory,
         status: "completed",
         runId: artifacts.report.run.runId,
-        reviewStatus: "passed",
+        reviewStatus: "warnings",
         outputs: {
           jsonReport: join(outputDirectory, "report.json"),
           markdownReport: join(outputDirectory, "report.md"),
@@ -294,7 +312,11 @@ describe("Revolut end-to-end analyze command", () => {
     expect(artifacts.executionLog.outputPaths).toEqual({
       jsonReport: "eval/revolut-first-slice/report.json",
       markdownReport: "eval/revolut-first-slice/report.md",
-      executionLog: "eval/revolut-first-slice/execution-log.json"
+      executionLog: "eval/revolut-first-slice/execution-log.json",
+      activeAnswerJson:
+        "eval/revolut-first-slice/active-answer.json",
+      activeAnswerMarkdown:
+        "eval/revolut-first-slice/active-answer.md"
     });
     expectRevolutReportContract(artifacts);
   });

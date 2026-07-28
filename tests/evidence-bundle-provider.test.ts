@@ -180,6 +180,50 @@ describe("JSON evidence-bundle provider", () => {
     ]);
   });
 
+  it("keeps research intent in the normalized fact identity", () => {
+    const sourceUrl = "https://market.example/comparison-report";
+    const baseFact = {
+      ...makeFact(
+        "comparison-multiple",
+        "Comparable companies traded at an 8x EV/revenue multiple."
+      ),
+      metric: "ev-revenue-multiple" as const,
+      subjectRole: "market" as const,
+      value: 8,
+      unit: "x"
+    };
+    const targetGapRecord = makeRecord({
+      id: "target-gap-copy",
+      sourceUrl,
+      observedFacts: [
+        {
+          ...baseFact,
+          researchIntent: "target-gap"
+        }
+      ]
+    });
+    const peerContextRecord = makeRecord({
+      id: "peer-context-copy",
+      sourceUrl,
+      observedFacts: [
+        {
+          ...baseFact,
+          id: "comparison-multiple-peer-context",
+          researchIntent: "peer-market-position"
+        }
+      ]
+    });
+    const evidence = singleEvidenceRecord(
+      normalizeEvidenceBundle(
+        makeBundle([peerContextRecord, targetGapRecord])
+      )
+    );
+
+    expect(
+      evidence.observedFacts.map((fact) => fact.researchIntent).sort()
+    ).toEqual(["peer-market-position", "target-gap"]);
+  });
+
   it("excludes evidence published after the measurement-date cutoff", () => {
     const staleRecord = makeRecord({
       id: "after-cutoff",

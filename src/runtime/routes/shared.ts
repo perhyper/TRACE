@@ -19,6 +19,7 @@ import type {
   ValuationOutput
 } from "../../domain/schemas.js";
 import type { EvidenceLedger } from "../../providers/evidence-bundle.js";
+import { canSupplyTargetValuation } from "../fact-scope.js";
 import { valueFromRecentSecondaryTransaction } from "../valuation.js";
 
 export interface LocatedNumber {
@@ -75,6 +76,7 @@ function matchingNumbers(
         !Number.isFinite(fact.value) ||
         fact.epistemicClass === "assumed" ||
         fact.epistemicClass === "unknown" ||
+        !canSupplyTargetValuation(fact.researchIntent) ||
         !factPeriodIsEligible(fact.period, ledger.measurementDate)
       ) {
         continue;

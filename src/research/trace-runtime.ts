@@ -19,6 +19,7 @@ import {
   countEligibleLedgerCohortSources
 } from "../runtime/cohort-prior.js";
 import {
+  inferResearchRouteHint,
   selectBestEffortAnalysisRoute
 } from "../runtime/routing.js";
 import {
@@ -148,9 +149,18 @@ function workingCohortRoute(
 ): ActiveAnswerRoute["route"] {
   if (
     analysis.route.status === "selected" &&
-    analysis.route.selectedRoute !== "insufficient-evidence"
+    analysis.route.selectedRoute !== "insufficient-evidence" &&
+    analysis.route.selectedRoute !== "recent-transaction"
   ) {
     return analysis.route.selectedRoute;
+  }
+
+  const inferredOperatingRoute = inferResearchRouteHint(
+    analysis.ledger
+  );
+
+  if (inferredOperatingRoute !== undefined) {
+    return inferredOperatingRoute;
   }
 
   const provisional = selectBestEffortAnalysisRoute(
@@ -158,7 +168,8 @@ function workingCohortRoute(
   );
 
   return provisional === undefined ||
-    provisional.selectedRoute === "insufficient-evidence"
+    provisional.selectedRoute === "insufficient-evidence" ||
+    provisional.selectedRoute === "recent-transaction"
     ? "general-private-company"
     : provisional.selectedRoute;
 }

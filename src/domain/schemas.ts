@@ -80,6 +80,7 @@ export const epistemicClassSchema = z.enum([
 
 export const factMetricSchema = z.enum([
   "company-valuation",
+  "transaction-value",
   "employee-count",
   "annual-recurring-revenue",
   "revenue",
@@ -108,6 +109,12 @@ export const factSubjectRoleSchema = z.enum([
   "target",
   "peer",
   "market"
+]);
+
+export const factResearchIntentSchema = z.enum([
+  "target-gap",
+  "peer-cohort",
+  "peer-market-position"
 ]);
 
 export const decisionModeSchema = z.enum([
@@ -155,6 +162,7 @@ export const observedFactSchema = z
     epistemicClass: epistemicClassSchema,
     metric: factMetricSchema.optional(),
     subjectRole: factSubjectRoleSchema.optional(),
+    researchIntent: factResearchIntentSchema.optional(),
     value: factValueSchema.optional(),
     unit: nonEmptyStringSchema.max(80).optional(),
     period: factPeriodSchema.optional()
@@ -461,8 +469,540 @@ export const activeAnswerRouteSchema = z
   })
   .strict();
 
+export const peerMarketPositionBasisSchema = z.enum([
+  "operating-performance",
+  "valuation-transaction",
+  "market-multiple"
+]);
+
+export const peerMarketPositionLabelSchema = z.enum([
+  "below-observed-range",
+  "within-observed-range",
+  "above-observed-range",
+  "position-unresolved"
+]);
+
+const peerMarketPositionRouteSchema = z.enum([
+  "financial-services",
+  "software-saas",
+  "marketplace",
+  "biotech-rnpv",
+  "asset-based",
+  "general-private-company"
+]);
+
+const peerMarketObservationSchema = z
+  .object({
+    basis: peerMarketPositionBasisSchema,
+    metric: factMetricSchema,
+    subjectRole: z.enum(["peer", "market"]),
+    value: z.number(),
+    unit: nonEmptyStringSchema.max(80).optional(),
+    normalizedValue: z.number(),
+    normalizedUnit: nonEmptyStringSchema.max(80).optional(),
+    comparisonQualifier: nonEmptyStringSchema.max(80).optional(),
+    evidenceId: evidenceIdSchema,
+    factId: evidenceIdSchema,
+    sourceKey: nonEmptyStringSchema.max(1_000),
+    publishedDate: isoDateSchema,
+    referenceDate: isoDateSchema
+  })
+  .strict();
+
+const peerMarketTargetObservationSchema = z
+  .object({
+    metric: factMetricSchema,
+    value: z.number(),
+    unit: nonEmptyStringSchema.max(80).optional(),
+    normalizedValue: z.number(),
+    normalizedUnit: nonEmptyStringSchema.max(80).optional(),
+    comparisonQualifier: nonEmptyStringSchema.max(80).optional(),
+    evidenceIds: z.array(evidenceIdSchema).min(1),
+    factIds: z.array(evidenceIdSchema).min(1),
+    referenceDate: isoDateSchema
+  })
+  .strict();
+
+const peerMarketMetricAssessmentSchema = z
+  .object({
+    basis: peerMarketPositionBasisSchema,
+    metric: factMetricSchema,
+    normalizedUnit: nonEmptyStringSchema.max(80).optional(),
+    comparisonQualifier: nonEmptyStringSchema.max(80).optional(),
+    observedRange: z
+      .object({
+        low: z.number(),
+        high: z.number()
+      })
+      .strict()
+      .refine(
+        (range) => range.low <= range.high,
+        "Peer observed range must satisfy low <= high"
+      ),
+    observationCount: z.number().int().positive(),
+    sourceCount: z.number().int().positive(),
+    evidenceIds: z.array(evidenceIdSchema).min(1),
+    factIds: z.array(evidenceIdSchema).min(1),
+    target: peerMarketTargetObservationSchema.optional(),
+    position: peerMarketPositionLabelSchema
+  })
+  .strict();
+
+const peerDefinitionSensitiveMetrics = new Set<string>([
+  "revenue-growth",
+  "revenue",
+  "ebitda",
+  "net-income",
+  "gmv",
+  "company-valuation",
+  "transaction-value",
+  "unrisked-npv",
+  "probability-of-success",
+  "ev-revenue-multiple",
+  "ev-arr-multiple",
+  "ev-ebitda-multiple",
+  "price-book-multiple",
+  "price-earnings-multiple"
+]);
+
+const peerCanonicalBasisByMetric: Partial<
+  Record<
+    z.infer<typeof factMetricSchema>,
+    z.infer<typeof peerMarketPositionBasisSchema>
+  >
+> = {
+  "employee-count": "operating-performance",
+  "annual-recurring-revenue": "operating-performance",
+  revenue: "operating-performance",
+  "revenue-growth": "operating-performance",
+  ebitda: "operating-performance",
+  "book-equity": "operating-performance",
+  "tangible-book-value": "operating-performance",
+  "net-income": "operating-performance",
+  gmv: "operating-performance",
+  "take-rate": "operating-performance",
+  "net-asset-value": "operating-performance",
+  "gross-assets": "operating-performance",
+  "unrisked-npv": "operating-performance",
+  "probability-of-success": "operating-performance",
+  "company-valuation": "valuation-transaction",
+  "transaction-value": "valuation-transaction",
+  "ev-revenue-multiple": "market-multiple",
+  "ev-arr-multiple": "market-multiple",
+  "ev-ebitda-multiple": "market-multiple",
+  "price-book-multiple": "market-multiple",
+  "price-earnings-multiple": "market-multiple"
+};
+
+export const peerMarketPositionSchema = z
+  .object({
+    status: z.enum(["sufficient", "insufficient"]),
+    route: peerMarketPositionRouteSchema,
+    sourceCount: z.number().int().nonnegative(),
+    basisCount: z.number().int().min(0).max(3),
+    coveredBases: z.array(peerMarketPositionBasisSchema).max(3),
+    missingBases: z.array(peerMarketPositionBasisSchema).max(3),
+    evidenceIds: z.array(evidenceIdSchema),
+    observations: z.array(peerMarketObservationSchema),
+    metricAssessments: z.array(peerMarketMetricAssessmentSchema),
+    rationale: nonEmptyStringSchema.max(1_500)
+  })
+  .strict()
+  .superRefine((assessment, context) => {
+    const coveredBases = new Set(assessment.coveredBases);
+    const missingBases = new Set(assessment.missingBases);
+    const observedSources = new Set(
+      assessment.observations.map((observation) => observation.sourceKey)
+    );
+    const observedBases = new Set(
+      assessment.observations.map((observation) => observation.basis)
+    );
+    const observedEvidenceIds = new Set(
+      assessment.observations.map((observation) => observation.evidenceId)
+    );
+    const expectedStatus =
+      observedSources.size >= 3 && observedBases.size >= 2
+        ? "sufficient"
+        : "insufficient";
+
+    for (
+      const [observationIndex, observation] of
+      assessment.observations.entries()
+    ) {
+      if (
+        peerCanonicalBasisByMetric[observation.metric] !==
+        observation.basis
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["observations", observationIndex, "basis"],
+          message:
+            "Peer observation basis must match the metric's canonical comparison basis"
+        });
+      }
+    }
+
+    if (
+      assessment.basisCount !== observedBases.size ||
+      assessment.basisCount !== coveredBases.size ||
+      coveredBases.size !== assessment.coveredBases.length
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["basisCount"],
+        message: "Peer basisCount must equal the number of unique covered bases"
+      });
+    }
+
+    if (
+      observedBases.size !== coveredBases.size ||
+      [...observedBases].some((basis) => !coveredBases.has(basis))
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["coveredBases"],
+        message:
+          "Peer coveredBases must equal the bases represented by observations"
+      });
+    }
+
+    if (assessment.sourceCount !== observedSources.size) {
+      context.addIssue({
+        code: "custom",
+        path: ["sourceCount"],
+        message:
+          "Peer sourceCount must equal unique observation source keys"
+      });
+    }
+
+    const declaredEvidenceIds = new Set(assessment.evidenceIds);
+
+    if (
+      declaredEvidenceIds.size !== assessment.evidenceIds.length ||
+      declaredEvidenceIds.size !== observedEvidenceIds.size ||
+      [...observedEvidenceIds].some(
+        (evidenceId) => !declaredEvidenceIds.has(evidenceId)
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["evidenceIds"],
+        message:
+          "Peer evidenceIds must be unique and equal observation evidence IDs"
+      });
+    }
+
+    if (
+      missingBases.size !== assessment.missingBases.length ||
+      [...coveredBases].some((basis) => missingBases.has(basis)) ||
+      coveredBases.size + missingBases.size !== 3
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["missingBases"],
+        message:
+          "Covered and missing peer bases must be unique, disjoint, and exhaustive"
+      });
+    }
+
+    const observationGroupKeys = new Set(
+      assessment.observations.map((observation) =>
+        [
+          observation.basis,
+          observation.metric,
+          observation.normalizedUnit ?? "",
+          observation.comparisonQualifier ?? ""
+        ].join("\n")
+      )
+    );
+    const assessmentGroupKeys = new Set<string>();
+
+    for (
+      const [assessmentIndex, metricAssessment] of
+      assessment.metricAssessments.entries()
+    ) {
+      if (
+        peerCanonicalBasisByMetric[metricAssessment.metric] !==
+        metricAssessment.basis
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: [
+            "metricAssessments",
+            assessmentIndex,
+            "basis"
+          ],
+          message:
+            "Peer metric-assessment basis must match the metric's canonical comparison basis"
+        });
+      }
+
+      const groupKey = [
+        metricAssessment.basis,
+        metricAssessment.metric,
+        metricAssessment.normalizedUnit ?? "",
+        metricAssessment.comparisonQualifier ?? ""
+      ].join("\n");
+      const group = assessment.observations.filter(
+        (observation) =>
+          observation.basis === metricAssessment.basis &&
+          observation.metric === metricAssessment.metric &&
+          observation.normalizedUnit ===
+            metricAssessment.normalizedUnit &&
+          observation.comparisonQualifier ===
+            metricAssessment.comparisonQualifier
+      );
+      const groupSources = new Set(
+        group.map((observation) => observation.sourceKey)
+      );
+      const groupEvidenceIds = new Set(
+        group.map((observation) => observation.evidenceId)
+      );
+      const groupFactIds = new Set(
+        group.map((observation) => observation.factId)
+      );
+      const groupValues = group.map(
+        (observation) => observation.normalizedValue
+      );
+      const declaredGroupEvidenceIds = new Set(
+        metricAssessment.evidenceIds
+      );
+      const declaredGroupFactIds = new Set(metricAssessment.factIds);
+
+      assessmentGroupKeys.add(groupKey);
+
+      if (
+        group.length === 0 ||
+        metricAssessment.observationCount !== group.length ||
+        metricAssessment.sourceCount !== groupSources.size ||
+        Math.min(...groupValues) !== metricAssessment.observedRange.low ||
+        Math.max(...groupValues) !== metricAssessment.observedRange.high ||
+        declaredGroupEvidenceIds.size !==
+          metricAssessment.evidenceIds.length ||
+        declaredGroupEvidenceIds.size !== groupEvidenceIds.size ||
+        [...groupEvidenceIds].some(
+          (evidenceId) => !declaredGroupEvidenceIds.has(evidenceId)
+        ) ||
+        declaredGroupFactIds.size !== metricAssessment.factIds.length ||
+        declaredGroupFactIds.size !== groupFactIds.size ||
+        [...groupFactIds].some(
+          (factId) => !declaredGroupFactIds.has(factId)
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["metricAssessments", assessmentIndex],
+          message:
+            "Peer metric assessment must be derived exactly from its observation group"
+        });
+      }
+
+      const target = metricAssessment.target;
+      const targetMetricMatches =
+        target === undefined ||
+        target.metric === metricAssessment.metric;
+
+      if (!targetMetricMatches) {
+        context.addIssue({
+          code: "custom",
+          path: [
+            "metricAssessments",
+            assessmentIndex,
+            "target",
+            "metric"
+          ],
+          message:
+            "Peer target metric must equal the metric assessment metric"
+        });
+      }
+
+      const expectedResolvedPosition =
+        target === undefined
+          ? undefined
+          : target.normalizedValue <
+              metricAssessment.observedRange.low
+            ? "below-observed-range"
+            : target.normalizedValue >
+                metricAssessment.observedRange.high
+              ? "above-observed-range"
+              : "within-observed-range";
+      const positionCannotResolve =
+        target === undefined ||
+        metricAssessment.sourceCount < 2 ||
+        metricAssessment.normalizedUnit === undefined ||
+        !targetMetricMatches ||
+        target.normalizedUnit !== metricAssessment.normalizedUnit ||
+        target.comparisonQualifier !==
+          metricAssessment.comparisonQualifier ||
+        (
+          peerDefinitionSensitiveMetrics.has(
+            metricAssessment.metric
+          ) &&
+          metricAssessment.comparisonQualifier === undefined
+        ) ||
+        !peerTargetDatesAreComparable(
+          target,
+          group,
+          metricAssessment.basis
+        );
+
+      if (
+        (
+          positionCannotResolve &&
+          metricAssessment.position !== "position-unresolved"
+        ) ||
+        (
+          metricAssessment.position !== "position-unresolved" &&
+          metricAssessment.position !== expectedResolvedPosition
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["metricAssessments", assessmentIndex, "position"],
+          message:
+            "Peer position must match the compatible target value and observed range"
+        });
+      }
+    }
+
+    if (
+      assessmentGroupKeys.size !==
+        assessment.metricAssessments.length ||
+      assessmentGroupKeys.size !== observationGroupKeys.size ||
+      [...observationGroupKeys].some(
+        (groupKey) => !assessmentGroupKeys.has(groupKey)
+      )
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["metricAssessments"],
+        message:
+          "Peer metric assessments must cover each unique observation group exactly once"
+      });
+    }
+
+    if (assessment.status !== expectedStatus) {
+      context.addIssue({
+        code: "custom",
+        path: ["status"],
+        message:
+          "Peer market-position status must require three sources and two bases"
+      });
+    }
+  });
+
+function peerTargetDatesAreComparable(
+  target: z.infer<typeof peerMarketTargetObservationSchema>,
+  observations: readonly z.infer<typeof peerMarketObservationSchema>[],
+  basis: z.infer<typeof peerMarketPositionBasisSchema>
+): boolean {
+  const targetDate = Date.parse(`${target.referenceDate}T00:00:00Z`);
+  const maximumGapInDays =
+    basis === "valuation-transaction" ? 5 * 366 : 2 * 366;
+
+  return (
+    Number.isFinite(targetDate) &&
+    observations.every((observation) => {
+      const observationDate = Date.parse(
+        `${observation.referenceDate}T00:00:00Z`
+      );
+
+      return (
+        Number.isFinite(observationDate) &&
+        Math.abs(observationDate - targetDate) / 86_400_000 <=
+          maximumGapInDays
+      );
+    })
+  );
+}
+
+function refinePeerMarketPositionMeasurementCutoff(
+  document: {
+    measurementDate: string;
+    peerMarketPosition: z.infer<typeof peerMarketPositionSchema>;
+  },
+  context: z.RefinementCtx
+): void {
+  for (
+    const [observationIndex, observation] of
+    document.peerMarketPosition.observations.entries()
+  ) {
+    if (observation.publishedDate > document.measurementDate) {
+      context.addIssue({
+        code: "custom",
+        path: [
+          "peerMarketPosition",
+          "observations",
+          observationIndex,
+          "publishedDate"
+        ],
+        message:
+          "Peer observation publishedDate must not postdate the measurement date"
+      });
+    }
+
+    if (observation.referenceDate > document.measurementDate) {
+      context.addIssue({
+        code: "custom",
+        path: [
+          "peerMarketPosition",
+          "observations",
+          observationIndex,
+          "referenceDate"
+        ],
+        message:
+          "Peer observation referenceDate must not postdate the measurement date"
+      });
+    }
+  }
+
+  for (
+    const [assessmentIndex, assessment] of
+    document.peerMarketPosition.metricAssessments.entries()
+  ) {
+    if (
+      assessment.target !== undefined &&
+      assessment.target.referenceDate > document.measurementDate
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: [
+          "peerMarketPosition",
+          "metricAssessments",
+          assessmentIndex,
+          "target",
+          "referenceDate"
+        ],
+        message:
+          "Peer target referenceDate must not postdate the measurement date"
+      });
+    }
+  }
+}
+
+function peerMarketPositionRequiresGap(
+  assessment: z.infer<typeof peerMarketPositionSchema>
+): boolean {
+  return !(
+    assessment.status === "sufficient" &&
+    assessment.metricAssessments.some(
+      (metric) => metric.position !== "position-unresolved"
+    )
+  );
+}
+
+function hasPeerMarketPositionGap(
+  missingInformation: readonly z.infer<
+    typeof missingInformationSchema
+  >[]
+): boolean {
+  return missingInformation.some(
+    (missing) => missing.id === "missing-peer-market-position"
+  );
+}
+
 export const activeAnswerPolicyVersion =
-  "trace-active-answer-policy-2026-07-28-v1" as const;
+  "trace-active-answer-policy-2026-07-29-v2" as const;
 export const activeAnswerPolicyVersionSchema = z.literal(
   activeAnswerPolicyVersion
 );
@@ -692,13 +1232,14 @@ export const activeAnswerValidationWarningSchema = z
 
 export const activeAnswerSchema = z
   .object({
-    schemaVersion: z.literal("trace.answer.v1"),
+    schemaVersion: z.literal("trace.answer.v2"),
     policyVersion: activeAnswerPolicyVersionSchema,
     company: companyIdentitySchema,
     measurementDate: isoDateSchema,
     status: z.literal("answered"),
     mode: z.enum(["supported", "best-effort"]),
     route: activeAnswerRouteSchema,
+    peerMarketPosition: peerMarketPositionSchema,
     conclusions: z.array(activeAnswerConclusionSchema).length(4),
     confidence: z
       .object({
@@ -750,7 +1291,49 @@ export const activeAnswerSchema = z
         }
       }
     }
-  });
+
+    const requiresPeerGap = peerMarketPositionRequiresGap(
+      answer.peerMarketPosition
+    );
+    const peerWarnings =
+      answer.unresolvedValidationWarnings.filter(
+        (warning) =>
+          warning.findingId === "review-peer-market-position"
+      );
+    const hasValidPeerWarning = peerWarnings.some(
+      (warning) =>
+        warning.severity === "warning" &&
+        hasPeerMarketPositionGap(warning.missingInformation)
+    );
+
+    if (
+      (requiresPeerGap && !hasValidPeerWarning) ||
+      (!requiresPeerGap && peerWarnings.length > 0)
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["unresolvedValidationWarnings"],
+        message: requiresPeerGap
+          ? "An unresolved peer market position requires its reviewer warning and missing-information gap"
+          : "A resolved peer market position must not retain its reviewer warning"
+      });
+    }
+
+    const answerHasPeerGap = hasPeerMarketPositionGap(
+      answer.missingInformation
+    );
+
+    if (requiresPeerGap !== answerHasPeerGap) {
+      context.addIssue({
+        code: "custom",
+        path: ["missingInformation"],
+        message: requiresPeerGap
+          ? "An unresolved peer market position requires missing-peer-market-position"
+          : "A resolved peer market position must not retain missing-peer-market-position"
+      });
+    }
+  })
+  .superRefine(refinePeerMarketPositionMeasurementCutoff);
 
 export const runMetadataSchema = z
   .object({
@@ -781,7 +1364,7 @@ export const reportSectionsSchema = z
 
 export const reportSchema = z
   .object({
-    schemaVersion: z.literal("trace.report.v1"),
+    schemaVersion: z.literal("trace.report.v2"),
     company: companyIdentitySchema,
     measurementDate: isoDateSchema,
     decisionMode: decisionModeSchema,
@@ -789,11 +1372,83 @@ export const reportSchema = z
     sufficiency: sufficiencySchema,
     route: routeDecisionSchema,
     valuation: valuationOutputSchema,
+    peerMarketPosition: peerMarketPositionSchema,
     review: reviewSchema,
     sections: reportSectionsSchema,
     run: runMetadataSchema
   })
-  .strict();
+  .strict()
+  .superRefine(refinePeerMarketPositionMeasurementCutoff)
+  .superRefine((report, context) => {
+    const expectedReviewStatus =
+      report.review.findings.some(
+        (finding) => finding.severity === "fail"
+      )
+        ? "failed"
+        : report.review.findings.some(
+              (finding) => finding.severity === "warning"
+            )
+          ? "warnings"
+          : "passed";
+
+    if (report.review.status !== expectedReviewStatus) {
+      context.addIssue({
+        code: "custom",
+        path: ["review", "status"],
+        message:
+          "Report review status must be derived from finding severities"
+      });
+    }
+
+    const requiresPeerGap = peerMarketPositionRequiresGap(
+      report.peerMarketPosition
+    );
+    const peerFinding = report.review.findings.find(
+      (finding) =>
+        finding.id === "review-peer-market-position"
+    );
+    const hasValidPeerFinding =
+      peerFinding !== undefined &&
+      (
+        requiresPeerGap
+          ? (
+              peerFinding.severity === "warning" &&
+              hasPeerMarketPositionGap(
+                peerFinding.missingInformation
+              )
+            )
+          : (
+              peerFinding.severity === "pass" &&
+              !hasPeerMarketPositionGap(
+                peerFinding.missingInformation
+              )
+            )
+      );
+
+    if (!hasValidPeerFinding) {
+      context.addIssue({
+        code: "custom",
+        path: ["review", "findings"],
+        message: requiresPeerGap
+          ? "An unresolved peer market position requires the reviewer warning and missing-information gap"
+          : "A resolved peer market position requires a passing peer reviewer finding without the gap"
+      });
+    }
+
+    const sectionsHavePeerGap = hasPeerMarketPositionGap(
+      report.sections.missingInformation
+    );
+
+    if (requiresPeerGap !== sectionsHavePeerGap) {
+      context.addIssue({
+        code: "custom",
+        path: ["sections", "missingInformation"],
+        message: requiresPeerGap
+          ? "An unresolved peer market position requires missing-peer-market-position in report sections"
+          : "A resolved peer market position must not retain missing-peer-market-position in report sections"
+      });
+    }
+  });
 
 export const executionLogSchema = z
   .object({
@@ -832,6 +1487,7 @@ export type SourceClass = z.infer<typeof sourceClassSchema>;
 export type EpistemicClass = z.infer<typeof epistemicClassSchema>;
 export type FactMetric = z.infer<typeof factMetricSchema>;
 export type FactSubjectRole = z.infer<typeof factSubjectRoleSchema>;
+export type FactResearchIntent = z.infer<typeof factResearchIntentSchema>;
 export type DecisionMode = z.infer<typeof decisionModeSchema>;
 export type FactValue = z.infer<typeof factValueSchema>;
 export type FactPeriod = z.infer<typeof factPeriodSchema>;
@@ -860,6 +1516,15 @@ export type ValuationOutput = z.infer<typeof valuationOutputSchema>;
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
 export type Review = z.infer<typeof reviewSchema>;
 export type ActiveAnswerRoute = z.infer<typeof activeAnswerRouteSchema>;
+export type PeerMarketPositionBasis = z.infer<
+  typeof peerMarketPositionBasisSchema
+>;
+export type PeerMarketPositionLabel = z.infer<
+  typeof peerMarketPositionLabelSchema
+>;
+export type PeerMarketPosition = z.infer<
+  typeof peerMarketPositionSchema
+>;
 export type ActiveAnswerConclusion = z.infer<
   typeof activeAnswerConclusionSchema
 >;

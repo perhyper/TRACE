@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "trace.report.v1",
+  "schemaVersion": "trace.report.v2",
   "company": {
     "legalName": "Revolut Group Holdings Ltd",
     "jurisdiction": "GB",
@@ -637,45 +637,40 @@
       "status": "abstained",
       "field": "enterprise-value",
       "abstention": {
-        "reasonCode": "headline-reference-not-enterprise-value",
-        "explanation": "The observed transaction headline is not an enterprise-value conclusion because operating valuation inputs and bridge evidence are unavailable.",
+        "reasonCode": "financial-services-enterprise-value-not-primary",
+        "explanation": "TRACE does not use a generic enterprise-value multiple for a deposit-led financial-services route.",
         "missingInformation": [
           {
-            "id": "missing-enterprise-value-support",
-            "topic": "Enterprise-value support",
-            "description": "The evidence ledger does not provide operating valuation inputs, net debt or cash bridge items, or transaction terms needed to infer enterprise value from the headline.",
-            "consequence": "TRACE must keep the headline calibration separate from enterprise value.",
+            "id": "missing-financial-services-enterprise-value-method",
+            "topic": "Financial-services enterprise-value method",
+            "description": "Deposits and financial liabilities make generic enterprise value non-comparable; an explicitly supported institution-specific EV method would be required.",
+            "consequence": "TRACE keeps enterprise value abstained.",
             "requiredFor": [
               "enterprise-value"
             ]
           }
         ],
-        "evidenceIds": [
-          "ev-6b6628513a49"
-        ]
+        "evidenceIds": []
       }
     },
     "totalEquityValue": {
       "status": "abstained",
       "field": "total-equity-value",
       "abstention": {
-        "reasonCode": "headline-reference-not-total-equity-value",
-        "explanation": "The observed transaction headline is not a total-equity-value conclusion because capitalization and equity bridge evidence are unavailable.",
+        "reasonCode": "financial-services-missing-equity-multiple-inputs",
+        "explanation": "TRACE cannot apply a financial-services equity method without compatible book-value or earnings inputs and a cited peer multiple.",
         "missingInformation": [
           {
-            "id": "missing-total-equity-capitalization",
-            "topic": "Total equity capitalization",
-            "description": "The evidence ledger does not provide fully diluted capitalization, share count, preference stack, or equity bridge data.",
-            "consequence": "TRACE must keep the headline calibration separate from total equity value.",
+            "id": "missing-financial-services-equity-multiple-inputs",
+            "topic": "Financial-services equity-multiple inputs",
+            "description": "Provide tangible or total book equity with P/TBV or P/B, or attributable net income with P/E.",
+            "consequence": "TRACE abstains from total equity value.",
             "requiredFor": [
-              "total-equity-value",
-              "security-level-fair-value"
+              "total-equity-value"
             ]
           }
         ],
-        "evidenceIds": [
-          "ev-6b6628513a49"
-        ]
+        "evidenceIds": []
       }
     },
     "securityLevelFairValue": {
@@ -732,9 +727,25 @@
       }
     }
   },
+  "peerMarketPosition": {
+    "status": "insufficient",
+    "route": "financial-services",
+    "sourceCount": 0,
+    "basisCount": 0,
+    "coveredBases": [],
+    "missingBases": [
+      "operating-performance",
+      "valuation-transaction",
+      "market-multiple"
+    ],
+    "evidenceIds": [],
+    "observations": [],
+    "metricAssessments": [],
+    "rationale": "Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources."
+  },
   "review": {
-    "status": "passed",
-    "reviewerVersion": "trace-reviewer.v1",
+    "status": "warnings",
+    "reviewerVersion": "trace-reviewer.v2",
     "findings": [
       {
         "id": "review-abstention-triggers",
@@ -808,6 +819,25 @@
         "missingInformation": []
       },
       {
+        "id": "review-peer-market-position",
+        "severity": "warning",
+        "category": "evidence",
+        "message": "Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources. The target answer remains available, but its market position is not independently triangulated.",
+        "evidenceIds": [],
+        "missingInformation": [
+          {
+            "id": "missing-peer-market-position",
+            "topic": "Peer and market-position context",
+            "description": "Retrieve 3 more independent cutoff-eligible source(s) and cover 2 more comparison basis(es). Currently covered: none. Search public-company operating growth and trading multiples, M&A or private-financing precedents, then industry aggregates.",
+            "consequence": "TRACE can still issue the target valuation, but it cannot independently place compatible target metrics below, within, or above an adequately triangulated peer range.",
+            "requiredFor": [
+              "review",
+              "report"
+            ]
+          }
+        ]
+      },
+      {
         "id": "review-route-appropriateness",
         "severity": "pass",
         "category": "route",
@@ -857,8 +887,9 @@
       "Transaction terms, share rights, preferences, dilution, discounts, transaction volume, and cap-table data were not disclosed. value=not disclosed; period=instant 2025-11-24; epistemic=inferred [ev-6b6628513a49]"
     ],
     "inferences": [
-      "Enterprise Value abstained: The observed transaction headline is not an enterprise-value conclusion because operating valuation inputs and bridge evidence are unavailable. [ev-6b6628513a49]",
+      "Enterprise Value abstained: TRACE does not use a generic enterprise-value multiple for a deposit-led financial-services route.",
       "Headline Valuation concluded at low USD 60 billions; base USD 75 billions; high USD 90 billions using recent-secondary-calibration [ev-6b6628513a49]",
+      "Peer market-position evidence spans 0 basis(es) across 0 independent cutoff-eligible source(s); TRACE requires at least 2 bases and 3 sources.",
       "Security-Level Fair Value abstained: TRACE abstains from security-level fair value because share rights, preferences, dilution, and cap-table data are not sufficiently available. [ev-0f93378b5977, ev-6b6628513a49, ev-86e40ac15712]",
       "Selected route financial-services: Audited or regulator-linked statements provide financial-asset, liability, or balance-sheet facts. [ev-86e40ac15712]",
       "Selected route financial-services: Evidence describes banking or financial-technology products such as partner-bank services, payments, lending, or electronic money. [ev-86e40ac15712]",
@@ -866,7 +897,7 @@
       "Selected route financial-services: Operating facts such as revenue, profit or loss, customers or active members, deposits, assets, and purchase or payment volume require financial-services interpretation. [ev-6b6628513a49, ev-86e40ac15712]",
       "Selected route financial-services: Transaction evidence is treated as a route context and not as an enterprise-value or security-level conclusion. [ev-6b6628513a49]",
       "Sufficiency is sufficient with score 1: Evidence coverage is sufficient for route selection before valuation.",
-      "Total Equity Value abstained: The observed transaction headline is not a total-equity-value conclusion because capitalization and equity bridge evidence are unavailable. [ev-6b6628513a49]"
+      "Total Equity Value abstained: TRACE cannot apply a financial-services equity method without compatible book-value or earnings inputs and a cited peer multiple."
     ],
     "conflicts": [
       "Duplicate originating-source records were merged and not counted as independent support: revolut-annual-report-2025-audited-statements, revolut-annual-report-2025-primary-context."
@@ -877,14 +908,15 @@
       "Dilution evidence is unavailable in the evidence ledger.",
       "Dilution is not disclosed.",
       "Merged 2 evidence records that cite the same originating source.",
+      "Peer market-position coverage is insufficient; the target valuation remains available, but compatible market placement is not independently triangulated.",
       "Share preferences are not disclosed.",
       "Share preferences are unavailable in the evidence ledger.",
       "Share rights are not disclosed.",
       "Share rights are unavailable in the evidence ledger.",
       "TRACE abstains from security-level fair value because share rights, preferences, dilution, and cap-table data are not sufficiently available.",
+      "TRACE cannot apply a financial-services equity method without compatible book-value or earnings inputs and a cited peer multiple.",
+      "TRACE does not use a generic enterprise-value multiple for a deposit-led financial-services route.",
       "TRACE output is decision support, not an appraisal, investment recommendation, benchmark-superiority claim, or contest-compliance claim; official contest rules are not supplied.",
-      "The observed transaction headline is not a total-equity-value conclusion because capitalization and equity bridge evidence are unavailable.",
-      "The observed transaction headline is not an enterprise-value conclusion because operating valuation inputs and bridge evidence are unavailable.",
       "Transaction discounts are not disclosed.",
       "Transaction terms are not disclosed.",
       "Transaction volume is not disclosed."
@@ -915,12 +947,31 @@
         ]
       },
       {
-        "id": "missing-enterprise-value-support",
-        "topic": "Enterprise-value support",
-        "description": "The evidence ledger does not provide operating valuation inputs, net debt or cash bridge items, or transaction terms needed to infer enterprise value from the headline.",
-        "consequence": "TRACE must keep the headline calibration separate from enterprise value.",
+        "id": "missing-financial-services-enterprise-value-method",
+        "topic": "Financial-services enterprise-value method",
+        "description": "Deposits and financial liabilities make generic enterprise value non-comparable; an explicitly supported institution-specific EV method would be required.",
+        "consequence": "TRACE keeps enterprise value abstained.",
         "requiredFor": [
           "enterprise-value"
+        ]
+      },
+      {
+        "id": "missing-financial-services-equity-multiple-inputs",
+        "topic": "Financial-services equity-multiple inputs",
+        "description": "Provide tangible or total book equity with P/TBV or P/B, or attributable net income with P/E.",
+        "consequence": "TRACE abstains from total equity value.",
+        "requiredFor": [
+          "total-equity-value"
+        ]
+      },
+      {
+        "id": "missing-peer-market-position",
+        "topic": "Peer and market-position context",
+        "description": "Retrieve 3 more independent cutoff-eligible source(s) and cover 2 more comparison basis(es). Currently covered: none. Search public-company operating growth and trading multiples, M&A or private-financing precedents, then industry aggregates.",
+        "consequence": "TRACE can still issue the target valuation, but it cannot independently place compatible target metrics below, within, or above an adequately triangulated peer range.",
+        "requiredFor": [
+          "review",
+          "report"
         ]
       },
       {
@@ -940,35 +991,26 @@
         "requiredFor": [
           "security-level-fair-value"
         ]
-      },
-      {
-        "id": "missing-total-equity-capitalization",
-        "topic": "Total equity capitalization",
-        "description": "The evidence ledger does not provide fully diluted capitalization, share count, preference stack, or equity bridge data.",
-        "consequence": "TRACE must keep the headline calibration separate from total equity value.",
-        "requiredFor": [
-          "total-equity-value",
-          "security-level-fair-value"
-        ]
       }
     ],
     "nextDiligenceQuestions": [
       "What evidence resolves Cap table for total-equity-value, security-level-fair-value?",
       "What evidence resolves Dilution for total-equity-value, security-level-fair-value?",
-      "What evidence resolves Enterprise-value support for enterprise-value?",
+      "What evidence resolves Financial-services enterprise-value method for enterprise-value?",
+      "What evidence resolves Financial-services equity-multiple inputs for total-equity-value?",
+      "What evidence resolves Peer and market-position context for review, report?",
       "What evidence resolves Share preferences for security-level-fair-value?",
-      "What evidence resolves Share rights for security-level-fair-value?",
-      "What evidence resolves Total equity capitalization for total-equity-value, security-level-fair-value?"
+      "What evidence resolves Share rights for security-level-fair-value?"
     ]
   },
   "run": {
-    "runId": "run-2aae4f2c21048a7b",
+    "runId": "run-1d6eadc23582d724",
     "runtimeVersion": "0.1.0",
     "command": "trace analyze --input fixtures/evidence/revolut-2025-evidence-bundle.json --out eval/revolut-first-slice",
     "measurementDate": "2026-03-24",
-    "startedAt": "2026-07-26T13:28:50.677Z",
-    "completedAt": "2026-07-26T13:28:50.690Z",
-    "durationMs": 13,
+    "startedAt": "2026-07-28T16:21:00.509Z",
+    "completedAt": "2026-07-28T16:21:00.528Z",
+    "durationMs": 19,
     "inputPath": "fixtures/evidence/revolut-2025-evidence-bundle.json",
     "outputDirectory": "eval/revolut-first-slice",
     "warnings": [

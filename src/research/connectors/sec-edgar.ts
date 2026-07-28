@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  factResearchIntentSchema,
   factSubjectRoleSchema
 } from "../../domain/schemas.js";
 import {
@@ -24,7 +25,8 @@ export const secCompanyFactsQuerySchema = z
       z.number().int().nonnegative().max(9_999_999_999)
     ]),
     userAgent: z.string().trim().min(3).max(240),
-    subjectRole: factSubjectRoleSchema.default("target")
+    subjectRole: factSubjectRoleSchema.default("target"),
+    researchIntent: factResearchIntentSchema.optional()
   })
   .strict();
 

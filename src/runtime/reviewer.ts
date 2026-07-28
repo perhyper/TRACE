@@ -2,6 +2,7 @@ import { reviewSchema } from "../domain/schemas.js";
 import type {
   EvidenceRecord,
   MissingInformation,
+  PeerMarketPosition,
   Review,
   ReviewFinding,
   RouteDecision,
@@ -10,6 +11,7 @@ import type {
   ValuationOutput
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
+import { canSupplyTargetAnalysis } from "./fact-scope.js";
 import {
   valuationConclusions
 } from "./valuation.js";
@@ -19,6 +21,7 @@ export interface RuntimeReviewInput {
   readonly sufficiency: Sufficiency;
   readonly route: RouteDecision;
   readonly valuation: ValuationOutput;
+  readonly peerMarketPosition: PeerMarketPosition;
 }
 
 interface CitationUse {
@@ -34,7 +37,7 @@ interface SecurityInformationCoverage {
   readonly hasCapTable: boolean;
 }
 
-const reviewerVersion = "trace-reviewer.v1";
+const reviewerVersion = "trace-reviewer.v2";
 
 export function reviewRuntimeResult(input: RuntimeReviewInput): Review {
   const findings = [
@@ -43,6 +46,7 @@ export function reviewRuntimeResult(input: RuntimeReviewInput): Review {
     reviewCitationSupport(input),
     reviewCutoffCompliance(input.ledger),
     reviewRouteAppropriateness(input.sufficiency, input.route, input.valuation),
+    reviewPeerMarketPosition(input.peerMarketPosition),
     reviewCalculationIntegrity(input.valuation),
     reviewValuationFieldSeparation(input.valuation),
     reviewAbstentionTriggers(input.ledger, input.valuation)
@@ -57,6 +61,65 @@ export function reviewRuntimeResult(input: RuntimeReviewInput): Review {
     status,
     reviewerVersion,
     findings
+  });
+}
+
+function reviewPeerMarketPosition(
+  assessment: PeerMarketPosition
+): ReviewFinding {
+  const resolvedPositions = assessment.metricAssessments.filter(
+    (metric) => metric.position !== "position-unresolved"
+  );
+
+  if (
+    assessment.status === "sufficient" &&
+    resolvedPositions.length > 0
+  ) {
+    return finding({
+      id: "review-peer-market-position",
+      severity: "pass",
+      category: "evidence",
+      message:
+        `${assessment.rationale} ` +
+        `${String(resolvedPositions.length)} same-metric target position(s) were resolved without pooling comparison bases.`,
+      evidenceIds: peerMarketPositionEvidenceIds(assessment),
+      missingInformation: []
+    });
+  }
+
+  const missingSourceCount = Math.max(0, 3 - assessment.sourceCount);
+  const missingBasisCount = Math.max(0, 2 - assessment.basisCount);
+  const coverageIsSufficient =
+    assessment.status === "sufficient";
+
+  return finding({
+    id: "review-peer-market-position",
+    severity: "warning",
+    category: "evidence",
+    message:
+      `${assessment.rationale} ` +
+      (
+        coverageIsSufficient
+          ? "Source and basis coverage is sufficient, but no target metric has a same-definition, same-unit peer range from at least two independent sources."
+          : "The target answer remains available, but its market position is not independently triangulated."
+      ),
+    evidenceIds: peerMarketPositionEvidenceIds(assessment),
+    missingInformation: [
+      {
+        id: "missing-peer-market-position",
+        topic: "Peer and market-position context",
+        description:
+          (
+            coverageIsSufficient
+              ? "Retrieve at least two independent cutoff-eligible observations that share a typed metric, compatible unit, and comparison definition with a target fact. "
+              : `Retrieve ${String(missingSourceCount)} more independent cutoff-eligible source(s) and cover ${String(missingBasisCount)} more comparison basis(es). Currently covered: ${assessment.coveredBases.length > 0 ? assessment.coveredBases.join(", ") : "none"}. `
+          ) +
+          "Search public-company operating growth and trading multiples, M&A or private-financing precedents, then industry aggregates.",
+        consequence:
+          "TRACE can still issue the target valuation, but it cannot independently place compatible target metrics below, within, or above an adequately triangulated peer range.",
+        requiredFor: ["review", "report"]
+      }
+    ]
   });
 }
 
@@ -119,12 +182,15 @@ function reviewEntityCertainty(ledger: EvidenceLedger): ReviewFinding {
 }
 
 function reviewEvidenceCoverage(ledger: EvidenceLedger, sufficiency: Sufficiency): ReviewFinding {
-  if (ledger.evidence.length === 0) {
+  const targetEvidence = targetAnalysisEvidence(ledger.evidence);
+
+  if (targetEvidence.length === 0) {
     return finding({
       id: "review-evidence-coverage",
       severity: "fail",
       category: "evidence",
-      message: "No eligible evidence records remain after provider validation.",
+      message:
+        "No target-analysis-eligible evidence records remain after provider validation.",
       evidenceIds: [],
       missingInformation: sufficiency.missingInformation
     });
@@ -136,7 +202,7 @@ function reviewEvidenceCoverage(ledger: EvidenceLedger, sufficiency: Sufficiency
       severity: "warning",
       category: "evidence",
       message: "Evidence coverage is insufficient for a supported analysis route.",
-      evidenceIds: sortedEvidenceIds(ledger.evidence),
+      evidenceIds: sortedEvidenceIds(targetEvidence),
       missingInformation: sufficiency.missingInformation
     });
   }
@@ -146,7 +212,7 @@ function reviewEvidenceCoverage(ledger: EvidenceLedger, sufficiency: Sufficiency
     severity: "pass",
     category: "evidence",
     message: "Evidence coverage satisfies the sufficiency gate for route selection.",
-    evidenceIds: sortedEvidenceIds(ledger.evidence),
+    evidenceIds: sortedEvidenceIds(targetEvidence),
     missingInformation: []
   });
 }
@@ -432,6 +498,21 @@ function collectCitationUses(input: RuntimeReviewInput): CitationUse[] {
       requiresCitation: true
     })),
     ...routeCitationUses(input.route),
+    {
+      location: "peer-market-position:coverage",
+      evidenceIds: input.peerMarketPosition.evidenceIds,
+      requiresCitation:
+        input.peerMarketPosition.sourceCount > 0 ||
+        input.peerMarketPosition.basisCount > 0
+    },
+    ...input.peerMarketPosition.metricAssessments.map((assessment) => ({
+      location: `peer-market-position:${assessment.basis}:${assessment.metric}`,
+      evidenceIds: uniqueSorted([
+        ...assessment.evidenceIds,
+        ...(assessment.target?.evidenceIds ?? [])
+      ]),
+      requiresCitation: true
+    })),
     ...valuationConclusions(input.valuation).map((conclusion) => {
       if (conclusion.status === "concluded") {
         return {
@@ -448,6 +529,17 @@ function collectCitationUses(input: RuntimeReviewInput): CitationUse[] {
       };
     })
   ];
+}
+
+function peerMarketPositionEvidenceIds(
+  assessment: PeerMarketPosition
+): string[] {
+  return uniqueSorted([
+    ...assessment.evidenceIds,
+    ...assessment.metricAssessments.flatMap(
+      (metric) => metric.target?.evidenceIds ?? []
+    )
+  ]);
 }
 
 function routeCitationUses(route: RouteDecision): CitationUse[] {
@@ -627,9 +719,19 @@ function detectSecurityInformationCoverage(
 }
 
 function securityEvidenceSegments(evidence: EvidenceRecord): string[] {
+  const eligibleFacts = evidence.observedFacts.filter(
+    canSupplyTargetAnalysis
+  );
+
+  if (eligibleFacts.length === 0) {
+    return [];
+  }
+
   return [
-    evidence.shortExcerpt,
-    ...evidence.observedFacts.flatMap((fact) => [
+    ...(eligibleFacts.length === evidence.observedFacts.length
+      ? [evidence.shortExcerpt]
+      : []),
+    ...eligibleFacts.flatMap((fact) => [
       fact.statement,
       fact.unit,
       typeof fact.value === "string"
@@ -699,13 +801,25 @@ function securityLevelMissingInformation(
 }
 
 function evidenceText(record: EvidenceRecord): string {
+  const eligibleFacts = record.observedFacts.filter(
+    canSupplyTargetAnalysis
+  );
+
+  if (eligibleFacts.length === 0) {
+    return "";
+  }
+
   return [
-    record.sourceTitle,
-    record.sourceClass,
-    record.epistemicClass,
-    record.locator,
-    record.shortExcerpt,
-    ...record.observedFacts.flatMap((fact) => [
+    ...(eligibleFacts.length === record.observedFacts.length
+      ? [
+          record.sourceTitle,
+          record.sourceClass,
+          record.epistemicClass,
+          record.locator,
+          record.shortExcerpt
+        ]
+      : [record.sourceClass, record.epistemicClass]),
+    ...eligibleFacts.flatMap((fact) => [
       fact.id,
       fact.statement,
       fact.unit,
@@ -718,6 +832,14 @@ function evidenceText(record: EvidenceRecord): string {
   ]
     .filter((value): value is string => value !== undefined)
     .join("\n");
+}
+
+function targetAnalysisEvidence(
+  evidence: readonly EvidenceRecord[]
+): EvidenceRecord[] {
+  return evidence.filter((record) =>
+    record.observedFacts.some(canSupplyTargetAnalysis)
+  );
 }
 
 function isNegativeDisclosureSegment(segment: string): boolean {

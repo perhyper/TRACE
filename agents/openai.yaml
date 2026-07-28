@@ -1,4 +1,4 @@
 interface:
   display_name: "TRACE Private Company Analysis"
-  short_description: "Evidence-first private-company screening and valuation"
-  default_prompt: "Use $trace to screen a private company from cutoff-safe public evidence and return a cited active answer with its strict audit."
+  short_description: "Evidence-first private-company valuation and peer checks"
+  default_prompt: "Use $trace to value a private company from cutoff-safe public evidence, compare broad market peers, and return a cited active answer with its strict audit."

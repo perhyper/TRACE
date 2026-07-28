@@ -77,12 +77,24 @@ export const traceResearchPlanSchema = z
   })
   .strict()
   .superRefine((plan, context) => {
-    if (plan.sources.length === 0 && plan.autonomousWeb === undefined) {
+    const hasExplicitPeerMarketPositionSource = plan.sources.some(
+      (source) =>
+        (
+          source.subjectRole === "peer" ||
+          source.subjectRole === "market"
+        ) &&
+        source.researchIntent === "peer-market-position"
+    );
+
+    if (
+      plan.autonomousWeb === undefined &&
+      !hasExplicitPeerMarketPositionSource
+    ) {
       context.addIssue({
         code: "custom",
         path: ["sources"],
         message:
-          "A research plan requires at least one explicit source or autonomousWeb configuration"
+          "A research plan requires autonomousWeb or an explicit peer-market-position source with subjectRole peer or market"
       });
     }
 
@@ -98,6 +110,21 @@ export const traceResearchPlanSchema = z
       }
 
       sourceIds.add(source.id);
+
+      if (
+        (
+          source.researchIntent === "peer-cohort" ||
+          source.researchIntent === "peer-market-position"
+        ) &&
+        source.subjectRole === "target"
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["sources", index, "subjectRole"],
+          message:
+            "Peer research intent requires subjectRole peer or market"
+        });
+      }
     }
   });
 
@@ -226,16 +253,39 @@ function planResearchTasks(
   const missingInformation = [...context.missingInformation].sort((left, right) =>
     compareStrings(left.id, right.id)
   );
-  const fallbackGap = missingInformation[0];
 
-  if (fallbackGap === undefined) {
+  if (missingInformation.length === 0) {
     return [];
   }
 
   return [...sources]
     .sort(compareSources)
     .flatMap((source) => {
-      const gap = selectGapForSource(source, missingInformation) ?? fallbackGap;
+      const selectedGap = selectGapForSource(source, missingInformation);
+      const fallbackGap = missingInformation.find(
+        (gap) =>
+          source.subjectRole !== "target" ||
+          !isPeerResearchGap(gap.id)
+      );
+
+      if (
+        (
+          source.researchIntent !== undefined &&
+          selectedGap === undefined
+        ) ||
+        (
+          selectedGap === undefined &&
+          fallbackGap === undefined
+        )
+      ) {
+        return [];
+      }
+
+      const gap = selectedGap ?? fallbackGap;
+
+      if (gap === undefined) {
+        return [];
+      }
       const task = taskForSource(source, gap.id);
       const fingerprint = researchTaskFingerprint(task);
 
@@ -247,6 +297,26 @@ function selectGapForSource(
   source: PlannedResearchSource,
   missingInformation: ResearchPlanContext["missingInformation"]
 ) {
+  if (source.researchIntent !== undefined) {
+    if (source.researchIntent === "peer-market-position") {
+      return missingInformation.find(
+        (gap) => gap.id === "missing-peer-market-position"
+      );
+    }
+
+    if (source.researchIntent === "peer-cohort") {
+      return missingInformation.find(
+        (gap) => gap.id === "missing-peer-cohort-prior"
+      );
+    }
+
+    return missingInformation.find(
+      (gap) =>
+        gap.id !== "missing-peer-market-position" &&
+        gap.id !== "missing-peer-cohort-prior"
+    );
+  }
+
   const preferredPattern =
     source.kind === "clinical-trial-by-nct"
       ? /\b(?:biotech|clinical|trial|program|pipeline|rnpv)\b/iu
@@ -258,10 +328,22 @@ function selectGapForSource(
     return undefined;
   }
 
-  return missingInformation.find((gap) =>
-    preferredPattern.test(
-      `${gap.id}\n${gap.topic}\n${gap.description}\n${gap.consequence}`
-    )
+  return missingInformation.find(
+    (gap) =>
+      (
+        source.subjectRole !== "target" ||
+        !isPeerResearchGap(gap.id)
+      ) &&
+      preferredPattern.test(
+        `${gap.id}\n${gap.topic}\n${gap.description}\n${gap.consequence}`
+      )
+  );
+}
+
+function isPeerResearchGap(gapId: string): boolean {
+  return (
+    gapId === "missing-peer-market-position" ||
+    gapId === "missing-peer-cohort-prior"
   );
 }
 
@@ -280,6 +362,9 @@ function taskForSource(
         url: source.url,
         sourceClass: source.sourceClass,
         subjectRole: source.subjectRole,
+        ...(source.researchIntent === undefined
+          ? {}
+          : { researchIntent: source.researchIntent }),
         ...(source.title === undefined ? {} : { title: source.title }),
         ...(source.publishedDate === undefined
           ? {}
@@ -303,7 +388,10 @@ function taskForSource(
         kind: source.kind,
         cik: source.cik,
         userAgent: source.userAgent,
-        subjectRole: source.subjectRole
+        subjectRole: source.subjectRole,
+        ...(source.researchIntent === undefined
+          ? {}
+          : { researchIntent: source.researchIntent })
       },
       budgetCost: source.budgetCost,
       priority: source.priority
@@ -318,7 +406,10 @@ function taskForSource(
     query: {
       kind: source.kind,
       nctId: source.nctId,
-      subjectRole: source.subjectRole
+      subjectRole: source.subjectRole,
+      ...(source.researchIntent === undefined
+        ? {}
+        : { researchIntent: source.researchIntent })
     },
     budgetCost: source.budgetCost,
     priority: source.priority

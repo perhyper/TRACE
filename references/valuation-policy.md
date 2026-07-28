@@ -1,6 +1,6 @@
 # Valuation policy
 
-Last reviewed: 2026-07-28
+Last reviewed: 2026-07-29
 
 Use this policy before calculating or reviewing a TRACE value range. It draws
 on the high-level principles recorded in `references/research-basis.md` without
@@ -37,7 +37,7 @@ arithmetic in code.
 
 ## Active-answer escalation and cohort prior
 
-`trace.report.v1` remains the strict regression oracle. `trace.answer.v1`
+`trace.report.v2` remains the strict regression oracle. `trace.answer.v2`
 projects the same run into an answered surface without overwriting that strict
 result:
 
@@ -52,7 +52,8 @@ result:
 The cohort engine may use only:
 
 - typed `company-valuation` facts with `peer` or `market` subject role and
-  observed, extracted, or calculated epistemic class;
+  observed, extracted, or calculated epistemic class, plus either legacy
+  provenance or explicit `peer-cohort` research intent;
 - records, fact periods, and external references dated on or before the
   measurement date;
 - statements that do not name the target legal entity or an alias;
@@ -103,9 +104,38 @@ compatible target cash and debt are present. No plug-in allocates value to a
 specific security class without instrument rights and cap-table evidence.
 
 Facts now carry typed metrics and optional `target`, `peer`, or `market`
-subject roles. A peer's revenue, cash, debt, or clinical program cannot be
-used as the target's operating input. Comparison multiples may be peer or
-market facts.
+subject roles plus optional research intent. A peer's revenue, cash, debt, or
+clinical program cannot be used as the target's operating input. Broad
+`peer-market-position` evidence is excluded from route valuation, target
+transaction calibration, routing, security coverage, and cohort-prior
+arithmetic. Comparison multiples intentionally acquired for a target
+calculation use `target-gap`.
+
+## Peer market-position diagnostic
+
+Every complete workflow attempts market positioning independently of whether a
+target valuation was already concluded. Coverage is sufficient only when at
+least three independent, cutoff-eligible sources span at least two of these
+bases:
+
+- operating performance, including same-metric public-company growth or scale;
+- valuation transactions, keeping M&A `transaction-value` distinct from
+  private-financing `company-valuation`; and
+- market multiples, with EV/revenue, EV/ARR, EV/EBITDA, P/B, and P/E kept as
+  separate series.
+
+For biotech, compatible phase-specific probability-of-success or program rNPV
+facts may form the operating/program basis while acquisition or licensing
+values form the transaction basis. The target is classified only as below,
+within, or above an observed peer range for the same typed metric, definition,
+period, compatible unit, route, and vintage, with at least two independent
+sources. ARR growth, GAAP revenue growth, CAGR horizons, annual versus
+quarterly flows, forward/NTM versus trailing/LTM multiples, pre/post-money
+values, and whole-company versus stake/asset transactions remain distinct.
+An unlabelled or internally conflicting multiple horizon cannot resolve a
+target position. Otherwise TRACE reports
+`position-unresolved`. Coverage with no resolved target comparison remains a
+review/research warning and never suppresses an otherwise valid valuation.
 
 Within a metric, the executable plug-ins choose the latest cutoff-eligible
 fact-level period rather than the first record or fact identifier. Equally
@@ -129,7 +159,9 @@ not confidence intervals:
 - biotech rNPV: ±30%;
 - direct NAV: ±10%; gross-assets-less-liabilities bridge: ±15%.
 
-The 100x maximum accepted comparison multiple, the SaaS growth validity gate,
+The 100x maximum accepted comparison multiple, the two-year
+operating/multiple and five-year transaction peer-vintage windows, the SaaS
+growth validity gate,
 and the marketplace reconciliation tolerance (the greater of 2 percentage
 points or 25% of stated take rate) are also provisional fail-closed
 engineering controls. They must be revisited only with separately recorded

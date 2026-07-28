@@ -62,8 +62,20 @@ describe("research command", () => {
           kind: "document-url",
           url: "https://market.example/saas-metrics",
           sourceClass: "company-primary",
+          subjectRole: "target",
+          researchIntent: "target-gap",
           publishedDate: "2026-03-01",
           priority: 100
+        },
+        {
+          id: "saas-peer-metrics",
+          kind: "document-url",
+          url: "https://peer.example/saas-peer-metrics",
+          sourceClass: "company-primary",
+          subjectRole: "peer",
+          researchIntent: "peer-market-position",
+          publishedDate: "2026-03-01",
+          priority: 90
         }
       ],
       policy: {
@@ -92,8 +104,12 @@ describe("research command", () => {
         now: () => new Date("2026-07-28T12:00:00Z"),
         connectorOptions: {
           document: {
-            acquire: (inputUrl) =>
-              Promise.resolve({
+            acquire: (inputUrl) => {
+              const url = String(inputUrl);
+              const isPeerSource =
+                url === "https://peer.example/saas-peer-metrics";
+
+              return Promise.resolve({
                 sourceUrl: String(inputUrl),
                 finalUrl: String(inputUrl),
                 retrievedAt: "2026-07-28T12:00:00Z",
@@ -102,31 +118,40 @@ describe("research command", () => {
                 documentHash: {
                   algorithm: "sha256",
                   value:
-                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    isPeerSource
+                      ? "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                      : "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                   contentType: "text/html",
                   byteLength: 256
                 },
                 titleCandidates: [
                   {
-                    value: "SaaS market metrics",
+                    value: isPeerSource
+                      ? "Peer SaaS operating metrics"
+                      : "SaaS market metrics",
                     source: "html:title"
                   }
                 ],
                 publishedDateCandidates: [],
                 normalizedText:
-                  "Example Cloud Ltd annual recurring revenue ARR was USD 100 million. " +
-                  "Example Cloud Ltd ARR year-over-year growth rate was 25 percent. " +
-                  "Peer EV/revenue multiple was 8x.",
+                  isPeerSource
+                    ? "Peer Cloud plc annual recurring revenue ARR was USD 120 million. " +
+                      "Peer Cloud plc ARR year-over-year growth rate was 30 percent. " +
+                      "Peer Cloud plc EV/revenue multiple was 9x."
+                    : "Example Cloud Ltd annual recurring revenue ARR was USD 100 million. " +
+                      "Example Cloud Ltd ARR year-over-year growth rate was 25 percent. " +
+                      "Peer EV/revenue multiple was 8x.",
                 pageCount: 1,
                 tableTextCandidates: []
-              })
+              });
+            }
           }
         }
       }
     );
 
     expect(result.status).toBe("partial");
-    expect(result.tasksExecuted).toBe(1);
+    expect(result.tasksExecuted).toBe(2);
     expect(result.researchStopReason).toBe("no-tasks");
 
     const report = JSON.parse(
@@ -153,6 +178,18 @@ describe("research command", () => {
       final: {
         concludedValuationFields: string[];
       };
+      rounds: Array<{
+        executions: Array<{
+          task: {
+            id: string;
+            missingInformationId: string;
+            query: {
+              subjectRole?: string;
+              researchIntent?: string;
+            };
+          };
+        }>;
+      }>;
     };
     const enrichedBundle = JSON.parse(
       await readFile(result.outputs.enrichedEvidenceBundle, "utf8")
@@ -177,7 +214,20 @@ describe("research command", () => {
         }
       }
     });
-    expect(researchLog.tasksExecuted).toBe(1);
+    expect(researchLog.tasksExecuted).toBe(2);
+    const peerTask = researchLog.rounds
+      .flatMap((round) => round.executions)
+      .map((execution) => execution.task)
+      .find((task) => task.id === "source-saas-peer-metrics");
+
+    expect(peerTask).toMatchObject({
+      id: "source-saas-peer-metrics",
+      missingInformationId: "missing-peer-market-position",
+      query: {
+        subjectRole: "peer",
+        researchIntent: "peer-market-position"
+      }
+    });
     expect(researchLog.initial.concludedValuationFields).not.toContain(
       "enterprise-value"
     );

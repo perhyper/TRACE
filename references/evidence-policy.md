@@ -1,6 +1,6 @@
 # Evidence policy
 
-Last reviewed: 2026-07-28
+Last reviewed: 2026-07-29
 
 Use this policy before accepting, normalizing, or reviewing TRACE evidence.
 It operationalizes the evidence requirements in `SKILL.md`,
@@ -47,7 +47,19 @@ inputs should create missing-information records, not silent defaults.
 
 For active cohort anchors, accept only `observed`, `extracted`, or
 `calculated` peer/market `company-valuation` facts. Do not admit `assumed`,
-`inferred`, or `unknown` values into cohort arithmetic.
+`inferred`, or `unknown` values into cohort arithmetic. Dynamic anchors must be
+legacy facts or carry explicit `peer-cohort` research intent; broad
+`peer-market-position` facts cannot alter the headline prior.
+
+The peer market-position diagnostic applies the same epistemic restriction to
+typed numeric peer/market facts. It treats `company-valuation` and
+`transaction-value` as transaction evidence, operating metrics as operating
+evidence, and each multiple type as a separate market-multiple series. These
+bases provide context and are never arithmetically pooled. Unitless,
+metric-invalid, stale, route-unknown, or target-contaminated values do not
+satisfy peer coverage. Only legacy facts or facts explicitly tagged
+`peer-market-position` may satisfy this diagnostic; `target-gap` and
+`peer-cohort` facts remain isolated to their respective engines.
 
 ## Required evidence fields
 
@@ -67,6 +79,11 @@ Do not count syndicated copies, reposts, or repeated citations of one
 originating source as independent evidence. When multiple records point to the
 same originating source, merge them deterministically, preserve the best
 locator/hash metadata, and emit an auditable duplicate warning.
+For peer coverage, page URLs on one registrable publisher domain count once.
+SEC filings use issuer CIK rather than `sec.gov` as the source identity; exact
+URL and document-hash matches still deduplicate. This is a conservative local
+publisher/issuer heuristic, not proof that differently hosted reporting is
+independent.
 
 ## Measurement-date cutoff
 
@@ -76,11 +93,18 @@ effective date, use it for fact period alignment, not as proof that the source
 was available before the cutoff. Failed access and extraction attempts should
 remain in the ledger when supplied.
 
-The cohort engine rechecks record publication/effective dates and fact periods
-because an evidence ledger may also be constructed programmatically. It
-rejects a market/peer fact whose statement names the target legal entity or an
-alias, preventing a target valuation that was misclassified by a connector
-from re-entering as a comparable.
+The cohort and peer-position engines recheck record publication and fact
+periods because an evidence ledger may also be constructed programmatically.
+Peer-position evidence requires an explicit publication date at or before the
+measurement date; an effective date alone is not proof of cutoff availability.
+Both engines reject a market/peer record whose URL, title, locator, excerpt, or
+facts identify the target legal entity, alias, identifier, or legal-name base.
+Token boundaries prevent short names such as Box or Ramp from matching inside
+unrelated words. Peer facts use fact period, then effective date, before
+publication date as their reference date and must satisfy the configured
+vintage window. For definition-sensitive metrics, publication date alone may
+support coverage discovery but cannot resolve a target-versus-peer position;
+an explicit fact period or effective date is required.
 
 ## Search snippets
 

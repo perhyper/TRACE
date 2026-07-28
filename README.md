@@ -22,16 +22,27 @@ entity + measurement date + evidence bundle
                     │
                     ▼
  sector route ──► deterministic valuation ──► regression review
-                    │
-                    ├──► strict report + execution log
-                    └──► active answer
-                          └─ sparse evidence: cutoff-safe cohort headline
+                    │                         ▲
+                    │                         │
+                    └─ peer market position ──┘
+                       ├─ public operating growth and trading multiples
+                       ├─ M&A precedents and private financings
+                       └─ industry aggregates
+                              │
+                              ├──► strict report + execution log
+                              └──► active answer
+                                    └─ sparse evidence: cutoff-safe cohort headline
 ```
 
-The research command adds a bounded retrieval loop before the final analysis:
-each failed attempt must rewrite the query, change the source boundary, or
-expand the evidence type. Identical tasks are not repeated, and each gap allows
-at most two lineage-tracked recoveries.
+The research command adds a bounded retrieval loop before the final analysis.
+A complete plan must provide `autonomousWeb` or an explicit
+`peer-market-position` source. The runtime reserves a peer attempt when that
+capability is present—even when the target valuation is already available—and
+never relabels a target-only source as the attempt. Peer recovery moves from
+public comparables to transactions and then industry aggregates; other failed
+attempts must likewise change direction or expand the evidence type. Identical
+tasks are not repeated, and each gap allows at most two lineage-tracked
+recoveries.
 
 ## What a run returns
 
@@ -39,10 +50,10 @@ Every valid `analyze` or `research` run writes:
 
 | Artifact | Purpose |
 | --- | --- |
-| `report.json` | Validated strict `trace.report.v1` audit surface |
+| `report.json` | Validated strict `trace.report.v2` audit surface |
 | `report.md` | Human-readable strict report |
 | `execution-log.json` | Run metadata, paths, warnings, and artifact hashes |
-| `active-answer.json` | Validated `trace.answer.v1` supported/best-effort answer |
+| `active-answer.json` | Validated `trace.answer.v2` supported/best-effort answer |
 | `active-answer.md` | Human-readable active answer |
 
 A research run also writes `enriched-evidence-bundle.json` and
@@ -53,6 +64,17 @@ value, and security-level fair value separate. When strict sufficiency is
 insufficient, a cutoff-safe industry/stage cohort may replace only the
 headline conclusion. It remains low-confidence and exposes its source anchors,
 assumptions, limitations, and unresolved validation warnings.
+
+Peer market-position coverage is a separate diagnostic. TRACE requires at
+least three cutoff-eligible independent sources spanning at least two
+comparison bases. Operating metrics, transaction or financing values, and
+market multiples remain separate; only the same typed metric, definition,
+period, compatible unit, route, and recent vintage can support a
+target-versus-peer range position. Three pages from one publisher or issuer
+remain one source. Broad-peer facts retain a research intent and cannot replace
+target valuation inputs or cohort-prior anchors. Insufficient coverage—or broad
+coverage with no compatible target range—remains a review/research gap but does
+not erase a valid target valuation.
 
 ## Quick start
 
@@ -91,8 +113,8 @@ Run `npm run trace -- --help` for the canonical usage text.
 
 | Command | Purpose |
 | --- | --- |
-| `analyze` | Analyze a complete evidence bundle |
-| `research` | Retrieve evidence under a bounded plan, then analyze |
+| `analyze` | Diagnose an evidence bundle, including peer-position coverage |
+| `research` | Retrieve target and mandatory peer evidence under a bounded plan, then analyze |
 | `validate-benchmark-manifest` | Validate the frozen v1 benchmark manifest |
 | `validate-benchmark-freeze` | Check authoritative or exploratory freeze integrity |
 | `benchmark` | Run frozen private-company benchmark arms |
@@ -116,7 +138,11 @@ lineage, budgets, and deterministic stopping. Search titles and snippets are
 discovery metadata only. TRACE must reacquire a selected URL, preserve its
 hash and retrieval metadata, and admit only cutoff-safe document content to the
 ledger. Each source is scoped as `target`, `peer`, or `market` so a peer's
-operating facts cannot become target-company inputs.
+operating facts cannot become target-company inputs. Explicit sources also
+accept `researchIntent`: use `peer-market-position` for broad comparables,
+`peer-cohort` only for headline cohort anchors, and `target-gap` for
+decision-controlling target or calibration inputs. Peer intents require a
+`peer` or `market` subject role.
 
 See [`references/data-sources.md`](references/data-sources.md) for provider and
 caching rules and
@@ -189,7 +215,7 @@ src/
   providers/  source acquisition and normalization
   reports/    report, execution-log, and artifact rendering
   research/   connectors, planner, recovery loop, and research runtime
-  runtime/    sufficiency, routing, valuation, cohort prior, and review
+  runtime/    sufficiency, routing, valuation, peer position, cohort prior, and review
 tests/        unit, integration, fixture, and benchmark tests
 ```
 

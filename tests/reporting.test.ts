@@ -244,7 +244,7 @@ describe("reviewer and report composer", () => {
         "utf8"
       );
 
-      expect(report.schemaVersion).toBe("trace.report.v1");
+      expect(report.schemaVersion).toBe("trace.report.v2");
       expect(report.decisionMode).toBe("valuation-review");
       expect(report.run.runId).toBe(result.runId);
       expect(report.run.runtimeVersion).toBe("test-runtime");
@@ -263,6 +263,25 @@ describe("reviewer and report composer", () => {
       expect(report.valuation.enterpriseValue.status).toBe("abstained");
       expect(report.valuation.totalEquityValue.status).toBe("abstained");
       expect(report.valuation.securityLevelFairValue.status).toBe("abstained");
+      expect(report.peerMarketPosition).toMatchObject({
+        status: "insufficient",
+        sourceCount: 0,
+        basisCount: 0
+      });
+      expect(
+        report.review.findings.find(
+          (finding) =>
+            finding.id === "review-peer-market-position"
+        )
+      ).toMatchObject({
+        severity: "warning",
+        category: "evidence",
+        missingInformation: [
+          expect.objectContaining({
+            id: "missing-peer-market-position"
+          })
+        ]
+      });
       expect(new Set(report.review.findings.map((finding) => finding.category))).toEqual(
         new Set([
           "abstention",
@@ -279,6 +298,10 @@ describe("reviewer and report composer", () => {
       expect(markdown).toContain(report.run.runId);
       expect(markdown).toContain("USD 75 billions");
       expect(markdown).toContain("Security-Level Fair Value");
+      expect(markdown).toContain("## Peer Market Position");
+      expect(markdown).toContain(
+        "Peer market-position coverage is insufficient"
+      );
       expect(markdown).toContain("Cap table");
       expect(markdown).toContain("TRACE output is decision support");
 
@@ -299,8 +322,14 @@ describe("reviewer and report composer", () => {
       );
       expect(activeAnswer.status).toBe("answered");
       expect(activeAnswer.route.basis).toBe("verified");
+      expect(activeAnswer.peerMarketPosition.status).toBe(
+        "insufficient"
+      );
       expect(activeAnswer.conclusions[0]?.support).toBe("verified-range");
       expect(activeAnswerMarkdown).toContain("# TRACE Active Answer");
+      expect(activeAnswerMarkdown).toContain(
+        "## Peer Market Position"
+      );
       expect(activeAnswerMarkdown).toContain("Validation failures lower confidence");
     }));
 

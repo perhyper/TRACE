@@ -1,6 +1,6 @@
 # Report schema policy
 
-Last reviewed: 2026-07-28
+Last reviewed: 2026-07-29
 
 Use this policy before composing or reviewing TRACE Markdown and JSON reports.
 It aligns with `src/domain/schemas.ts`, `SKILL.md`,
@@ -8,7 +8,7 @@ It aligns with `src/domain/schemas.ts`, `SKILL.md`,
 
 ## Required JSON contract
 
-The machine-readable report must validate as `trace.report.v1` and include:
+The machine-readable report must validate as `trace.report.v2` and include:
 
 - company identity and measurement date;
 - evidence ledger records with stable evidence IDs;
@@ -16,6 +16,8 @@ The machine-readable report must validate as `trace.report.v1` and include:
 - route decision with selected, considered, and rejected candidates;
 - separate valuation conclusions for headline valuation, enterprise value,
   total equity value, and security-level fair value;
+- peer market-position coverage, basis-specific evidence, and any compatible
+  target-versus-peer comparisons;
 - reviewer status and findings;
 - report sections for facts, inferences, conflicts, limitations,
   counterarguments, missing information, and next diligence questions;
@@ -26,15 +28,23 @@ This strict contract deliberately retains insufficiency, route abstention,
 field-level abstention, and reviewer failures. It is the audit and regression
 surface, not a user-facing refusal.
 
+The v2 schema recomputes peer source/basis counts, canonical metric-to-basis
+mapping, observation groups and ranges, compatible target positions, date
+cutoffs, and review status. An unresolved peer assessment must retain the
+`missing-peer-market-position` reviewer warning and report gap; relabelling a
+metric, deleting the gap, or postdating an observation invalidates the
+artifact.
+
 ## Active-answer contract
 
 Every analyze or research run must also validate and write
-`trace.answer.v1`. It includes:
+`trace.answer.v2`. It includes:
 
 - policy version, company identity, and measurement date;
 - literal `status: answered`;
 - `mode: supported | best-effort`;
 - a working route with `verified`, `provisional`, or `fallback` basis;
+- the same peer market-position assessment used by the strict report;
 - exactly one conclusion for each of the four value fields, using
   `verified-range`, `provisional-range`, `cohort-range`, or `qualitative`;
 - confidence rationale and the strict evidence-coverage score;
@@ -53,7 +63,8 @@ hash of the validated active answer. Analyze command status is `completed`
 when artifacts are written. Research status is `completed` or `partial`
 according to remaining research gaps. Reviewer failure remains separately
 visible as `reviewStatus` and active-answer warnings; it does not suppress the
-answer.
+answer. The answer schema also requires the same peer assessment and mandatory
+warning/gap state as the strict report.
 
 ## Required Markdown sections
 
@@ -65,6 +76,8 @@ at minimum:
 - evidence ledger or citation table keyed by evidence ID;
 - material facts and inferences with evidence IDs;
 - valuation output with the four value fields kept separate;
+- peer market-position coverage with transaction, operating, and multiple
+  bases kept separate, including each metric's comparison definition/period;
 - limitations, conflicts, counterarguments, and missing data;
 - next diligence questions;
 - reviewer findings and run metadata.
