@@ -162,7 +162,13 @@ const resultSchema = z.object({
   method: z.object({
     officialTools: z.object({
       pythonExecutable: z.string(),
-      pythonIsolatedFlag: z.literal("-I")
+      pythonIsolatedFlag: z.literal("-I"),
+      pythonScriptLauncher: z.literal(
+        "isolated-runpy-with-pinned-script-parent-only"
+      ),
+      pythonScriptLauncherSha256: z
+        .string()
+        .regex(/^[a-f0-9]{64}$/u)
     })
   }),
   environment: z.object({
@@ -170,7 +176,7 @@ const resultSchema = z.object({
       requestedPath: z.string(),
       reportedExecutable: z.string(),
       executableSha256: z.string().regex(/^[a-f0-9]{64}$/u),
-      pythonVersion: z.literal("3.12.9-fixture"),
+      pythonVersion: z.literal("3.9.19"),
       implementation: z.literal("CPython"),
       prefix: z.string(),
       basePrefix: z.string(),
@@ -339,6 +345,129 @@ print("race-preserved")
     expect(result.stdout.trim()).toBe("race-preserved");
     expect(await readFile(outputPath, "utf8")).toBe(
       "competitor-owned-output\n"
+    );
+  });
+
+  it("uses Python 3.9-compatible distribution metadata APIs", async () => {
+    const root = await mkdtemp(
+      join(tmpdir(), "trace-mtrag-python39-preflight-")
+    );
+    const evaluatorPython = await writeEvaluatorPython(root);
+    const probe = `
+import importlib.util
+import json
+import pathlib
+import sys
+
+spec = importlib.util.spec_from_file_location("trace_mtrag_runner", sys.argv[1])
+if spec is None or spec.loader is None:
+    raise RuntimeError("Unable to load MTRAG runner")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+result = module.preflight_evaluator_python(pathlib.Path(sys.argv[2]))
+print(json.dumps(result, sort_keys=True))
+`;
+    const result = spawnSync(
+      pythonExecutable,
+      ["-c", probe, runnerPath, evaluatorPython],
+      {
+        encoding: "utf8",
+        timeout: 30_000
+      }
+    );
+
+    if (result.error !== undefined) {
+      throw result.error;
+    }
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe("");
+    const preflightResult = z
+      .object({
+        pythonVersion: z.string(),
+        dependencies: z.object({
+          pandas: z.string(),
+          pytrec_eval: z.string()
+        })
+      })
+      .parse(JSON.parse(result.stdout) as unknown);
+    expect(preflightResult).toMatchObject({
+      pythonVersion: "3.9.19",
+      dependencies: {
+        pandas: "2.2.3-fixture",
+        pytrec_eval: "0.5-fixture"
+      }
+    });
+  });
+
+  it("keeps isolated evaluator sibling imports available through the pinned launcher", async () => {
+    const root = await mkdtemp(
+      join(tmpdir(), "trace-mtrag-isolated-launcher-")
+    );
+    const evaluatorPython = await writeEvaluatorPython(root);
+    const scriptDirectory = join(root, "pinned-evaluator");
+    const scriptPath = join(scriptDirectory, "main.py");
+    const outputPath = join(root, "sibling-result.txt");
+    await mkdir(scriptDirectory, { recursive: true });
+    await Promise.all([
+      writeFile(
+        join(scriptDirectory, "sibling_fixture.py"),
+        'MARKER = "sibling-imported-under-isolation"\n',
+        "utf8"
+      ),
+      writeFile(
+        scriptPath,
+        [
+          "import pathlib",
+          "import sys",
+          "from sibling_fixture import MARKER",
+          "pathlib.Path(sys.argv[1]).write_text(MARKER, encoding='utf-8')",
+          ""
+        ].join("\n"),
+        "utf8"
+      )
+    ]);
+    const probe = `
+import importlib.util
+import subprocess
+import sys
+
+spec = importlib.util.spec_from_file_location("trace_mtrag_runner", sys.argv[1])
+if spec is None or spec.loader is None:
+    raise RuntimeError("Unable to load MTRAG runner")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+subprocess.run([
+    sys.argv[2],
+    "-I",
+    "-c",
+    module.EVALUATOR_SCRIPT_LAUNCHER,
+    sys.argv[3],
+    sys.argv[4],
+], check=True)
+`;
+    const result = spawnSync(
+      pythonExecutable,
+      [
+        "-c",
+        probe,
+        runnerPath,
+        evaluatorPython,
+        scriptPath,
+        outputPath
+      ],
+      {
+        encoding: "utf8",
+        timeout: 30_000
+      }
+    );
+
+    if (result.error !== undefined) {
+      throw result.error;
+    }
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(await readFile(outputPath, "utf8")).toBe(
+      "sibling-imported-under-isolation"
     );
   });
 
@@ -680,7 +809,10 @@ async function createMtragFixture(): Promise<MtragFixture> {
     ),
     writeFile(
       join(evaluatorDirectory, "judge_utils.py"),
-      "# synthetic official-evaluator fixture\n",
+      [
+        "SIBLING_IMPORT_MARKER = ",
+        '"pinned-judge-utils-loaded"\n'
+      ].join(""),
       "utf8"
     ),
     writeFile(
@@ -866,7 +998,7 @@ async function writeEvaluatorPython(root: string): Promise<string> {
   const path = join(root, "fixture-evaluator-python");
   const preflight = JSON.stringify({
     executable: path,
-    pythonVersion: "3.12.9-fixture",
+    pythonVersion: "3.9.19",
     implementation: "CPython",
     prefix: join(root, "fixture-venv"),
     basePrefix: "/fixture/base-python",
@@ -879,7 +1011,13 @@ async function writeEvaluatorPython(root: string): Promise<string> {
     path,
     [
       "#!/bin/sh",
-      'if [ "$1" = "-I" ] && [ "$2" = "-c" ]; then',
+      'if [ "$1" = "-I" ] && [ "$2" = "-c" ] && [ "$#" -eq 3 ]; then',
+      '  case "$3" in',
+      '    *packages_distributions*)',
+      '      printf "%s\\n" "Python 3.9 has no packages_distributions" >&2',
+      "      exit 91",
+      "      ;;",
+      "  esac",
       `  printf '%s\\n' '${preflight}'`,
       "  exit 0",
       "fi",
@@ -1010,6 +1148,10 @@ import csv
 import json
 import math
 import os
+from judge_utils import SIBLING_IMPORT_MARKER
+
+if SIBLING_IMPORT_MARKER != "pinned-judge-utils-loaded":
+    raise RuntimeError("Sibling judge_utils import was not preserved")
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--input_file", required=True)

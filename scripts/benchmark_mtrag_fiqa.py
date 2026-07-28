@@ -46,6 +46,16 @@ COLLECTION = "mt-rag-fiqa-beir-elser-512-100-20240501"
 QUERY_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]+")
 TASK_ID_SEPARATOR = "<::>"
 FORMAT_SUCCESS_MARKER = "Format is valid for the eval script."
+EVALUATOR_SCRIPT_LAUNCHER = """\
+import pathlib
+import runpy
+import sys
+
+script = pathlib.Path(sys.argv[1]).resolve(strict=True)
+sys.path.insert(0, str(script.parent))
+sys.argv = [str(script), *sys.argv[2:]]
+runpy.run_path(str(script), run_name="__main__")
+"""
 TRACE_FREEZE_SCHEMA_VERSION = "trace.official-benchmark-freeze.v1"
 TRACE_FREEZE_STATUS = "frozen-before-registered-generation"
 TRACE_FREEZE_RELATIVE_PATH = Path(
@@ -666,24 +676,12 @@ import platform
 import sys
 
 dependencies = {}
-for module_name in ("pandas", "pytrec_eval"):
-    module = importlib.import_module(module_name)
-    distributions = importlib.metadata.packages_distributions().get(
-        module_name, []
-    )
-    version = None
-    for distribution in distributions:
-        try:
-            version = importlib.metadata.version(distribution)
-            break
-        except importlib.metadata.PackageNotFoundError:
-            pass
-    if version is None:
-        candidate = getattr(module, "__version__", None)
-        if isinstance(candidate, str) and candidate:
-            version = candidate
-    if not isinstance(version, str) or not version:
-        raise RuntimeError(f"Cannot determine installed version for {module_name}")
+for module_name, distribution_name in (
+    ("pandas", "pandas"),
+    ("pytrec_eval", "pytrec_eval"),
+):
+    importlib.import_module(module_name)
+    version = importlib.metadata.version(distribution_name)
     dependencies[module_name] = version
 
 print(json.dumps({
@@ -1423,6 +1421,8 @@ def run_official_evaluation(
         [
             str(evaluator_python),
             "-I",
+            "-c",
+            EVALUATOR_SCRIPT_LAUNCHER,
             str(format_checker),
             "--input_file",
             str(input_template),
@@ -1442,6 +1442,8 @@ def run_official_evaluation(
         [
             str(evaluator_python),
             "-I",
+            "-c",
+            EVALUATOR_SCRIPT_LAUNCHER,
             str(official_evaluator),
             "--input_file",
             str(prediction_path),
@@ -1867,6 +1869,12 @@ def _run_benchmark_core(
                         "reportedExecutable"
                     ],
                     "pythonIsolatedFlag": "-I",
+                    "pythonScriptLauncher": (
+                        "isolated-runpy-with-pinned-script-parent-only"
+                    ),
+                    "pythonScriptLauncherSha256": sha256_bytes(
+                        EVALUATOR_SCRIPT_LAUNCHER.encode()
+                    ),
                 },
             },
             "budgetContract": {
