@@ -42,6 +42,7 @@ export interface ResearchRunOptions {
   readonly now?: () => Date;
   readonly runtimeVersion?: string;
   readonly connectorOptions?: PlannedResearchConnectorOptions;
+  readonly environment?: Readonly<Record<string, string | undefined>>;
 }
 
 export interface ResearchRunResult {
@@ -71,7 +72,13 @@ export async function runResearch(
   const plan = await loadTraceResearchPlan(command.plan);
   const plannedRuntime = buildPlannedResearchRuntime(
     plan,
-    options.connectorOptions
+    {
+      ...options.connectorOptions,
+      environment:
+        options.connectorOptions?.environment ??
+        options.environment ??
+        process.env
+    }
   );
   const policy =
     plannedRuntime.policy === undefined
@@ -237,6 +244,12 @@ function compactResearchPolicy(
     ...(policy.maxTasksPerRound === undefined
       ? {}
       : { maxTasksPerRound: policy.maxTasksPerRound }),
+    ...(policy.maxRecoveriesPerMissingInformation === undefined
+      ? {}
+      : {
+          maxRecoveriesPerMissingInformation:
+            policy.maxRecoveriesPerMissingInformation
+        }),
     ...(policy.maxBudgetUnits === undefined
       ? {}
       : { maxBudgetUnits: policy.maxBudgetUnits }),

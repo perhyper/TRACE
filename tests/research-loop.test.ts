@@ -11,6 +11,8 @@ import type {
   EvidenceBundleSourceRecord
 } from "../src/providers/evidence-bundle.js";
 import {
+  researchQueryFingerprint,
+  researchTaskFingerprint,
   runBoundedResearchLoop
 } from "../src/research/loop.js";
 import type {
@@ -331,20 +333,12 @@ describe("bounded research loop", () => {
     });
 
     expect(result.stopReason).toBe("no-new-evidence");
-    expect(result.rounds).toHaveLength(3);
+    expect(result.rounds).toHaveLength(2);
     expect(result.rounds[0]?.decision).toBe("retry");
-    expect(result.rounds[1]?.decision).toBe("retry");
-    expect(result.rounds[1]?.plannedTaskIds).toEqual([
-      "find-recurring-revenue"
-    ]);
-    expect(result.rounds[2]?.decision).toBe("no-new-evidence");
-    expect(result.rounds[2]?.plannedTaskIds).toEqual([]);
+    expect(result.rounds[1]?.decision).toBe("no-new-evidence");
+    expect(result.rounds[1]?.plannedTaskIds).toEqual([]);
+    expect(result.tasksExecuted).toBe(1);
     expect(result.bundle.failedNotes).toEqual([
-      expect.objectContaining({
-        stage: "access",
-        attemptedAt: "2026-07-28T10:00:00Z",
-        note: "[http-503] The source was temporarily unavailable."
-      }),
       expect.objectContaining({
         stage: "access",
         attemptedAt: "2026-07-28T10:00:00Z",
@@ -353,7 +347,7 @@ describe("bounded research loop", () => {
     ]);
   });
 
-  it("retries a retryable task before expanding to a lower-priority source", async () => {
+  it("does not replay a retryable task before expanding to a preconfigured alternative source", async () => {
     const primaryTask = task({
       id: "find-revenue-primary",
       query: {
@@ -411,20 +405,320 @@ describe("bounded research loop", () => {
       policy: {
         maxRounds: 4,
         maxTasksPerRound: 1,
-        maxAttemptsPerTask: 2
+        maxRecoveriesPerMissingInformation: 0
       },
       now: () => "2026-07-28T10:00:00Z"
     });
 
     expect(result.stopReason).toBe("complete");
-    expect(primaryAttempts).toBe(2);
+    expect(primaryAttempts).toBe(1);
     expect(result.rounds.map((round) =>
       round.executions[0]?.task.id
     )).toEqual([
       "find-revenue-primary",
-      "find-revenue-primary",
       "find-revenue-alternative"
     ]);
+  });
+
+  it("allows at most two materially distinct recoveries and preserves their audit lineage", async () => {
+    const initialTask = task({
+      id: "find-revenue-initial",
+      query: {
+        kind: "mock-document",
+        document: "primary-annual-report"
+      }
+    });
+    const firstRecovery = task({
+      id: "find-revenue-query-rewrite",
+      query: {
+        kind: "mock-document",
+        document: "rewritten-annual-report-query"
+      },
+      recovery: {
+        recoveryStrategy: "query-rewrite",
+        parentTaskId: initialTask.id,
+        attempt: 2
+      }
+    });
+    const secondRecovery = task({
+      id: "find-revenue-source-expansion",
+      query: {
+        kind: "mock-document",
+        document: "expanded-secondary-source"
+      },
+      recovery: {
+        recoveryStrategy: "source-expansion",
+        parentTaskId: firstRecovery.id,
+        attempt: 3
+      }
+    });
+    const overLimitRecovery = task({
+      id: "find-revenue-over-limit",
+      query: {
+        kind: "mock-document",
+        document: "fourth-distinct-query"
+      },
+      recovery: {
+        recoveryStrategy: "source-expansion",
+        parentTaskId: secondRecovery.id,
+        attempt: 3
+      }
+    });
+    const mockConnector = connector((_researchTask, context) =>
+      Promise.resolve({
+        status: "failed",
+        failure: {
+          stage: "access",
+          code: "http-503",
+          note: "The selected source was temporarily unavailable.",
+          retryable: true,
+          attemptedAt: context.now
+        }
+      })
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: ({ attemptHistory }) => {
+          const attempts = attemptHistory?.length ?? 0;
+
+          if (attempts === 0) {
+            return [initialTask];
+          }
+
+          if (attempts === 1) {
+            return [firstRecovery];
+          }
+
+          if (attempts === 2) {
+            return [secondRecovery];
+          }
+
+          return [overLimitRecovery];
+        }
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 4,
+        maxRecoveriesPerMissingInformation: 2
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+    const executions = result.rounds.flatMap((round) => round.executions);
+
+    expect(result.stopReason).toBe("no-new-evidence");
+    expect(result.tasksExecuted).toBe(3);
+    expect(executions.map((execution) => execution.task.id)).toEqual([
+      initialTask.id,
+      firstRecovery.id,
+      secondRecovery.id
+    ]);
+    expect(executions.map((execution) => execution.task.recovery)).toEqual([
+      undefined,
+      firstRecovery.recovery,
+      secondRecovery.recovery
+    ]);
+    expect(new Set(
+      executions.map((execution) => execution.taskFingerprint)
+    ).size).toBe(3);
+    expect(new Set(
+      executions.map((execution) => execution.queryFingerprint)
+    ).size).toBe(3);
+    expect(result.rounds[3]?.plannedTaskIds).toEqual([]);
+  });
+
+  it("blocks an identical query even when recovery changes connector and task fingerprint", async () => {
+    const initialTask = task({
+      id: "find-revenue-primary-query"
+    });
+    const replayTask = task({
+      id: "find-revenue-same-query-other-connector",
+      connectorId: "mock-document-alternative",
+      recovery: {
+        recoveryStrategy: "evidence-type-expansion",
+        parentTaskId: initialTask.id,
+        attempt: 2
+      }
+    });
+    let connectorCalls = 0;
+    const failingExecution = (
+      _researchTask: ResearchTask,
+      context: ResearchConnectorContext
+    ): Promise<ResearchConnectorResult> => {
+      connectorCalls += 1;
+
+      return Promise.resolve({
+        status: "failed",
+        failure: {
+          stage: "access",
+          code: "http-503",
+          note: "The source was temporarily unavailable.",
+          retryable: true,
+          attemptedAt: context.now
+        }
+      });
+    };
+    const primaryConnector = connector(failingExecution);
+    const alternativeConnector: ResearchConnector = {
+      ...connector(failingExecution),
+      id: "mock-document-alternative"
+    };
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: ({ round }) => round === 1
+          ? [initialTask]
+          : [replayTask]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([
+        [primaryConnector.id, primaryConnector],
+        [alternativeConnector.id, alternativeConnector]
+      ]),
+      now: () => "2026-07-28T10:00:00Z"
+    });
+
+    expect(researchTaskFingerprint(replayTask)).not.toBe(
+      researchTaskFingerprint(initialTask)
+    );
+    expect(researchQueryFingerprint(replayTask)).toBe(
+      researchQueryFingerprint(initialTask)
+    );
+    expect(result.stopReason).toBe("no-new-evidence");
+    expect(result.tasksExecuted).toBe(1);
+    expect(connectorCalls).toBe(1);
+    expect(result.rounds[1]?.plannedTaskIds).toEqual([]);
+  });
+
+  it("does not treat web recovery bookkeeping as a changed natural-language query", () => {
+    const initialTask = task({
+      id: "web-search-initial",
+      connectorId: "brave-web-search",
+      sourceType: "web",
+      query: {
+        kind: "autonomous-web-search",
+        provider: "brave",
+        query: "\"Example Software Ltd\" annual report",
+        stage: "initial",
+        maxResults: 3,
+        apiKeyEnv: "BRAVE_SEARCH_API_KEY",
+        searchLanguage: "en",
+        excludedUrls: [],
+        snippetsAreEvidence: false
+      }
+    });
+    const cosmeticReplay = task({
+      id: "web-search-cosmetic-recovery",
+      connectorId: "brave-web-search",
+      sourceType: "web",
+      query: {
+        kind: "autonomous-web-search",
+        provider: "brave",
+        query: " example software ltd -- ANNUAL   REPORT ",
+        stage: "recovery-1",
+        maxResults: 20,
+        apiKeyEnv: "ALTERNATE_BRAVE_KEY",
+        searchLanguage: "en",
+        excludedUrls: ["https://example.com/already-tried"],
+        snippetsAreEvidence: false
+      },
+      recovery: {
+        recoveryStrategy: "query-rewrite",
+        parentTaskId: initialTask.id,
+        attempt: 2
+      }
+    });
+
+    expect(researchTaskFingerprint(cosmeticReplay)).not.toBe(
+      researchTaskFingerprint(initialTask)
+    );
+    expect(researchQueryFingerprint(cosmeticReplay)).toBe(
+      researchQueryFingerprint(initialTask)
+    );
+  });
+
+  it("rejects recovery metadata without a prior parent or with a skipped attempt", async () => {
+    const mockConnector = connector((_researchTask, context) =>
+      Promise.resolve({
+        status: "failed",
+        failure: {
+          stage: "access",
+          code: "http-503",
+          note: "The source was temporarily unavailable.",
+          retryable: true,
+          attemptedAt: context.now
+        }
+      })
+    );
+    const missingParentRecovery = task({
+      id: "recovery-with-missing-parent",
+      query: {
+        kind: "mock-document",
+        document: "missing-parent-query"
+      },
+      recovery: {
+        recoveryStrategy: "query-rewrite",
+        parentTaskId: "never-attempted-task",
+        attempt: 2
+      }
+    });
+
+    await expect(runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: () => [missingParentRecovery]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]])
+    })).rejects.toThrow("is not in prior attempt history");
+
+    const initialTask = task({
+      id: "sequence-initial",
+      query: {
+        kind: "mock-document",
+        document: "sequence-initial"
+      }
+    });
+    const skippedAttempt = task({
+      id: "sequence-skips-attempt-two",
+      query: {
+        kind: "mock-document",
+        document: "sequence-skips-attempt-two"
+      },
+      recovery: {
+        recoveryStrategy: "query-rewrite",
+        parentTaskId: initialTask.id,
+        attempt: 3
+      }
+    });
+
+    await expect(runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [missingRevenue],
+      planner: {
+        plan: ({ round }) => round === 1
+          ? [initialTask]
+          : [skippedAttempt]
+      },
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]])
+    })).rejects.toThrow("declares recovery attempt 3 but expected 2");
   });
 
   it("tries an unattempted alternative after a failed source", async () => {

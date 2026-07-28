@@ -70,9 +70,14 @@ tests. It is not an execution-specific evidence ledger.
   again from a concrete low-confidence or missing-information state
 - Implementation consequence: TRACE treats insufficiency as a research task
   before treating it as a terminal abstention, subject to deterministic round,
-  request, per-task retry, document, extracted-record, time, and
-  no-new-evidence limits; retryable failures are attempted at most the
-  configured `maxAttemptsPerTask` before lower-priority sources are exhausted
+  request, per-gap recovery, document, extracted-record, time, and
+  no-new-evidence limits. Identical tasks and normalized queries are never
+  replayed; at most two lineage-tracked recoveries must materially change the
+  query, source, or evidence type. The built-in autonomous web planner uses a
+  query rewrite followed by source/evidence-type expansion. Natural-language
+  query identity ignores recovery-stage, result-count, credential-variable,
+  and excluded-URL bookkeeping so cosmetic parameter changes cannot qualify
+  as recovery.
 - Implemented locations: `src/research/loop.ts`, `src/research/trace-runtime.ts`,
   research log output, and research-loop tests
 - Limitation: FLARE's sentence-level confidence trigger and general
@@ -105,13 +110,37 @@ tests. It is not an execution-specific evidence ledger.
   unchanged into generation
 - Implementation consequence: connector results are assessed for novelty,
   cutoff eligibility, target identity, and route relevance. A failure or
-  no-progress result allows the next distinct source already present in the
-  explicit plan; identical query fingerprints remain blocked.
-- Implemented locations: acquisition loop, source plan, connector result
-  policy, and failure log
+  no-progress result can trigger a distinct query rewrite and then a bounded
+  source/evidence-type expansion; identical query fingerprints remain blocked.
+- Implemented locations: acquisition loop, autonomous web planner, source
+  plan, connector result policy, and failure log
 - Limitation: the paper's retrieval evaluator and web-search setting are not
-  adopted as authoritative evidence-quality labels. TRACE does not yet
-  autonomously broaden a web search beyond its explicit plan.
+  adopted as authoritative evidence-quality labels. TRACE's current query
+  transformations are deterministic route/gap heuristics, not an LLM-trained
+  retrieval policy.
+
+### Brave Search API discovery boundary
+
+- Documentation: Brave Search API
+  [Web Search reference](https://api-dashboard.search.brave.com/api-reference/web/search/get),
+  [authentication guide](https://api-dashboard.search.brave.com/documentation/guides/authentication),
+  and [rate-limit guide](https://api-dashboard.search.brave.com/documentation/guides/rate-limiting)
+- Evidence type: official provider documentation
+- Adopted principle: use the fixed Web Search endpoint with an
+  `X-Subscription-Token`, bounded query/result parameters, strict safe search,
+  explicit language, and structured handling of HTTP 429 and provider errors
+- Implementation consequence: TRACE accepts the API output only as discovery
+  metadata, persists neither the credential nor search snippets as evidence,
+  and reacquires selected public HTTPS URLs through its independently
+  validated and DNS-pinned document path. Every URL submitted to that path is
+  logged and contributes to later bounded recovery exclusion lists.
+- Implemented locations: `src/providers/brave-search.ts`,
+  `src/research/web-planner.ts`, and
+  `src/research/connectors/web-search.ts`
+- Limitation: standalone use requires a separately provisioned provider
+  credential and compliance with the account's current usage and storage
+  terms. The Codex host web tool is not automatically available inside the
+  TRACE CLI process.
 
 ### Lewis et al., “Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks”
 

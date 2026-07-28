@@ -44,23 +44,32 @@ output as an appraisal or investment recommendation.
      --out <output-dir>
    ```
 
-   The implemented source kinds are `document-url`, `sec-companyfacts`, and
-   `clinical-trial-by-nct`. Mark every source `target`, `peer`, or `market`;
-   never treat a peer's operating facts as target-company inputs. The loop
-   will:
+   The implemented direct source kinds are `document-url`,
+   `sec-companyfacts`, and `clinical-trial-by-nct`. A plan may also opt into
+   bounded Brave discovery with `autonomousWeb`; resolve the API key from the
+   environment variable named in the plan and never persist it. Mark every
+   direct source `target`, `peer`, or `market`; never treat a peer's operating
+   facts as target-company inputs. The loop will:
    - turn each decision-controlling gap into a prioritized research task;
-   - retry explicitly retryable connector failures within the configured
-     per-task attempt cap, then try the next distinct configured source,
-     structured API, or document representation;
+   - never replay an identical task or normalized query;
+   - allow at most two explicit, lineage-tracked recoveries per gap; the
+     built-in autonomous web planner first rewrites the query, then expands the
+     source or evidence type;
+   - try the next distinct configured source, structured API, or document
+     representation when a recovery is not appropriate;
    - normalize and deduplicate new evidence, then recompute sufficiency, route,
      scenarios, and review;
    - stop after the configured request/round budget, when no eligible novel
-     evidence is added, or when entity ambiguity makes further collection
-     unsafe.
+     evidence is added and no distinct recovery or alternative remains, or
+     when entity ambiguity makes further collection unsafe.
    Generic target documents require clause-local target naming before TRACE
    promotes a fact to target scope. For a historical measurement date, reject
    a later-acquired generic document when no exact declared or extracted
    publication date is available.
+   Treat search titles and snippets as discovery metadata only. Reacquire each
+   selected URL through the pinned document provider; only its fetched,
+   hashed, cutoff-eligible target clauses may support qualitative routing,
+   operating claims, or quantitative inputs.
 7. If exact valuation inputs remain unavailable, use a route-appropriate
    proxy, peer multiple, or low/base/high sensitivity only when that input is
    present in the evidence ledger with explicit provenance. TRACE does not yet
@@ -83,15 +92,19 @@ output as an appraisal or investment recommendation.
 - Do not use information published after the measurement-date cutoff.
 - Mark every quantitative input as observed, extracted, calculated, assumed,
   inferred, or unknown.
-- Record failed access and extraction attempts; never cite search snippets as
+- Record connector failures and every document URL actually attempted; nested
+  discovery-candidate failure codes may be aggregated when only one
+  representative failure carries full detail. Never cite search snippets as
   evidence.
 - Keep raw HTML, JSON, text, and PDF acquisition inside the provenance
   boundary. Hash retrieved bytes, preserve content type and retrieval time,
   and retain page/field locators when available.
-- Let missing evidence drive the next query. Repeat an identical failed query
-  only when the connector marks it retryable and the bounded attempt cap has
-  not been reached; do not keep looping after recovery paths add no new
-  cutoff-eligible evidence.
+- Let missing evidence drive the next query. Never repeat an identical failed
+  query. A recovery must materially rewrite the query, change the source
+  boundary, or expand the evidence type, and must stop after two recoveries or
+  when the remaining path cannot reduce the gap. Do not count a changed stage,
+  result limit, credential-variable name, or excluded-URL list as a query
+  rewrite.
 
 ## Valuation guardrails
 

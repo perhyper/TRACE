@@ -17,6 +17,7 @@ import type {
 } from "../providers/evidence-bundle.js";
 import {
   acquiredSourceSchema,
+  attemptedSourceUrlsSchema,
   connectorFailureSchema,
   defaultResearchLoopPolicy,
   parseMissingInformation,
@@ -58,7 +59,8 @@ export async function runBoundedResearchLoop(
     input.monotonicNow ?? (() => performance.now())
   );
   const attemptedTaskFingerprints = new Set<string>();
-  const taskAttemptCounts = new Map<string, number>();
+  const attemptedQueryFingerprints = new Set<string>();
+  const attemptHistory: ResearchTaskExecution[] = [];
   const rounds: ResearchRoundResult[] = [];
   let tasksExecuted = 0;
   let documentsAcquired = 0;
@@ -140,11 +142,18 @@ export async function runBoundedResearchLoop(
           0,
           policy.maxDurationMs - durationMs
         ),
-        attemptedTaskFingerprints
+        attemptedTaskFingerprints,
+        attemptedQueryFingerprints,
+        attemptHistory: [...attemptHistory],
+        maxRecoveriesPerMissingInformation:
+          policy.maxRecoveriesPerMissingInformation
       }),
       missingInformation,
       input.connectors,
-      attemptedTaskFingerprints
+      attemptedTaskFingerprints,
+      attemptedQueryFingerprints,
+      attemptHistory,
+      policy.maxRecoveriesPerMissingInformation
     );
     const ledgerBeforeRound = ledger;
     const eligibleEvidenceIdsBefore = sortedEvidenceIds(ledgerBeforeRound);
@@ -248,22 +257,18 @@ export async function runBoundedResearchLoop(
         bundle,
         policy.maxEvidenceRecords - evidenceRecordsAcquired
       );
+      const taskFingerprint = researchTaskFingerprint(task);
+      const queryFingerprint = researchQueryFingerprint(task);
       const execution = {
         task,
+        taskFingerprint,
+        queryFingerprint,
         result: admission.result
       } satisfies ResearchTaskExecution;
 
-      const taskFingerprint = researchTaskFingerprint(task);
-      const taskAttemptCount =
-        (taskAttemptCounts.get(taskFingerprint) ?? 0) + 1;
-      taskAttemptCounts.set(taskFingerprint, taskAttemptCount);
-      if (
-        admission.result.status === "acquired" ||
-        !admission.result.failure.retryable ||
-        taskAttemptCount >= policy.maxAttemptsPerTask
-      ) {
-        attemptedTaskFingerprints.add(taskFingerprint);
-      }
+      attemptedTaskFingerprints.add(taskFingerprint);
+      attemptedQueryFingerprints.add(queryFingerprint);
+      attemptHistory.push(execution);
       tasksExecuted += 1;
       budgetUnitsConsumed += task.budgetCost;
       documentsAcquired += admission.documentsAdded;
@@ -372,6 +377,49 @@ export function researchTaskFingerprint(task: ResearchTask): string {
   return createHash("sha256").update(payload).digest("hex");
 }
 
+export function researchQueryFingerprint(task: ResearchTask): string {
+  const parsedTask = researchTaskSchema.parse(task);
+  const payload = canonicalQueryFingerprintPayload(parsedTask.query);
+
+  return createHash("sha256")
+    .update(stableJson(payload))
+    .digest("hex");
+}
+
+function canonicalQueryFingerprintPayload(
+  query: ResearchTask["query"]
+): ResearchTask["query"] {
+  const naturalLanguageQuery = query["query"];
+
+  if (typeof naturalLanguageQuery !== "string") {
+    return query;
+  }
+
+  const semanticQuery = Object.fromEntries(
+    Object.entries(query).filter(
+      ([key]) => !queryFingerprintBookkeepingKeys.has(key)
+    )
+  );
+
+  return {
+    ...semanticQuery,
+    query: naturalLanguageQuery
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()
+      .replace(/\s+/gu, " ")
+  };
+}
+
+const queryFingerprintBookkeepingKeys = new Set([
+  "apiKeyEnv",
+  "excludedUrls",
+  "maxResults",
+  "snippetsAreEvidence",
+  "stage"
+]);
+
 function resolvePolicy(
   policy: Partial<ResearchLoopPolicy> | undefined
 ): ResearchLoopPolicy {
@@ -385,14 +433,24 @@ function validateAndSortPlannedTasks(
   rawTasks: readonly ResearchTask[],
   missingInformation: readonly { readonly id: string }[],
   connectors: ReadonlyMap<string, ResearchConnector>,
-  attemptedTaskFingerprints: ReadonlySet<string>
+  attemptedTaskFingerprints: ReadonlySet<string>,
+  attemptedQueryFingerprints: ReadonlySet<string>,
+  attemptHistory: readonly ResearchTaskExecution[],
+  maxRecoveriesPerMissingInformation: number
 ): ResearchTask[] {
   const missingInformationIds = new Set(
     missingInformation.map((item) => item.id)
   );
   const taskIds = new Set<string>();
   const fingerprints = new Set<string>();
-  const tasks: ResearchTask[] = [];
+  const queryFingerprints = new Set<string>();
+  const candidates: ResearchTask[] = [];
+  const attemptedTasksById = new Map(
+    attemptHistory.map((execution) => [
+      execution.task.id,
+      execution.task
+    ] as const)
+  );
 
   for (const rawTask of rawTasks) {
     const task = researchTaskSchema.parse(rawTask);
@@ -412,19 +470,158 @@ function validateAndSortPlannedTasks(
     connectorForTask(task, connectors);
     taskIds.add(task.id);
     const fingerprint = researchTaskFingerprint(task);
+    const queryFingerprint = researchQueryFingerprint(task);
+    const attemptedTaskWithSameId = attemptedTasksById.get(task.id);
+
+    if (
+      attemptedTaskWithSameId !== undefined &&
+      !attemptedTaskFingerprints.has(fingerprint) &&
+      !attemptedQueryFingerprints.has(queryFingerprint)
+    ) {
+      throw new ResearchIntegrityError(
+        `Research planner reused attempted task id ${task.id} for a different task`
+      );
+    }
 
     if (
       attemptedTaskFingerprints.has(fingerprint) ||
-      fingerprints.has(fingerprint)
+      attemptedQueryFingerprints.has(queryFingerprint) ||
+      fingerprints.has(fingerprint) ||
+      queryFingerprints.has(queryFingerprint)
     ) {
       continue;
     }
 
     fingerprints.add(fingerprint);
-    tasks.push(task);
+    queryFingerprints.add(queryFingerprint);
+    candidates.push(task);
   }
 
-  return tasks.sort(compareTasks);
+  const historyByMissingInformation = groupExecutionsByMissingInformation(
+    attemptHistory
+  );
+  const plannedRecoveryMissingInformationIds = new Set<string>();
+  const tasks: ResearchTask[] = [];
+
+  for (const candidate of candidates.sort(compareTasks)) {
+    if (candidate.recovery === undefined) {
+      tasks.push(candidate);
+      continue;
+    }
+
+    if (
+      plannedRecoveryMissingInformationIds.has(
+        candidate.missingInformationId
+      )
+    ) {
+      continue;
+    }
+
+    const history =
+      historyByMissingInformation.get(candidate.missingInformationId) ?? [];
+    const priorRecoveries = history.filter(
+      (execution) => execution.task.recovery !== undefined
+    );
+
+    if (priorRecoveries.length >= maxRecoveriesPerMissingInformation) {
+      continue;
+    }
+
+    validateRecoveryLineage(candidate, history, priorRecoveries);
+    plannedRecoveryMissingInformationIds.add(
+      candidate.missingInformationId
+    );
+    tasks.push(candidate);
+  }
+
+  return tasks;
+}
+
+function groupExecutionsByMissingInformation(
+  executions: readonly ResearchTaskExecution[]
+): Map<string, ResearchTaskExecution[]> {
+  const grouped = new Map<string, ResearchTaskExecution[]>();
+
+  for (const execution of executions) {
+    const existing = grouped.get(execution.task.missingInformationId);
+
+    if (existing === undefined) {
+      grouped.set(execution.task.missingInformationId, [execution]);
+    } else {
+      existing.push(execution);
+    }
+  }
+
+  return grouped;
+}
+
+function validateRecoveryLineage(
+  task: ResearchTask,
+  history: readonly ResearchTaskExecution[],
+  priorRecoveries: readonly ResearchTaskExecution[]
+): void {
+  const recovery = task.recovery;
+
+  if (recovery === undefined) {
+    throw new ResearchIntegrityError(
+      `Research task ${task.id} is missing recovery lineage metadata`
+    );
+  }
+
+  const expectedAttempt = priorRecoveries.length + 2;
+
+  if (recovery.attempt !== expectedAttempt) {
+    throw new ResearchIntegrityError(
+      `Research task ${task.id} declares recovery attempt ${String(recovery.attempt)} but expected ${String(expectedAttempt)}`
+    );
+  }
+
+  const parentExecution = history.find(
+    (execution) => execution.task.id === recovery.parentTaskId
+  );
+
+  if (parentExecution === undefined) {
+    throw new ResearchIntegrityError(
+      `Research task ${task.id} recovery parent ${recovery.parentTaskId} is not in prior attempt history`
+    );
+  }
+
+  const parent = parentExecution.task;
+
+  if (parent.missingInformationId !== task.missingInformationId) {
+    throw new ResearchIntegrityError(
+      `Research task ${task.id} recovery parent targets different missing information`
+    );
+  }
+
+  if (recovery.attempt === 2 && parent.recovery !== undefined) {
+    throw new ResearchIntegrityError(
+      `Research task ${task.id} attempt 2 must descend from an initial task`
+    );
+  }
+
+  if (recovery.attempt === 3) {
+    const previousRecovery = priorRecoveries.at(-1);
+
+    if (
+      previousRecovery === undefined ||
+      recovery.parentTaskId !== previousRecovery.task.id
+    ) {
+      throw new ResearchIntegrityError(
+        `Research task ${task.id} attempt 3 must descend from the prior recovery`
+      );
+    }
+  }
+
+  if (
+    recovery.recoveryStrategy === "evidence-type-expansion" &&
+    parent.connectorId === task.connectorId &&
+    parent.sourceType === task.sourceType
+  ) {
+    throw new ResearchIntegrityError(
+      `Research task ${task.id} labels an unchanged evidence type as evidence-type-expansion`
+    );
+  }
 }
 
 function connectorForTask(
@@ -596,10 +793,17 @@ function validateConnectorResult(
   connector: ResearchConnector,
   task: ResearchTask
 ): ResearchConnectorResult {
+  const attemptedSourceUrls = attemptedSourceUrlsSchema
+    .optional()
+    .parse(rawResult.attemptedSourceUrls);
+
   if (rawResult.status === "failed") {
     return {
       status: "failed",
-      failure: connectorFailureSchema.parse(rawResult.failure)
+      failure: connectorFailureSchema.parse(rawResult.failure),
+      ...(attemptedSourceUrls === undefined
+        ? {}
+        : { attemptedSourceUrls })
     };
   }
 
@@ -643,7 +847,10 @@ function validateConnectorResult(
   return {
     status: "acquired",
     source,
-    sourceRecords
+    sourceRecords,
+    ...(attemptedSourceUrls === undefined
+      ? {}
+      : { attemptedSourceUrls })
   };
 }
 

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "trace.research-plan.v1",
+  "sources": [],
+  "autonomousWeb": {
+    "provider": "brave",
+    "apiKeyEnv": "BRAVE_SEARCH_API_KEY",
+    "maxResultsPerQuery": 3,
+    "searchLanguage": "en"
+  },
+  "policy": {
+    "maxRounds": 3,
+    "maxTasks": 9,
+    "maxTasksPerRound": 1,
+    "maxRecoveriesPerMissingInformation": 2,
+    "maxBudgetUnits": 12,
+    "maxDocuments": 3,
+    "maxEvidenceRecords": 500,
+    "maxDurationMs": 60000
+  }
+}

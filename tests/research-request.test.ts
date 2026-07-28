@@ -4,6 +4,15 @@ import {
   buildPlannedResearchRuntime,
   traceResearchPlanSchema
 } from "../src/research/request.js";
+import type {
+  ResearchConnector
+} from "../src/research/contracts.js";
+import {
+  braveWebSearchConnectorId
+} from "../src/research/web-planner.js";
+import {
+  BraveWebSearchConnector
+} from "../src/research/connectors/web-search.js";
 
 function plan() {
   return {
@@ -133,5 +142,84 @@ describe("TRACE planned research request", () => {
         ]
       })
     ).toThrow();
+  });
+
+  it("allows autonomous web research without explicit sources and applies safe defaults", () => {
+    const autonomousPlan = traceResearchPlanSchema.parse({
+      schemaVersion: "trace.research-plan.v1",
+      autonomousWeb: {
+        provider: "brave",
+        allowedDomains: ["SEC.GOV", "clinicaltrials.gov"]
+      }
+    });
+
+    expect(autonomousPlan).toMatchObject({
+      sources: [],
+      autonomousWeb: {
+        provider: "brave",
+        apiKeyEnv: "BRAVE_SEARCH_API_KEY",
+        maxResultsPerQuery: 3,
+        allowedDomains: ["clinicaltrials.gov", "sec.gov"],
+        searchLanguage: "en"
+      }
+    });
+
+    expect(() =>
+      traceResearchPlanSchema.parse({
+        schemaVersion: "trace.research-plan.v1",
+        sources: []
+      })
+    ).toThrow("at least one explicit source or autonomousWeb");
+  });
+
+  it("registers an injected connector that honors the autonomous web contract", () => {
+    const connector = {
+      id: braveWebSearchConnectorId,
+      sourceType: "web",
+      execute: () =>
+        Promise.resolve({
+          status: "failed",
+          failure: {
+            stage: "access",
+            code: "test-only",
+            note: "Test connector does not access the network.",
+            retryable: false,
+            attemptedAt: "2026-03-24T00:00:00Z"
+          }
+        })
+    } satisfies ResearchConnector;
+    const runtime = buildPlannedResearchRuntime(
+      {
+        schemaVersion: "trace.research-plan.v1",
+        sources: [],
+        autonomousWeb: {
+          provider: "brave"
+        }
+      },
+      {
+        autonomousWeb: connector
+      }
+    );
+
+    expect(runtime.connectors.get(braveWebSearchConnectorId)).toBe(connector);
+  });
+
+  it("registers the production web connector when autonomous discovery is enabled", () => {
+    const runtime = buildPlannedResearchRuntime(
+      {
+        schemaVersion: "trace.research-plan.v1",
+        sources: [],
+        autonomousWeb: {
+          provider: "brave"
+        }
+      },
+      {
+        environment: {}
+      }
+    );
+
+    expect(
+      runtime.connectors.get(braveWebSearchConnectorId)
+    ).toBeInstanceOf(BraveWebSearchConnector);
   });
 });

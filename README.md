@@ -56,9 +56,10 @@ npm run trace -- research \
   --out <output-directory>
 ```
 
-Research plans use `trace.research-plan.v1`. Each source is explicit and
-auditable; TRACE does not silently search or train on a locked evaluation set.
-The implemented source kinds are:
+Research plans use `trace.research-plan.v1`. Explicit sources remain
+auditable, and bounded autonomous discovery is an opt-in plan capability.
+TRACE never trains on a locked evaluation set. The implemented direct source
+kinds are:
 
 - `document-url`: an HTTPS HTML, JSON, text, or PDF source. Generic documents
   cannot self-assert audited, regulatory, government, legal-record, or
@@ -66,6 +67,17 @@ The implemented source kinds are:
 - `sec-companyfacts`: cutoff-aware SEC XBRL facts. A descriptive SEC
   `userAgent` is required.
 - `clinical-trial-by-nct`: one exact ClinicalTrials.gov API v2 study.
+
+Set `autonomousWeb.provider` to `brave` to let missing-information gaps produce
+bounded web discovery queries. The standalone CLI uses the environment
+variable named by `apiKeyEnv` (default `BRAVE_SEARCH_API_KEY`). Codex's own web
+tool is a host capability and is not automatically inherited by a local CLI
+process, so the runtime uses an explicit provider adapter instead. Generated
+queries, recovery lineage, and every discovery URL actually submitted to
+document acquisition are logged and fed into later bounded recovery exclusion
+lists. Search titles and snippets are discovery metadata only: TRACE must
+reacquire a result URL through the pinned HTTPS document provider before any
+clause can enter the evidence ledger.
 
 Every source also has a `subjectRole` of `target`, `peer`, or `market`
 (`target` by default). Target-role connectors fail closed when the SEC entity,
@@ -82,6 +94,12 @@ Minimal plan shape:
 ```json
 {
   "schemaVersion": "trace.research-plan.v1",
+  "autonomousWeb": {
+    "provider": "brave",
+    "apiKeyEnv": "BRAVE_SEARCH_API_KEY",
+    "maxResultsPerQuery": 3,
+    "searchLanguage": "en"
+  },
   "sources": [
     {
       "id": "company-metrics",
@@ -111,7 +129,7 @@ Minimal plan shape:
     "maxRounds": 3,
     "maxTasks": 12,
     "maxTasksPerRound": 4,
-    "maxAttemptsPerTask": 2,
+    "maxRecoveriesPerMissingInformation": 2,
     "maxBudgetUnits": 12,
     "maxDocuments": 24,
     "maxEvidenceRecords": 2000,
@@ -120,14 +138,25 @@ Minimal plan shape:
 }
 ```
 
-The loop retries a connector failure only when the connector marks it
-retryable, up to `maxAttemptsPerTask`; successful, non-retryable, and exhausted
-query fingerprints are then blocked. If the gap remains, it can expand to a
-distinct lower-priority source in a later round. It has hard task deadlines,
-exception-to-failure conversion, document and extracted-record limits, cutoff
-filtering, source hashing, and no-new-evidence stopping.
+The loop never repeats an identical task or normalized query. A gap may have
+at most two explicit recovery tasks after its initial attempt. The built-in
+autonomous web planner uses query rewrite first, then source or evidence-type
+expansion. Each recovery must name its parent, strategy, and attempt number and
+must have a different fingerprint. Independent preconfigured sources remain
+valid alternatives. Provider credentials, network failures, and rate limits
+do not trigger cosmetic query changes.
+Changing only the recovery stage, result count, credential-variable name, or
+excluded-URL bookkeeping does not count as a rewritten natural-language query.
+The loop also has hard task deadlines, exception-to-failure conversion,
+document and extracted-record limits, cutoff filtering, source hashing, and
+no-new-evidence stopping.
 One acquired document counts as one document even if it yields many
 provenance-preserving chunks.
+
+The autonomous example plan is
+`fixtures/research/autonomous-web-example-plan.json`. Configure its named
+credential through the local secret/environment mechanism; never commit an API
+key.
 
 Outputs are `report.json`, `report.md`, `execution-log.json`,
 `enriched-evidence-bundle.json`, and `research-log.json`. Command status is

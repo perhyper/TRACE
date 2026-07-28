@@ -1,10 +1,13 @@
 export {
   acquiredSourceSchema,
+  attemptedSourceUrlsSchema,
   connectorFailureSchema,
   defaultResearchLoopPolicy,
   jsonObjectSchema,
   jsonValueSchema,
   researchLoopPolicySchema,
+  researchRecoverySchema,
+  researchRecoveryStrategySchema,
   researchSourceTypeSchema,
   researchStopReasonSchema,
   researchTaskSchema,
@@ -25,6 +28,8 @@ export type {
   ResearchLoopResult,
   ResearchPlanContext,
   ResearchPlanner,
+  ResearchRecovery,
+  ResearchRecoveryStrategy,
   ResearchRoundResult,
   ResearchSourceType,
   ResearchStopReason,
@@ -35,6 +40,7 @@ export type {
 } from "./contracts.js";
 export {
   ResearchIntegrityError,
+  researchQueryFingerprint,
   researchTaskFingerprint,
   runBoundedResearchLoop
 } from "./loop.js";
@@ -50,11 +56,31 @@ export {
   ResearchDocumentConnector
 } from "./connectors/document.js";
 export {
+  BraveWebSearchConnector
+} from "./connectors/web-search.js";
+export type {
+  BraveWebSearchConnectorOptions,
+  BraveWebSearchFunction
+} from "./connectors/web-search.js";
+export {
   SecEdgarCompanyFactsConnector
 } from "./connectors/sec-edgar.js";
 export type {
   SecEdgarConnectorOptions
 } from "./connectors/sec-edgar.js";
+export {
+  autonomousWebConfigSchema,
+  autonomousWebStageSchema,
+  braveWebSearchConnectorId,
+  braveWebSearchQuerySchema,
+  createAutonomousWebPlanner,
+  planAutonomousWebTasks
+} from "./web-planner.js";
+export type {
+  AutonomousWebConfig,
+  AutonomousWebStage,
+  BraveWebSearchQuery
+} from "./web-planner.js";
 export {
   buildPlannedResearchRuntime,
   loadTraceResearchPlan,

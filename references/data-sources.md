@@ -94,10 +94,36 @@ release.
 - Current limit: the CLI plan exposes exact-NCT acquisition only. Sponsor-wide
   discovery is not yet wired into `trace research`.
 
+### Brave Search discovery
+
+- Provider: Brave Search API
+- Documentation:
+  https://api-dashboard.search.brave.com/api-reference/web/search/get
+  and
+  https://api-dashboard.search.brave.com/documentation/guides/authentication;
+  current product and result-storage terms must be checked at
+  https://brave.com/search/api/
+- Access: opt-in `autonomousWeb` plan block and a credential resolved from the
+  environment variable named by `apiKeyEnv`
+- Coverage: discovery of public HTTPS pages for a concrete
+  missing-information gap; initial authoritative query, alias/query rewrite,
+  then source/evidence-type expansion
+- Evidence rule: titles and snippets are never ledger evidence. A selected URL
+  must be reacquired, hashed, cutoff-checked, identity-scoped, and
+  clause-attributed by the generic document connector.
+- Risks: provider availability, quota, ranking bias, account-specific storage
+  terms, and current-page contamination of historical analysis. Credential,
+  HTTP, network, timeout, and quota failures stop the provider rather than
+  producing cosmetically different repeats.
+- Implemented modules: bounded provider, three-stage planner, recovery lineage,
+  public-HTTPS/domain filters, logging every URL actually submitted to document
+  acquisition, using those URLs to populate bounded recovery exclusion lists,
+  and pinned document reacquisition
+
 ### Generic HTTPS document acquisition
 
-- Provider: source-specific; only URLs explicitly selected by a connector or
-  research plan are eligible
+- Provider: source-specific; URLs explicitly selected by a research plan or
+  selected by the bounded discovery connector are eligible
 - Access: HTTPS HTML, JSON, plain text, and PDF; each source keeps its own
   terms, redistribution status, and automated-access requirements
 - Coverage: official filings, company pages, government records, product and

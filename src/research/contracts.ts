@@ -70,6 +70,20 @@ export const sourceTypeDefinitionSchema = z
   })
   .strict();
 
+export const researchRecoveryStrategySchema = z.enum([
+  "query-rewrite",
+  "source-expansion",
+  "evidence-type-expansion"
+]);
+
+export const researchRecoverySchema = z
+  .object({
+    recoveryStrategy: researchRecoveryStrategySchema,
+    parentTaskId: identifierSchema,
+    attempt: z.number().int().min(2).max(3)
+  })
+  .strict();
+
 export const researchTaskSchema = z
   .object({
     id: identifierSchema,
@@ -77,10 +91,20 @@ export const researchTaskSchema = z
     connectorId: identifierSchema,
     sourceType: researchSourceTypeSchema,
     query: jsonObjectSchema,
+    recovery: researchRecoverySchema.optional(),
     budgetCost: z.number().int().positive(),
     priority: z.number().int().min(0).max(100).default(50)
   })
-  .strict();
+  .strict()
+  .superRefine((task, context) => {
+    if (task.recovery?.parentTaskId === task.id) {
+      context.addIssue({
+        code: "custom",
+        path: ["recovery", "parentTaskId"],
+        message: "A recovery task cannot name itself as its parent"
+      });
+    }
+  });
 
 export const acquiredSourceSchema = z
   .object({
@@ -115,12 +139,16 @@ export const connectorFailureSchema = z
   })
   .strict();
 
+export const attemptedSourceUrlsSchema = z
+  .array(z.url())
+  .max(100);
+
 export const researchLoopPolicySchema = z
   .object({
     maxRounds: z.number().int().positive().max(20),
     maxTasks: z.number().int().positive().max(1_000),
     maxTasksPerRound: z.number().int().positive().max(100),
-    maxAttemptsPerTask: z.number().int().positive().max(10),
+    maxRecoveriesPerMissingInformation: z.number().int().min(0).max(2),
     maxBudgetUnits: z.number().int().positive().max(100_000),
     maxDocuments: z.number().int().positive().max(10_000),
     maxEvidenceRecords: z.number().int().positive().max(100_000),
@@ -132,7 +160,7 @@ export const defaultResearchLoopPolicy = researchLoopPolicySchema.parse({
   maxRounds: 3,
   maxTasks: 12,
   maxTasksPerRound: 4,
-  maxAttemptsPerTask: 2,
+  maxRecoveriesPerMissingInformation: 2,
   maxBudgetUnits: 12,
   maxDocuments: 24,
   maxEvidenceRecords: 2_000,
@@ -142,6 +170,8 @@ export const defaultResearchLoopPolicy = researchLoopPolicySchema.parse({
 export type ResearchSourceType = z.infer<typeof researchSourceTypeSchema>;
 export type SourceAuthorityTier = z.infer<typeof sourceAuthorityTierSchema>;
 export type SourceTypeDefinition = z.infer<typeof sourceTypeDefinitionSchema>;
+export type ResearchRecoveryStrategy = z.infer<typeof researchRecoveryStrategySchema>;
+export type ResearchRecovery = z.infer<typeof researchRecoverySchema>;
 export type ResearchTask = z.infer<typeof researchTaskSchema>;
 export type AcquiredSource = z.infer<typeof acquiredSourceSchema>;
 export type ConnectorFailure = z.infer<typeof connectorFailureSchema>;
@@ -152,10 +182,12 @@ export type ResearchConnectorResult =
       readonly status: "acquired";
       readonly source: AcquiredSource;
       readonly sourceRecords: readonly EvidenceBundleSourceRecord[];
+      readonly attemptedSourceUrls?: readonly string[];
     }
   | {
       readonly status: "failed";
       readonly failure: ConnectorFailure;
+      readonly attemptedSourceUrls?: readonly string[];
     };
 
 export interface ResearchConnectorContext {
@@ -186,6 +218,9 @@ export interface ResearchPlanContext {
   readonly remainingEvidenceRecordSlots?: number;
   readonly remainingDurationMs?: number;
   readonly attemptedTaskFingerprints: ReadonlySet<string>;
+  readonly attemptedQueryFingerprints?: ReadonlySet<string>;
+  readonly attemptHistory?: readonly ResearchTaskExecution[];
+  readonly maxRecoveriesPerMissingInformation?: number;
 }
 
 export interface ResearchPlanner {
@@ -222,6 +257,8 @@ export type ResearchStopReason = z.infer<typeof researchStopReasonSchema>;
 
 export interface ResearchTaskExecution {
   readonly task: ResearchTask;
+  readonly taskFingerprint?: string;
+  readonly queryFingerprint?: string;
   readonly result: ResearchConnectorResult;
 }
 
