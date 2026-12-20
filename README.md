@@ -1,5 +1,7 @@
 # TRACE
 
+[Download the latest release](https://github.com/perhyper/TRACE/releases/latest) · [Release notes](CHANGELOG.md) · [Example analyst memo](references/example-memo.md)
+
 TRACE helps an agent investigate a private company when trading is thin,
 accounts are incomplete or the last financing price is hard to interpret.
 The [skill](SKILL.md) guides the agent through a dated investment question,
@@ -106,11 +108,14 @@ not erase a valid target valuation.
 
 ## Quick start
 
-Requirements: Node.js 22.18 or later and npm.
+Use Node.js 22.18 or later and npm. Download the release ZIP, extract it
+and open a terminal in the `trace` directory containing `SKILL.md` and
+`package.json`. Keep the skill and runtime together. From a Git checkout,
+run the same commands at the repository root.
 
 ```bash
-npm install
-npm run check
+npm ci
+npm run --silent trace -- --version
 ```
 
 ### A thin-evidence example

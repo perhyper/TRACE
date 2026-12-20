@@ -13,8 +13,14 @@ import {
 } from "./commands/benchmark-finqa-official.js";
 import { runValidateBenchmarkFreeze } from "./commands/validate-benchmark-freeze.js";
 import { runValidateBenchmarkManifest } from "./commands/validate-benchmark-manifest.js";
+import { defaultTraceRuntimeVersion } from "./runtime/analyzer.js";
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  if (argv[0] === "--version" || argv[0] === "-v") {
+    console.log(defaultTraceRuntimeVersion);
+    return 0;
+  }
+
   if (argv[0] === "--help" || argv[0] === "-h") {
     console.log(usage);
     return 0;

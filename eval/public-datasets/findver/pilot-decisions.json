@@ -1,0 +1,14 @@
+[
+  {"id":"numeric-val-88","verdict":"contradicted","citations":[147,148,161],"reason":"Operating cash declined from 3,480 to 1,527 in thousands, a decrease of about 56%."},
+  {"id":"knowledge-val-20","verdict":"insufficient","citations":[190,192,238],"reason":"The table gives a combined common ownership percentage. Voting terms and the effects of redemptions on minority rights need separate support."},
+  {"id":"numeric-val-7","verdict":"contradicted","citations":[101,221,223],"reason":"The later issuance of 1.5 million shares is smaller than the earlier issuance of about 14.86 million."},
+  {"id":"numeric-val-140","verdict":"supported","citations":[93],"reason":"The reduction from 11 million claimed to 3 million estimated is 8 divided by 11, approximately 72.73%."},
+  {"id":"ie-val-33","verdict":"insufficient","citations":[2,10],"reason":"The prototype acquisition and vertical strategy are described. The timing and cause of the first automotive customer win remain unverified."},
+  {"id":"knowledge-val-171","verdict":"contradicted","citations":[74,77,78],"reason":"The loss table concerns contracts outside hedge accounting. It does not establish a failure of the separately designated cash flow hedges."},
+  {"id":"ie-val-206","verdict":"insufficient","citations":[246,143,217],"reason":"The impairment is supported. The passage on retained insurance exposures does not establish the size of the liabilities."},
+  {"id":"numeric-val-127","verdict":"insufficient","citations":[4,9,14,16],"reason":"The passages compare 2024 and 2023 quarters. The requested annual segment comparison is missing."},
+  {"id":"knowledge-val-177","verdict":"contradicted","citations":[277,263,274],"reason":"The swap amount was reclassified to interest expense. The claim assigns it to cost of sales."},
+  {"id":"ie-val-1","verdict":"contradicted","citations":[391,211],"reason":"The signature date is April 17. The timing of the support agreement is tied to execution of the BCA."},
+  {"id":"ie-val-202","verdict":"insufficient","citations":[7,176,175],"reason":"The units figure covers several entities together. Net income and the subsidiary-specific amount are unresolved."},
+  {"id":"knowledge-val-89","verdict":"contradicted","citations":[113,118,13],"reason":"The derivative remeasurement and working capital proceeds do not address the stated board and committee deficiencies. The financing is also subsequent to the 2023 mark."}
+]

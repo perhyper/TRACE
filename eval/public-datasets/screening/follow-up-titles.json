@@ -1,0 +1,58 @@
+[
+  {
+    "company": "Wabi",
+    "publishedDate": "2026-10-29",
+    "title": "Wabi Raises $55 Million At A $1.25 Billion Valuation, Following Strong Early Demand",
+    "url": "https://www.prnewswire.com/news-releases/wabi-raises-55-million-at-a-1-25-billion-valuation-following-strong-early-demand-302923254.html",
+    "expectedUsdMillions": 1250
+  },
+  {
+    "company": "Augustus",
+    "publishedDate": "2026-07-21",
+    "title": "Augustus Announces $180M Series B at $1B Valuation to Give International Fintechs and Banks Access to the US Dollar",
+    "url": "https://www.prnewswire.com/apac/news-releases/augustus-announces-180m-series-b-at-1b-valuation-to-give-international-fintechs-and-banks-access-to-the-us-dollar-302830419.html",
+    "expectedUsdMillions": 1000
+  },
+  {
+    "company": "Flow Engineering",
+    "publishedDate": "2026-09-30",
+    "title": "Flow Engineering Raises $50M Series B at $750M Valuation to Make Hardware Iteration as Fast as Software",
+    "url": "https://www.prnewswire.com/news-releases/flow-engineering-raises-50m-series-b-at-750m-valuation-to-make-hardware-iteration-as-fast-as-software-302893606.html",
+    "expectedUsdMillions": 750
+  },
+  {
+    "company": "Parallel",
+    "publishedDate": "2026-04-29",
+    "title": "Parallel Raises at $2 Billion Valuation to Scale Web Infrastructure for Agents",
+    "url": "https://www.prnewswire.com/news-releases/parallel-raises-at-2-billion-valuation-to-scale-web-infrastructure-for-agents-302756350.html",
+    "expectedUsdMillions": 2000
+  },
+  {
+    "company": "Chainalysis",
+    "publishedDate": "2020-11-23",
+    "title": "Chainalysis Raises $100 Million at over $1 Billion Valuation To Expand Its Global Regulatory Platform for Surging Cryptocurrency Market",
+    "url": "https://www.prnewswire.com/news-releases/chainalysis-raises-100-million-at-over-1-billion-valuation-to-expand-its-global-regulatory-platform-for-surging-cryptocurrency-market-301179156.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "XPENG",
+    "publishedDate": "2026-08-24",
+    "title": "XPENG robotics business raises over US$900 million at a post-money valuation of over US$6.3 billion, accelerating physical AI deployment",
+    "url": "https://www.prnewswire.com/news-releases/xpeng-robotics-business-raises-over-us900-million-at-a-post-money-valuation-of-over-us6-3-billion-accelerating-physical-ai-deployment-302858203.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "Eureka Robotics",
+    "publishedDate": "2024-12-12",
+    "title": "Eureka Robotics Raises USD 10.5 Million Series A to Accelerate Deployment of Physical AI for Precision Manufacturing and Logistics",
+    "url": "https://www.prnewswire.com/news-releases/eureka-robotics-raises-usd-10-5-million-series-a-to-accelerate-deployment-of-physical-ai-for-precision-manufacturing-and-logistics-302330053.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "Hyro",
+    "publishedDate": "2025-10-21",
+    "title": "Hyro Raises $45M Strategic Growth Round to Accelerate AI Agent Adoption in Healthcare",
+    "url": "https://www.prnewswire.com/news-releases/hyro-raises-45m-strategic-growth-round-to-accelerate-ai-agent-adoption-in-healthcare-302589268.html",
+    "expectedUsdMillions": null
+  }
+]

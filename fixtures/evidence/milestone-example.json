@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "trace.evidence-bundle.v1",
+  "target": {
+    "legalName": "Illustrative Cloud Ltd",
+    "jurisdiction": "GB",
+    "identifiers": [{ "scheme": "other", "value": "synthetic-cloud" }],
+    "identityConfidence": "resolved"
+  },
+  "measurementDate": "2026-09-30",
+  "decisionMode": "valuation-review",
+  "sourceRecords": [
+    {
+      "id": "round",
+      "sourceUrl": "https://example.org/cloud/series-a",
+      "sourceTitle": "Illustrative Cloud Ltd financing and commercial plan",
+      "publishedDate": "2026-06-01",
+      "retrievedDate": "2026-09-30",
+      "sourceClass": "company-primary",
+      "epistemicClass": "extracted",
+      "shortExcerpt": "Illustrative Cloud Ltd builds subscription software and closed a Series A financing.",
+      "observedFacts": [
+        {
+          "id": "price",
+          "statement": "Illustrative Cloud Ltd raised $12M Series A at a $72M post-money valuation.",
+          "metric": "company-valuation", "value": 72, "unit": "USD millions",
+          "subjectRole": "target", "epistemicClass": "extracted",
+          "period": { "instantDate": "2026-06-01" }
+        },
+        {
+          "id": "launch-plan",
+          "statement": "Management expected the first paid deployment by August.",
+          "subjectRole": "target", "epistemicClass": "extracted",
+          "period": { "instantDate": "2026-06-01" },
+          "milestone": { "key": "First paid deployment", "dueDate": "2026-08-31", "event": "planned" }
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "sourceUrl": "https://example.org/cloud/september",
+      "sourceTitle": "Illustrative Cloud Ltd product update",
+      "publishedDate": "2026-09-10", "retrievedDate": "2026-09-30",
+      "sourceClass": "company-primary", "epistemicClass": "extracted",
+      "shortExcerpt": "The company reported a delay in paid deployment.",
+      "observedFacts": [{
+        "id": "delay",
+        "statement": "The customer postponed acceptance pending an integration review.",
+        "subjectRole": "target", "epistemicClass": "extracted",
+        "period": { "instantDate": "2026-09-10" },
+        "milestone": { "key": "First paid deployment", "dueDate": "2026-08-31", "event": "delayed" }
+      }]
+    }
+  ]
+}

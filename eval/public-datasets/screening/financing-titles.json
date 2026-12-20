@@ -1,0 +1,86 @@
+[
+  {
+    "company": "Mercor",
+    "publishedDate": "2024-09-19",
+    "title": "Mercor Raises $30M Series A at a $250M Valuation to Create Jobs with AI",
+    "url": "https://www.prnewswire.com/news-releases/mercor-raises-30m-series-a-at-a-250m-valuation-to-create-jobs-with-ai-302252449.html",
+    "expectedUsdMillions": 250
+  },
+  {
+    "company": "Databricks",
+    "publishedDate": "2024-12-17",
+    "title": "Databricks is Raising $10B Series J Investment at $62B Valuation",
+    "url": "https://www.databricks.com/company/newsroom/press-releases/databricks-raising-10b-series-j-investment-62b-valuation",
+    "expectedUsdMillions": 62000
+  },
+  {
+    "company": "Cyberhaven",
+    "publishedDate": "2025-04-02",
+    "title": "Cyberhaven Raises $100 Million Series D at $1 Billion Valuation",
+    "url": "https://www.prnewswire.com/news-releases/cyberhaven-raises-100-million-series-d-at-1-billion-valuation-302418497.html",
+    "expectedUsdMillions": 1000
+  },
+  {
+    "company": "Anthropic",
+    "publishedDate": "2025-03-03",
+    "title": "Anthropic raises Series E at $61.5B post-money valuation",
+    "url": "https://www.anthropic.com/news/anthropic-raises-series-e-at-usd61-5b-post-money-valuation",
+    "expectedUsdMillions": 61500
+  },
+  {
+    "company": "Kapital",
+    "publishedDate": "2025-09-02",
+    "title": "Kapital Doubles Valuation to $1.3B, Becomes Latin America's First AI Unicorn",
+    "url": "https://www.prnewswire.com/news-releases/kapital-doubles-valuation-to-1-3b-becomes-latin-americas-first-ai-unicorn-302543673.html",
+    "expectedUsdMillions": 1300
+  },
+  {
+    "company": "Eon",
+    "publishedDate": "2024-11-26",
+    "title": "Eon's Valuation Reaches $1.4 Billion in Under a Year, Becoming the Fastest Growing Company in Cloud Infrastructure",
+    "url": "https://www.prnewswire.com/news-releases/eons-valuation-reaches-1-4-billion-in-under-a-year-becoming-the-fastest-growing-company-in-cloud-infrastructure-302316568.html",
+    "expectedUsdMillions": 1400
+  },
+  {
+    "company": "Qwak",
+    "publishedDate": "2023-03-01",
+    "title": "Qwak MLOps Platform doubles valuation with $12M Bessemer funding",
+    "url": "https://www.prnewswire.com/il/news-releases/qwak-mlops-platform-doubles-valuation-with-12m-bessemer-funding-301759450.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "Oyster",
+    "publishedDate": "2022-04-20",
+    "title": "Oyster Raises $150M in Series C Funding at a $1 Billion-Plus Valuation",
+    "url": "https://www.prnewswire.com/news-releases/oyster-raises-150m-in-series-c-funding-at-a-1-billion-plus-valuation-301529113.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "Splash Financial",
+    "publishedDate": "2025-09-17",
+    "title": "Splash Financial Raises More Than $70 Million in Series C Round",
+    "url": "https://www.prnewswire.com/news-releases/splash-financial-raises-more-than-70-million-in-series-c-round-302559163.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "Nudge Security",
+    "publishedDate": "2025-11-18",
+    "title": "Nudge Security Raises $22.5M Series A to Secure Workforce AI and SaaS",
+    "url": "https://www.prnewswire.com/news-releases/nudge-security-raises-22-5m-series-a-to-secure-workforce-ai-and-saas-302617997.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "Saronic",
+    "publishedDate": "2025-02-18",
+    "title": "Saronic Raises $600M Series C to Take on Autonomous Shipbuilding",
+    "url": "https://www.prnewswire.com/news-releases/saronic-raises-600m-series-c-to-take-on-autonomous-shipbuilding-302379441.html",
+    "expectedUsdMillions": null
+  },
+  {
+    "company": "Beacon Therapeutics",
+    "publishedDate": "2024-07-03",
+    "title": "Beacon Therapeutics Raises $170 Million in Series B Funding to Advance Development of Ophthalmic Gene Therapies",
+    "url": "https://www.prnewswire.com/news-releases/beacon-therapeutics-raises-170-million-in-series-b-funding-to-advance-development-of-ophthalmic-gene-therapies-302188599.html",
+    "expectedUsdMillions": null
+  }
+]

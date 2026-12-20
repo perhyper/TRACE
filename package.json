@@ -1,9 +1,9 @@
 {
   "name": "trace",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Evidence-first TRACE runtime and CLI scaffold.",
+  "description": "TRACE skill and CLI for private-company research, diligence and valuation under limited information.",
   "scripts": {
     "trace": "node --import tsx src/cli.ts",
     "local-rag": "node --import tsx scripts/local-rag.ts",

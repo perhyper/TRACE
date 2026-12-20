@@ -1,6 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import packageMetadata from "../package.json" with { type: "json" };
+import { main } from "../src/cli.js";
 import { CliUsageError, parseTraceArgs } from "../src/cli/args.js";
+
+it.each(["--version", "-v"])("reports the package version with %s", async (flag) => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  try {
+    expect(await main([flag])).toBe(0);
+    expect(log).toHaveBeenCalledWith(packageMetadata.version);
+  } finally {
+    log.mockRestore();
+  }
+});
 
 describe("parseTraceArgs", () => {
   it("parses the analyze command with required paths", () => {

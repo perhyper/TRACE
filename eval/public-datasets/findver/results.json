@@ -1,0 +1,113 @@
+{
+  "status": "exploratory-development-only",
+  "commit": "e8bb237def4ce555a606a45edba22666e31df248",
+  "split": "testmini",
+  "splitHash": "09ffb848fec6cc38c7df153500f63388fa5fb7d9bc78300690ddbb83fa4e403a",
+  "reportsHash": "319de6a91d25215a40e71a1698f6f8c5a04a61bd8ce0ba0a34ee2c1a91b974f6",
+  "reports": 255,
+  "passages": 60871,
+  "cases": 700,
+  "retrieval": [
+    {
+      "subset": "all",
+      "cases": 700,
+      "overlap": {
+        "hitRateAt1": 0.398571,
+        "macroRecallAt5": 0.433311,
+        "anyAt5": 511,
+        "allAt5": 140
+      },
+      "bm25": {
+        "hitRateAt1": 0.632857,
+        "macroRecallAt5": 0.617539,
+        "anyAt5": 638,
+        "allAt5": 235
+      },
+      "numericTokenAlerts": {
+        "onEntailed": 144,
+        "onNonEntailed": 214,
+        "entailed": 350
+      }
+    },
+    {
+      "subset": "ie",
+      "cases": 250,
+      "overlap": {
+        "hitRateAt1": 0.52,
+        "macroRecallAt5": 0.473933,
+        "anyAt5": 204,
+        "allAt5": 50
+      },
+      "bm25": {
+        "hitRateAt1": 0.712,
+        "macroRecallAt5": 0.663333,
+        "anyAt5": 240,
+        "allAt5": 90
+      },
+      "numericTokenAlerts": {
+        "onEntailed": 23,
+        "onNonEntailed": 58,
+        "entailed": 125
+      }
+    },
+    {
+      "subset": "numeric",
+      "cases": 250,
+      "overlap": {
+        "hitRateAt1": 0.284,
+        "macroRecallAt5": 0.451467,
+        "anyAt5": 146,
+        "allAt5": 77
+      },
+      "bm25": {
+        "hitRateAt1": 0.524,
+        "macroRecallAt5": 0.6574,
+        "anyAt5": 209,
+        "allAt5": 118
+      },
+      "numericTokenAlerts": {
+        "onEntailed": 106,
+        "onNonEntailed": 122,
+        "entailed": 125
+      }
+    },
+    {
+      "subset": "knowledge",
+      "cases": 200,
+      "overlap": {
+        "hitRateAt1": 0.39,
+        "macroRecallAt5": 0.359839,
+        "anyAt5": 161,
+        "allAt5": 13
+      },
+      "bm25": {
+        "hitRateAt1": 0.67,
+        "macroRecallAt5": 0.51047,
+        "anyAt5": 189,
+        "allAt5": 27
+      },
+      "numericTokenAlerts": {
+        "onEntailed": 15,
+        "onNonEntailed": 34,
+        "entailed": 100
+      }
+    }
+  ],
+  "packetScope": "four-per-subset",
+  "packetHash": "02e23b84dbcd522bb162a8031bb2ddf909b8a8fd39b8b48cd07a25715eaaeb2b",
+  "review": {
+    "predictionsHash": "7ba1859da90759690ed8cd42c715f92724ae58bba6e4c762cae75dc5d5021f98",
+    "cases": 12,
+    "entailed": 6,
+    "accepted": 7,
+    "correct": 6,
+    "falseSupport": 0,
+    "falseRejection": 1,
+    "abstentions": 5,
+    "citedAll": 3,
+    "supportedPrecision": 1,
+    "supportedRecall": 0.166667,
+    "acceptedAccuracy": 0.857143,
+    "totalCorrectRate": 0.5
+  }
+}

@@ -6,6 +6,7 @@ import {
 
 export const usage = [
   "Usage:",
+  "  trace --version",
   "  trace analyze --input <evidence-bundle.json> --out <output-dir>",
   "  trace research --input <evidence-bundle.json> --plan <research-plan.json> --out <output-dir>",
   "  trace validate-benchmark-manifest --manifest <benchmark-manifest.json>",

@@ -1,0 +1,366 @@
+{
+  "status": "exploratory-development-only",
+  "sourceSha256": "39c6b435a7f68fecbd20a9183ec69b31a7963615a58bd129b12c809ca30952e7",
+  "directory": {
+    "snapshotDate": "2026-12-19",
+    "commit": "93d5a15a9bf3774734fc9c6db0ffd484a2d0d84b",
+    "sha256": "f6cf45226abb8ea57bc7707934a789d19c9c7ead544bc6dcf609b97e2696e4d3",
+    "profiles": 6422,
+    "excluded": {
+      "inactiveOrExited": 2037,
+      "unmapped": 3205,
+      "multiple": 57,
+      "empty": 4
+    },
+    "overall": {
+      "keyword": {
+        "cases": 1119,
+        "selected": 471,
+        "matches": 376,
+        "disagreements": 95,
+        "unassigned": 648
+      },
+      "trace": {
+        "cases": 1119,
+        "selected": 428,
+        "matches": 328,
+        "disagreements": 100,
+        "unassigned": 691
+      }
+    },
+    "bySector": [
+      {
+        "sector": "software-saas",
+        "keyword": {
+          "cases": 704,
+          "selected": 217,
+          "matches": 142,
+          "disagreements": 75,
+          "unassigned": 487
+        },
+        "trace": {
+          "cases": 704,
+          "selected": 237,
+          "matches": 178,
+          "disagreements": 59,
+          "unassigned": 467
+        }
+      },
+      {
+        "sector": "marketplace",
+        "keyword": {
+          "cases": 161,
+          "selected": 71,
+          "matches": 58,
+          "disagreements": 13,
+          "unassigned": 90
+        },
+        "trace": {
+          "cases": 161,
+          "selected": 85,
+          "matches": 59,
+          "disagreements": 26,
+          "unassigned": 76
+        }
+      },
+      {
+        "sector": "financial-services",
+        "keyword": {
+          "cases": 148,
+          "selected": 98,
+          "matches": 94,
+          "disagreements": 4,
+          "unassigned": 50
+        },
+        "trace": {
+          "cases": 148,
+          "selected": 44,
+          "matches": 32,
+          "disagreements": 12,
+          "unassigned": 104
+        }
+      },
+      {
+        "sector": "biotech-rnpv",
+        "keyword": {
+          "cases": 106,
+          "selected": 85,
+          "matches": 82,
+          "disagreements": 3,
+          "unassigned": 21
+        },
+        "trace": {
+          "cases": 106,
+          "selected": 62,
+          "matches": 59,
+          "disagreements": 3,
+          "unassigned": 44
+        }
+      }
+    ],
+    "onlyTraceMatches": 47,
+    "onlyKeywordMatches": 95
+  },
+  "financing": {
+    "sha256": "b6457dc0a67c7886ab3d823f8edc4f15d9224f6fb2e3faf50033da0edc9f7495",
+    "keyword": {
+      "positives": 6,
+      "exact": 6,
+      "emitted": 8,
+      "falsePositives": 2
+    },
+    "trace": {
+      "positives": 6,
+      "exact": 6,
+      "emitted": 6,
+      "falsePositives": 0
+    },
+    "cases": [
+      {
+        "company": "Mercor",
+        "expectedUsdMillions": 250,
+        "keyword": [
+          250
+        ],
+        "trace": [
+          250
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Databricks",
+        "expectedUsdMillions": 62000,
+        "keyword": [
+          62000
+        ],
+        "trace": [
+          62000
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Cyberhaven",
+        "expectedUsdMillions": 1000,
+        "keyword": [
+          1000
+        ],
+        "trace": [
+          1000
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Anthropic",
+        "expectedUsdMillions": 61500,
+        "keyword": [
+          61500
+        ],
+        "trace": [
+          61500
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Kapital",
+        "expectedUsdMillions": 1300,
+        "keyword": [
+          1300
+        ],
+        "trace": [
+          1300
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Eon",
+        "expectedUsdMillions": 1400,
+        "keyword": [
+          1400
+        ],
+        "trace": [
+          1400
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Qwak",
+        "expectedUsdMillions": null,
+        "keyword": [
+          12
+        ],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Oyster",
+        "expectedUsdMillions": null,
+        "keyword": [
+          1000
+        ],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Splash Financial",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Nudge Security",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Saronic",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Beacon Therapeutics",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      }
+    ]
+  },
+  "followUp": {
+    "sha256": "90a6b35fe6f1a49355d3f0ca2e85411235c18a39c3250c18a955a7fa6a948331",
+    "keyword": {
+      "positives": 4,
+      "exact": 4,
+      "emitted": 6,
+      "falsePositives": 2
+    },
+    "trace": {
+      "positives": 4,
+      "exact": 4,
+      "emitted": 4,
+      "falsePositives": 0
+    },
+    "cases": [
+      {
+        "company": "Wabi",
+        "expectedUsdMillions": 1250,
+        "keyword": [
+          1250
+        ],
+        "trace": [
+          1250
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Augustus",
+        "expectedUsdMillions": 1000,
+        "keyword": [
+          1000
+        ],
+        "trace": [
+          1000
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Flow Engineering",
+        "expectedUsdMillions": 750,
+        "keyword": [
+          750
+        ],
+        "trace": [
+          750
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Parallel",
+        "expectedUsdMillions": 2000,
+        "keyword": [
+          2000
+        ],
+        "trace": [
+          2000
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Chainalysis",
+        "expectedUsdMillions": null,
+        "keyword": [
+          1000
+        ],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "XPENG",
+        "expectedUsdMillions": null,
+        "keyword": [
+          6300
+        ],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Eureka Robotics",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Hyro",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      }
+    ]
+  }
+}

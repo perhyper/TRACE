@@ -1,3 +1,5 @@
+import packageMetadata from "../../package.json" with { type: "json" };
+
 import {
   peerMarketPositionSchema,
   valuationOutputSchema
@@ -14,7 +16,7 @@ import { reviewRuntimeResult } from "./reviewer.js";
 import { valueWithRoutePlugin } from "./routes/registry.js";
 import { selectAnalysisRoute } from "./routing.js";
 
-export const defaultTraceRuntimeVersion = "0.1.0";
+export const defaultTraceRuntimeVersion = packageMetadata.version;
 
 export function runTraceAnalyzer(ledger: EvidenceLedger): ReportRuntimeResult {
   const routeResult = selectAnalysisRoute(ledger);

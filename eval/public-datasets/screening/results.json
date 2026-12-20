@@ -1,0 +1,261 @@
+{
+  "status": "exploratory-development-only",
+  "sourceSha256": "fed4b7be2cb66d66a0befb8b088e68798907850f269a83fd71a01a0c777d2aa0",
+  "directory": {
+    "snapshotDate": "2026-12-19",
+    "commit": "93d5a15a9bf3774734fc9c6db0ffd484a2d0d84b",
+    "sha256": "f6cf45226abb8ea57bc7707934a789d19c9c7ead544bc6dcf609b97e2696e4d3",
+    "profiles": 6422,
+    "excluded": {
+      "inactiveOrExited": 2037,
+      "unmapped": 3205,
+      "multiple": 57,
+      "empty": 4
+    },
+    "overall": {
+      "keyword": {
+        "cases": 1119,
+        "selected": 471,
+        "matches": 376,
+        "disagreements": 95,
+        "unassigned": 648
+      },
+      "trace": {
+        "cases": 1119,
+        "selected": 428,
+        "matches": 328,
+        "disagreements": 100,
+        "unassigned": 691
+      }
+    },
+    "bySector": [
+      {
+        "sector": "software-saas",
+        "keyword": {
+          "cases": 704,
+          "selected": 217,
+          "matches": 142,
+          "disagreements": 75,
+          "unassigned": 487
+        },
+        "trace": {
+          "cases": 704,
+          "selected": 237,
+          "matches": 178,
+          "disagreements": 59,
+          "unassigned": 467
+        }
+      },
+      {
+        "sector": "marketplace",
+        "keyword": {
+          "cases": 161,
+          "selected": 71,
+          "matches": 58,
+          "disagreements": 13,
+          "unassigned": 90
+        },
+        "trace": {
+          "cases": 161,
+          "selected": 85,
+          "matches": 59,
+          "disagreements": 26,
+          "unassigned": 76
+        }
+      },
+      {
+        "sector": "financial-services",
+        "keyword": {
+          "cases": 148,
+          "selected": 98,
+          "matches": 94,
+          "disagreements": 4,
+          "unassigned": 50
+        },
+        "trace": {
+          "cases": 148,
+          "selected": 44,
+          "matches": 32,
+          "disagreements": 12,
+          "unassigned": 104
+        }
+      },
+      {
+        "sector": "biotech-rnpv",
+        "keyword": {
+          "cases": 106,
+          "selected": 85,
+          "matches": 82,
+          "disagreements": 3,
+          "unassigned": 21
+        },
+        "trace": {
+          "cases": 106,
+          "selected": 62,
+          "matches": 59,
+          "disagreements": 3,
+          "unassigned": 44
+        }
+      }
+    ],
+    "onlyTraceMatches": 47,
+    "onlyKeywordMatches": 95
+  },
+  "financing": {
+    "sha256": "b6457dc0a67c7886ab3d823f8edc4f15d9224f6fb2e3faf50033da0edc9f7495",
+    "keyword": {
+      "positives": 6,
+      "exact": 6,
+      "emitted": 8,
+      "falsePositives": 2
+    },
+    "trace": {
+      "positives": 6,
+      "exact": 3,
+      "emitted": 8,
+      "falsePositives": 2
+    },
+    "cases": [
+      {
+        "company": "Mercor",
+        "expectedUsdMillions": 250,
+        "keyword": [
+          250
+        ],
+        "trace": [
+          30
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Databricks",
+        "expectedUsdMillions": 62000,
+        "keyword": [
+          62000
+        ],
+        "trace": [
+          10000
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Cyberhaven",
+        "expectedUsdMillions": 1000,
+        "keyword": [
+          1000
+        ],
+        "trace": [
+          100
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Anthropic",
+        "expectedUsdMillions": 61500,
+        "keyword": [
+          61500
+        ],
+        "trace": [
+          61500
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Kapital",
+        "expectedUsdMillions": 1300,
+        "keyword": [
+          1300
+        ],
+        "trace": [
+          1300
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Eon",
+        "expectedUsdMillions": 1400,
+        "keyword": [
+          1400
+        ],
+        "trace": [
+          1400
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Qwak",
+        "expectedUsdMillions": null,
+        "keyword": [
+          12
+        ],
+        "trace": [
+          12
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Oyster",
+        "expectedUsdMillions": null,
+        "keyword": [
+          1000
+        ],
+        "trace": [
+          1000
+        ],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Splash Financial",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Nudge Security",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Saronic",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      },
+      {
+        "company": "Beacon Therapeutics",
+        "expectedUsdMillions": null,
+        "keyword": [],
+        "trace": [],
+        "admittedOnDate": true,
+        "excludedDayBefore": true,
+        "numericAnswerFields": []
+      }
+    ]
+  }
+}
