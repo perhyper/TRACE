@@ -159,13 +159,13 @@ export const researchLoopPolicySchema = z
 
 export const defaultResearchLoopPolicy = researchLoopPolicySchema.parse({
   maxRounds: 3,
-  maxTasks: 12,
+  maxTasks: 16,
   maxTasksPerRound: 4,
   maxRecoveriesPerMissingInformation: 2,
-  maxBudgetUnits: 12,
+  maxBudgetUnits: 32,
   maxDocuments: 24,
   maxEvidenceRecords: 2_000,
-  maxDurationMs: 60_000
+  maxDurationMs: 90_000
 });
 
 export type ResearchSourceType = z.infer<typeof researchSourceTypeSchema>;

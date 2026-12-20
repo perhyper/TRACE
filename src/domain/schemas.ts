@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { milestoneEvents, milestoneStatuses, milestoneStatus, requiresReassessment } from "./milestones.js";
 
 const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/u;
 const isoDateTimePattern =
@@ -45,6 +46,66 @@ function isValidIsoDateTime(value: string): boolean {
 
 const nonEmptyStringSchema = z.string().trim().min(1);
 const evidenceIdSchema = z.string().trim().min(1).max(120);
+export const cohortPeerNameSchema = nonEmptyStringSchema.max(160);
+
+const cohortDimensionSchema = z
+  .array(nonEmptyStringSchema.max(120))
+  .min(1)
+  .max(8)
+  .transform(uniqueSortedStrings);
+
+export const cohortComparableSchema = z
+  .object({
+    name: cohortPeerNameSchema,
+    rationale: nonEmptyStringSchema.max(600)
+  })
+  .strict();
+
+export const cohortScopeSchema = z
+  .object({
+    rationale: nonEmptyStringSchema.max(1_000),
+    selectionDimensions: z
+      .object({
+        businessModel: cohortDimensionSchema,
+        geography: cohortDimensionSchema,
+        scale: cohortDimensionSchema,
+        maturity: cohortDimensionSchema
+      })
+      .strict(),
+    namedPeers: z.array(cohortComparableSchema).min(3).max(12),
+    excludedPeers: z.array(cohortComparableSchema).max(12).default([])
+  })
+  .strict()
+  .superRefine((scope, context) => {
+    const includedNames = new Set<string>();
+
+    for (const [index, peer] of scope.namedPeers.entries()) {
+      const normalizedName = normalizeCohortPeerName(peer.name);
+
+      if (includedNames.has(normalizedName)) {
+        context.addIssue({
+          code: "custom",
+          path: ["namedPeers", index, "name"],
+          message: `Duplicate named cohort peer: ${peer.name}`
+        });
+      }
+
+      includedNames.add(normalizedName);
+    }
+
+    for (const [index, peer] of scope.excludedPeers.entries()) {
+      if (includedNames.has(normalizeCohortPeerName(peer.name))) {
+        context.addIssue({
+          code: "custom",
+          path: ["excludedPeers", index, "name"],
+          message:
+            `Excluded cohort peer ${peer.name} also appears in namedPeers`
+        });
+      }
+    }
+  });
+
+export const peerMarketComparisonWindowDays = 366;
 
 export const isoDateSchema = z
   .string()
@@ -159,15 +220,60 @@ export const observedFactSchema = z
   .object({
     id: evidenceIdSchema,
     statement: nonEmptyStringSchema.max(1_000),
+    milestone: z.object({
+      key: nonEmptyStringSchema.max(100),
+      dueDate: isoDateSchema,
+      event: z.enum(milestoneEvents)
+    }).strict().optional(),
     epistemicClass: epistemicClassSchema,
     metric: factMetricSchema.optional(),
     subjectRole: factSubjectRoleSchema.optional(),
     researchIntent: factResearchIntentSchema.optional(),
+    cohortPeerName: cohortPeerNameSchema.optional(),
     value: factValueSchema.optional(),
     unit: nonEmptyStringSchema.max(80).optional(),
     period: factPeriodSchema.optional()
   })
-  .strict();
+  .strict()
+  .superRefine((fact, context) => {
+    if (fact.milestone && (
+      fact.subjectRole !== "target" || (fact.researchIntent && fact.researchIntent !== "target-gap") ||
+      !["observed", "extracted"].includes(fact.epistemicClass) ||
+      !fact.period?.instantDate || fact.period.startDate || fact.period.endDate ||
+      fact.metric || fact.value !== undefined || fact.unit ||
+      (fact.milestone.event === "planned" && fact.period.instantDate > fact.milestone.dueDate)
+    )) {
+      context.addIssue({
+        code: "custom", path: ["milestone"],
+        message: "Use a dated, observed or extracted target event without a numeric metric. Plans must predate or coincide with the deadline."
+      });
+    }
+
+    if (
+      fact.cohortPeerName !== undefined &&
+      fact.researchIntent !== "peer-cohort"
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["cohortPeerName"],
+        message:
+          "cohortPeerName is only valid for peer-cohort research facts"
+      });
+    }
+
+    if (
+      fact.cohortPeerName !== undefined &&
+      fact.subjectRole !== "peer" &&
+      fact.subjectRole !== "market"
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["cohortPeerName"],
+        message:
+          "cohortPeerName requires subjectRole peer or market"
+      });
+    }
+  });
 
 export const documentHashSchema = z
   .object({
@@ -175,6 +281,19 @@ export const documentHashSchema = z
     value: z.string().regex(/^[a-f0-9]{64}$/u, "Expected a lowercase SHA-256 hex digest"),
     contentType: nonEmptyStringSchema.max(120).optional(),
     byteLength: z.number().int().positive().optional()
+  })
+  .strict();
+
+export const localCaptureMethodSchema = z.enum([
+  "codex-browser",
+  "codex-computer-use",
+  "direct-download"
+]);
+
+export const localCaptureProvenanceSchema = z
+  .object({
+    capturedAt: isoDateTimeSchema,
+    captureMethod: localCaptureMethodSchema
   })
   .strict();
 
@@ -191,9 +310,38 @@ export const evidenceRecordSchema = z
     locator: nonEmptyStringSchema.max(160).optional(),
     shortExcerpt: nonEmptyStringSchema.max(1_000),
     observedFacts: z.array(observedFactSchema).min(1),
-    documentHash: documentHashSchema.optional()
+    documentHash: documentHashSchema.optional(),
+    localCapture: localCaptureProvenanceSchema.optional()
   })
-  .strict();
+  .strict()
+  .superRefine((record, context) => {
+    if (
+      record.localCapture !== undefined &&
+      record.documentHash === undefined
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["documentHash"],
+        message:
+          "Local evidence record requires documentHash for hash-bound identity"
+      });
+    }
+
+    if (
+      record.localCapture !== undefined &&
+      new Date(
+        record.localCapture.capturedAt
+      ).toISOString().slice(0, 10) !==
+        record.retrievedDate
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["localCapture", "capturedAt"],
+        message:
+          "Local capture date must match the evidence retrievedDate"
+      });
+    }
+  });
 
 export const companyIdentifierSchema = z
   .object({
@@ -842,8 +990,7 @@ export const peerMarketPositionSchema = z
         ) ||
         !peerTargetDatesAreComparable(
           target,
-          group,
-          metricAssessment.basis
+          group
         );
 
       if (
@@ -893,12 +1040,10 @@ export const peerMarketPositionSchema = z
 
 function peerTargetDatesAreComparable(
   target: z.infer<typeof peerMarketTargetObservationSchema>,
-  observations: readonly z.infer<typeof peerMarketObservationSchema>[],
-  basis: z.infer<typeof peerMarketPositionBasisSchema>
+  observations: readonly z.infer<typeof peerMarketObservationSchema>[]
 ): boolean {
   const targetDate = Date.parse(`${target.referenceDate}T00:00:00Z`);
-  const maximumGapInDays =
-    basis === "valuation-transaction" ? 5 * 366 : 2 * 366;
+  const maximumGapInDays = peerMarketComparisonWindowDays;
 
   return (
     Number.isFinite(targetDate) &&
@@ -1002,10 +1147,12 @@ function hasPeerMarketPositionGap(
 }
 
 export const activeAnswerPolicyVersion =
-  "trace-active-answer-policy-2026-07-29-v2" as const;
-export const activeAnswerPolicyVersionSchema = z.literal(
+  "trace-active-answer-policy-2026-12-19-v4" as const;
+export const activeAnswerPolicyVersionSchema = z.enum([
+  "trace-active-answer-policy-2026-07-29-v2",
+  "trace-active-answer-policy-2026-07-30-v3",
   activeAnswerPolicyVersion
-);
+]);
 
 const activeAnswerSourceReferenceSchema = z
   .object({
@@ -1046,6 +1193,10 @@ const activeAnswerRangeConclusionSchema = z
           "unknown"
         ]),
         anchorCount: z.number().int().positive(),
+        financingBasis: z.enum(["pre-money", "post-money", "secondary", "unspecified"]).optional(),
+        omissionTest: z.object({
+          lowBase: moneyAmountSchema, highBase: moneyAmountSchema
+        }).strict().optional(),
         comparisonDimensions: z.array(
           z.enum([
             "industry",
@@ -1059,6 +1210,7 @@ const activeAnswerRangeConclusionSchema = z
           z
             .object({
               label: nonEmptyStringSchema.max(240),
+              peerName: cohortPeerNameSchema.optional(),
               value: moneyAmountSchema,
               evidenceId: evidenceIdSchema.optional(),
               factId: evidenceIdSchema.optional(),
@@ -1230,6 +1382,29 @@ export const activeAnswerValidationWarningSchema = z
   })
   .strict();
 
+export const analystReviewSchema = z.object({
+  approach: z.enum(["operating-method", "transaction-calibration", "peer-context", "milestones", "evidence-recovery"]),
+  reasoning: nonEmptyStringSchema,
+  challenge: nonEmptyStringSchema,
+  nextSteps: z.array(nonEmptyStringSchema).min(1),
+  milestones: z.array(z.object({
+    key: nonEmptyStringSchema,
+    dueDate: isoDateSchema,
+    status: z.enum(milestoneStatuses),
+    events: z.array(z.object({
+      date: isoDateSchema, event: z.enum(milestoneEvents), statement: nonEmptyStringSchema,
+      evidenceId: evidenceIdSchema, factId: evidenceIdSchema
+    }).strict()).min(1)
+  }).strict()),
+  financingReferences: z.array(z.object({
+    referenceDate: isoDateSchema,
+    basis: z.enum(["pre-money", "post-money", "secondary", "unspecified", "mixed"]),
+    amount: moneyAmountSchema, evidenceId: evidenceIdSchema, factId: evidenceIdSchema
+  }).strict())
+}).strict();
+
+export type AnalystReview = z.infer<typeof analystReviewSchema>;
+
 export const activeAnswerSchema = z
   .object({
     schemaVersion: z.literal("trace.answer.v2"),
@@ -1241,6 +1416,7 @@ export const activeAnswerSchema = z
     route: activeAnswerRouteSchema,
     peerMarketPosition: peerMarketPositionSchema,
     conclusions: z.array(activeAnswerConclusionSchema).length(4),
+    analystReview: analystReviewSchema.optional(),
     confidence: z
       .object({
         level: z.enum(["high", "medium", "low"]),
@@ -1256,6 +1432,24 @@ export const activeAnswerSchema = z
   })
   .strict()
   .superRefine((answer, context) => {
+    const review = answer.analystReview;
+    if (answer.policyVersion === activeAnswerPolicyVersion && !review) {
+      context.addIssue({ code: "custom", path: ["analystReview"], message: "Analyst review required" });
+    }
+    if (review && (review.financingReferences.some((ref) => ref.referenceDate > answer.measurementDate) ||
+      review.milestones.some((item) => item.events.some((event) => event.date > answer.measurementDate)))) {
+      context.addIssue({ code: "custom", path: ["analystReview"], message: "Post-cutoff review evidence" });
+    }
+    if (review?.milestones.some((item) => milestoneStatus(item, answer.measurementDate) !== item.status ||
+      item.events.some((event) => event.event === "planned" && event.date > item.dueDate))) {
+      context.addIssue({ code: "custom", path: ["analystReview", "milestones"], message: "Inconsistent milestone timeline" });
+    }
+    if (review?.milestones.some(requiresReassessment) &&
+        (answer.mode !== "best-effort" || answer.confidence.level !== "low" ||
+          !answer.unresolvedValidationWarnings.some((warning) => warning.findingId === "milestone-reassessment"))) {
+      context.addIssue({ code: "custom", path: ["analystReview"], message: "Milestone exceptions require reassessment and low confidence" });
+    }
+
     const expectedFields = [
       "headline-valuation",
       "enterprise-value",
@@ -1488,11 +1682,19 @@ export type EpistemicClass = z.infer<typeof epistemicClassSchema>;
 export type FactMetric = z.infer<typeof factMetricSchema>;
 export type FactSubjectRole = z.infer<typeof factSubjectRoleSchema>;
 export type FactResearchIntent = z.infer<typeof factResearchIntentSchema>;
+export type CohortComparable = z.infer<typeof cohortComparableSchema>;
+export type CohortScope = z.infer<typeof cohortScopeSchema>;
 export type DecisionMode = z.infer<typeof decisionModeSchema>;
 export type FactValue = z.infer<typeof factValueSchema>;
 export type FactPeriod = z.infer<typeof factPeriodSchema>;
 export type ObservedFact = z.infer<typeof observedFactSchema>;
 export type DocumentHash = z.infer<typeof documentHashSchema>;
+export type LocalCaptureMethod = z.infer<
+  typeof localCaptureMethodSchema
+>;
+export type LocalCaptureProvenance = z.infer<
+  typeof localCaptureProvenanceSchema
+>;
 export type EvidenceRecord = z.infer<typeof evidenceRecordSchema>;
 export type CompanyIdentifier = z.infer<typeof companyIdentifierSchema>;
 export type CompanyIdentity = z.infer<typeof companyIdentitySchema>;
@@ -1533,6 +1735,21 @@ export type ActiveAnswerValidationWarning = z.infer<
 >;
 export type ActiveAnswer = z.infer<typeof activeAnswerSchema>;
 export type RunMetadata = z.infer<typeof runMetadataSchema>;
+
+function normalizeCohortPeerName(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/gu, " ");
+}
+
+function uniqueSortedStrings(values: readonly string[]): string[] {
+  return [...new Set(values)].sort((left, right) =>
+    left < right ? -1 : left > right ? 1 : 0
+  );
+}
 export type ReportSections = z.infer<typeof reportSectionsSchema>;
 export type Report = z.infer<typeof reportSchema>;
 export type ExecutionLog = z.infer<typeof executionLogSchema>;

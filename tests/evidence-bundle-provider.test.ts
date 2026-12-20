@@ -9,7 +9,8 @@ import type {
 import {
   evidenceBundleSchema,
   normalizeEvidenceBundle,
-  parseEvidenceBundleJson
+  parseEvidenceBundleJson,
+  sourceRecordEvidenceIdMap
 } from "../src/providers/evidence-bundle.js";
 import type { DocumentHash, EvidenceRecord, ObservedFact } from "../src/domain/schemas.js";
 
@@ -169,6 +170,14 @@ describe("JSON evidence-bundle provider", () => {
     expect(evidence.observedFacts).toHaveLength(1);
     expect(evidence.id).toMatch(/^ev-[a-f0-9]{12}$/u);
     expect(evidence.observedFacts[0]?.id).toMatch(/^fact-[a-f0-9]{12}$/u);
+    expect(
+      sourceRecordEvidenceIdMap([secondRecord, firstRecord])
+    ).toEqual(
+      new Map([
+        [firstRecord.id, evidence.id],
+        [secondRecord.id, evidence.id]
+      ])
+    );
     expect(ledger.warnings).toEqual([
       {
         code: "duplicate-originating-source",
@@ -222,6 +231,162 @@ describe("JSON evidence-bundle provider", () => {
     expect(
       evidence.observedFacts.map((fact) => fact.researchIntent).sort()
     ).toEqual(["peer-market-position", "target-gap"]);
+  });
+
+  it("keeps same-URL local captures isolated by document hash", () => {
+    const sourceUrl = "https://source.example/versioned-local-document";
+    const firstHash = {
+      algorithm: "sha256",
+      value: "a".repeat(64),
+      contentType: "text/html",
+      byteLength: 1_024
+    } satisfies DocumentHash;
+    const secondHash = {
+      algorithm: "sha256",
+      value: "c".repeat(64),
+      contentType: "application/pdf",
+      byteLength: 2_048
+    } satisfies DocumentHash;
+    const firstRecord = makeRecord({
+      id: "local-version-a",
+      sourceUrl,
+      sourceTitle: "Local version A",
+      retrievedDate: "2026-03-20",
+      sourceClass: "company-primary",
+      shortExcerpt: "Fact extracted only from local version A.",
+      observedFacts: [
+        makeFact("local-fact-a", "Fact extracted only from local version A.")
+      ],
+      documentHash: firstHash,
+      localCapture: {
+        capturedAt: "2026-03-20T10:00:00Z",
+        captureMethod: "codex-browser"
+      }
+    });
+    const secondRecord = makeRecord({
+      id: "local-version-b",
+      sourceUrl,
+      sourceTitle: "Local version B",
+      retrievedDate: "2026-03-21",
+      sourceClass: "news",
+      shortExcerpt: "Fact extracted only from local version B.",
+      observedFacts: [
+        makeFact("local-fact-b", "Fact extracted only from local version B.")
+      ],
+      documentHash: secondHash,
+      localCapture: {
+        capturedAt: "2026-03-21T11:00:00Z",
+        captureMethod: "direct-download"
+      }
+    });
+
+    const ledger = normalizeEvidenceBundle(
+      makeBundle([secondRecord, firstRecord])
+    );
+    const recordsByHash = new Map(
+      ledger.evidence.map((record) => [
+        record.documentHash?.value,
+        record
+      ])
+    );
+    const evidenceIdMap = sourceRecordEvidenceIdMap([
+      secondRecord,
+      firstRecord
+    ]);
+    const normalizedFirst = recordsByHash.get(firstHash.value);
+    const normalizedSecond = recordsByHash.get(secondHash.value);
+
+    expect(ledger.evidence).toHaveLength(2);
+    expect(ledger.warnings).toEqual([]);
+    expect(normalizedFirst).toMatchObject({
+      id: evidenceIdMap.get(firstRecord.id),
+      sourceClass: "company-primary",
+      documentHash: firstHash,
+      localCapture: firstRecord.localCapture
+    });
+    expect(normalizedFirst?.observedFacts.map((fact) => fact.statement)).toEqual([
+      "Fact extracted only from local version A."
+    ]);
+    expect(normalizedSecond).toMatchObject({
+      id: evidenceIdMap.get(secondRecord.id),
+      sourceClass: "news",
+      documentHash: secondHash,
+      localCapture: secondRecord.localCapture
+    });
+    expect(normalizedSecond?.observedFacts.map((fact) => fact.statement)).toEqual([
+      "Fact extracted only from local version B."
+    ]);
+    expect(normalizedFirst?.id).not.toBe(normalizedSecond?.id);
+  });
+
+  it("rejects conflicting metadata within one hash-bound local capture", () => {
+    const baseRecord = makeRecord({
+      id: "local-base",
+      documentHash,
+      localCapture: {
+        capturedAt: "2026-07-26T10:00:00Z",
+        captureMethod: "codex-browser"
+      }
+    });
+
+    expect(() =>
+      normalizeEvidenceBundle(
+        makeBundle([
+          makeRecord({
+            id: "local-missing-hash",
+            localCapture: {
+              capturedAt: "2026-07-26T10:00:00Z",
+              captureMethod: "codex-browser"
+            }
+          })
+        ])
+      )
+    ).toThrow(/requires documentHash for hash-bound identity/u);
+
+    expect(() =>
+      normalizeEvidenceBundle(
+        makeBundle([
+          baseRecord,
+          {
+            ...baseRecord,
+            id: "local-conflicting-hash-metadata",
+            documentHash: {
+              ...documentHash,
+              byteLength: 42_001
+            }
+          }
+        ])
+      )
+    ).toThrow(/conflicting documentHash metadata/u);
+
+    expect(() =>
+      normalizeEvidenceBundle(
+        makeBundle([
+          baseRecord,
+          {
+            ...baseRecord,
+            id: "local-conflicting-capture",
+            localCapture: {
+              capturedAt: "2026-07-26T11:00:00Z",
+              captureMethod: "direct-download"
+            }
+          }
+        ])
+      )
+    ).toThrow(/conflicting localCapture metadata/u);
+
+    expect(() =>
+      normalizeEvidenceBundle(
+        makeBundle([
+          baseRecord,
+          {
+            ...baseRecord,
+            id: "local-conflicting-source-class",
+            sourceClass: "news"
+          }
+        ])
+      )
+    ).toThrow(/conflicting sourceClass values/u);
   });
 
   it("excludes evidence published after the measurement-date cutoff", () => {

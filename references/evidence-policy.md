@@ -1,6 +1,6 @@
 # Evidence policy
 
-Last reviewed: 2026-07-29
+Last reviewed: 2026-07-30
 
 Use this policy before accepting, normalizing, or reviewing TRACE evidence.
 It operationalizes the evidence requirements in `SKILL.md`,
@@ -48,8 +48,14 @@ inputs should create missing-information records, not silent defaults.
 For active cohort anchors, accept only `observed`, `extracted`, or
 `calculated` peer/market `company-valuation` facts. Do not admit `assumed`,
 `inferred`, or `unknown` values into cohort arithmetic. Dynamic anchors must be
-legacy facts or carry explicit `peer-cohort` research intent; broad
-`peer-market-position` facts cannot alter the headline prior.
+explicitly tagged with `peer-cohort` research intent; unscoped legacy facts and
+broad `peer-market-position` facts cannot alter the headline prior.
+For research runs, the enriched evidence bundle also carries the agent-declared
+cohort scope. Each eligible cohort valuation fact must preserve a
+`cohortPeerName` that matches that scope, and the fact clause must identify
+exactly one declared peer without naming an explicitly excluded peer. Off-plan,
+unattributed, excluded-peer-contaminated, and multi-peer clauses remain in the
+audit ledger but do not enter cohort arithmetic.
 
 The peer market-position diagnostic applies the same epistemic restriction to
 typed numeric peer/market facts. It treats `company-valuation` and
@@ -69,6 +75,19 @@ Add publication and effective dates when available. For audited PDFs or other
 cached documents, store hash metadata when available and keep raw documents out
 of Git unless redistribution rights are established.
 
+A browser-local capture additionally requires its canonical original HTTPS
+URL, exact `capturedAt`, declared capture method and content type, byte length,
+and SHA-256. It must be an original saved HTML, XHTML, JSON, or PDF document;
+plain-text transcriptions are not admissible. `capturedAt` comes from the local
+workflow clock rather than caller input. A post-cutoff capture also needs an
+embedded publication date matching the declared date. The hash establishes
+the exact bytes analyzed, not independent proof that the stated origin served
+them or that URL/date/source-class assertions are true. Keep browser captures
+under a local Git-ignored session and respect access, storage, and
+redistribution rights.
+Preserve `capturedAt` and `captureMethod` in the enriched evidence record, not
+only in a temporary manifest.
+
 Short excerpts should be enough to audit the linked fact without copying large
 third-party text. Use page, section, table, or row locators when they materially
 improve retrievability.
@@ -76,14 +95,18 @@ improve retrievability.
 ## Deduplication
 
 Do not count syndicated copies, reposts, or repeated citations of one
-originating source as independent evidence. When multiple records point to the
-same originating source, merge them deterministically, preserve the best
-locator/hash metadata, and emit an auditable duplicate warning.
+originating source as independent evidence. When multiple non-local records
+point to the same originating source, merge them deterministically, preserve
+the best locator/hash metadata, and emit an auditable duplicate warning. Local
+records are bound to canonical origin URL plus document hash; different byte
+versions never share one evidence record, and conflicting provenance within
+one hash group is rejected.
 For peer coverage, page URLs on one registrable publisher domain count once.
 SEC filings use issuer CIK rather than `sec.gov` as the source identity; exact
 URL and document-hash matches still deduplicate. This is a conservative local
 publisher/issuer heuristic, not proof that differently hosted reporting is
-independent.
+independent. A scoped cohort also retains at most one arithmetic member per
+named peer and per publisher/issuer source key.
 
 ## Measurement-date cutoff
 
@@ -102,11 +125,15 @@ facts identify the target legal entity, alias, identifier, or legal-name base.
 Token boundaries prevent short names such as Box or Ramp from matching inside
 unrelated words. Peer facts use fact period, then effective date, before
 publication date as their reference date and must satisfy the configured
-vintage window. For definition-sensitive metrics, publication date alone may
-support coverage discovery but cannot resolve a target-versus-peer position;
-an explicit fact period or effective date is required.
+vintage window. Target transaction arithmetic uses a 180-day inclusive window;
+peer and cohort arithmetic uses a 366-day inclusive window. Older evidence is
+historical context only. For definition-sensitive metrics, publication date
+alone may support coverage discovery but cannot resolve a target-versus-peer
+position; an explicit fact period or effective date is required.
 
 ## Search snippets
 
-Search-result snippets are discovery aids only. They are never evidence, never
-source excerpts, and never support material claims in Markdown or JSON reports.
+Search-result snippets, screenshots, OCR output, copied accessibility text,
+and agent-authored summaries are discovery aids only. They are never evidence,
+never source excerpts, and never support material claims in Markdown or JSON
+reports.

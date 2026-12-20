@@ -74,7 +74,7 @@ describe("parseTraceArgs", () => {
     const command = parseTraceArgs([
       "benchmark",
       "--partition",
-      "development",
+      "locked-test",
       "--runner",
       "all",
       "--out",
@@ -92,7 +92,7 @@ describe("parseTraceArgs", () => {
 
     expect(command).toEqual({
       command: "benchmark",
-      partition: "development",
+      partition: "locked-test",
       runner: "all",
       out: "tmp/benchmark-runs",
       freeze: "eval/benchmark/freeze.json",
@@ -100,6 +100,34 @@ describe("parseTraceArgs", () => {
       runId: "local-run-001",
       caseIds: ["dev-fintech-chime-2025", "dev-fintech-monzo-2025"]
     });
+  });
+
+  it("rejects locked-test-only benchmark flags on the development partition", () => {
+    expect(() =>
+      parseTraceArgs([
+        "benchmark",
+        "--partition",
+        "development",
+        "--runner",
+        "trace-full",
+        "--out",
+        "tmp/benchmark-runs",
+        "--freeze",
+        "eval/benchmark/freeze.json"
+      ])
+    ).toThrow("--freeze is valid only");
+    expect(() =>
+      parseTraceArgs([
+        "benchmark",
+        "--partition",
+        "development",
+        "--runner",
+        "trace-full",
+        "--out",
+        "tmp/benchmark-runs",
+        "--exploratory"
+      ])
+    ).toThrow("--exploratory is valid only");
   });
 
   it("parses the public FinQA mechanism benchmark command", () => {

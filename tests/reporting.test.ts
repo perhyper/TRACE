@@ -405,7 +405,7 @@ describe("reviewer and report composer", () => {
       });
       expect(activeAnswer.status).toBe("answered");
       expect(activeAnswer.mode).toBe("best-effort");
-      expect(activeAnswer.conclusions[0]?.support).toBe("cohort-range");
+      expect(activeAnswer.conclusions[0]?.support).toBe("provisional-range");
       expect(activeAnswer.confidence.level).toBe("low");
     }));
 });

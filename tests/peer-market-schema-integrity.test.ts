@@ -112,13 +112,27 @@ describe("peer market-position schema integrity", () => {
     );
   });
 
-  it("rejects a resolved multiple outside the two-year date window", () => {
+  it("accepts a resolved multiple at the 366-day comparability boundary", () => {
+    const assessment = validAssessment();
+
+    expect(
+      peerMarketPositionSchema.safeParse({
+        ...assessment,
+        observations: assessment.observations.map((observation) => ({
+          ...observation,
+          referenceDate: "2025-03-19"
+        }))
+      }).success
+    ).toBe(true);
+  });
+
+  it("rejects a resolved multiple outside the 366-day comparability window", () => {
     const assessment = validAssessment();
     const result = peerMarketPositionSchema.safeParse({
       ...assessment,
       observations: assessment.observations.map((observation) => ({
         ...observation,
-        referenceDate: "2023-01-01"
+        referenceDate: "2025-03-18"
       }))
     });
 

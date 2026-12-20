@@ -1,6 +1,7 @@
 import {
   activeAnswerConclusionSchema,
-  moneyRangeSchema
+  moneyRangeSchema,
+  peerMarketComparisonWindowDays
 } from "../domain/schemas.js";
 import type {
   ActiveAnswerConclusion,
@@ -10,7 +11,9 @@ import type {
   SourceClass
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
+import { exactValuationAmount, financingBasis, sameMoney } from "../domain/valuation-amount.js";
 import { canSupplyTargetAnalysis } from "./fact-scope.js";
+import { sourceKeysByEvidenceId } from "./peer-evidence-scope.js";
 
 type WorkingRoute = ActiveAnswerRoute["route"];
 export type CohortFundingStage =
@@ -22,202 +25,38 @@ export type CohortFundingStage =
   | "series-d-plus"
   | "unknown";
 
-interface CohortSourceReference {
-  readonly id: string;
-  readonly title: string;
-  readonly url: string;
-  readonly publishedDate: string;
-  readonly asOfDescription: string;
-}
+export const cohortValuationWindowDays = peerMarketComparisonWindowDays;
 
 interface CohortMember {
+  readonly basis: Exclude<ReturnType<typeof financingBasis>, "mixed">;
   readonly label: string;
+  readonly peerName?: string;
   readonly value: MoneyAmount;
-  readonly evidenceId?: string;
-  readonly factId?: string;
-  readonly sourceReferenceId?: string;
+  readonly evidenceId: string;
+  readonly factId: string;
   readonly sourceQuality: "high" | "medium" | "low";
   readonly similarityScore: number;
   readonly stage: CohortFundingStage;
   readonly route?: WorkingRoute;
 }
 
-interface StaticCohortAnchor {
-  readonly id: string;
-  readonly route?: WorkingRoute;
-  readonly stage: Exclude<CohortFundingStage, "pre-seed" | "unknown">;
-  readonly amountMillions: number;
-  readonly source: CohortSourceReference;
-  readonly label: string;
+interface TargetIdentityMarker {
+  readonly value: string;
+  readonly kind: "name" | "identifier";
+  readonly scheme?: EvidenceLedger["target"]["identifiers"][number]["scheme"];
 }
-
-const cartaSoftware2026: CohortSourceReference = {
-  id: "src-carta-software-2026-07",
-  title: "VC Startup Fundraising Benchmarks From 1000 Rounds",
-  url: "https://carta.com/data/linkedin-vc-fundraising-benchmarks-2026/",
-  publishedDate: "2026-07-10",
-  asOfDescription:
-    "More than 1,000 U.S. software primary rounds from the preceding six months; bridge and extension rounds excluded."
-};
-
-const cartaSoftware2025: CohortSourceReference = {
-  id: "src-carta-software-2025-04",
-  title: "Startup Valuations From Seed to Series D Right Now",
-  url: "https://carta.com/data/linkedin-startup-valuations-seed-to-series-d-2025/",
-  publishedDate: "2025-04-28",
-  asOfDescription:
-    "1,084 U.S. software primary rounds from the preceding six months; pre-money medians with bridges and extensions excluded."
-};
-
-const cartaAllSector2026: CohortSourceReference = {
-  id: "src-carta-all-sector-2026-03",
-  title: "At early stages of VC, rising round sizes and record-breaking valuations",
-  url: "https://carta.com/data/record-setting-valuations/",
-  publishedDate: "2026-03-05",
-  asOfDescription:
-    "All-sector U.S. primary-round post-money medians for Q4 2025."
-};
-
-const cartaAllSector2023: CohortSourceReference = {
-  id: "src-carta-all-sector-2023-03",
-  title: "Seed valuations varied significantly by sector in 2022",
-  url: "https://carta.com/data/seed-valuations-2022/",
-  publishedDate: "2023-03-07",
-  asOfDescription:
-    "All-sector Carta seed financing median for Q4 2022; the article reports USD 14 million."
-};
-
-const cartaFintech2024: CohortSourceReference = {
-  id: "src-carta-fintech-2024-12",
-  title: "Industry spotlight: Fintech fundraising is trending up in 2024",
-  url: "https://carta.com/data/industry-spotlight-fintech-2024/",
-  publishedDate: "2024-12-19",
-  asOfDescription:
-    "Carta fintech round medians through Q3 2024; the Series A figure is reported as a narrow USD 49-50 million band."
-};
-
-const cartaBiotech2023: CohortSourceReference = {
-  id: "src-carta-biotech-2023-12",
-  title: "Five charts showing how VC funding has shifted by sector",
-  url: "https://carta.com/data/vc-shifts-2023/",
-  publishedDate: "2023-12-19",
-  asOfDescription:
-    "Carta sector medians through Q3 2023; exact biotech seed and Series B figures are reported."
-};
-
-const staticAnchors: readonly StaticCohortAnchor[] = [
-  ...[
-    ["seed", 24.3],
-    ["series-a", 80],
-    ["series-b", 191],
-    ["series-c", 391],
-    ["series-d-plus", 789]
-  ].map(
-    ([stage, amountMillions]): StaticCohortAnchor => ({
-      id: `anchor-software-2026-${String(stage)}`,
-      route: "software-saas",
-      stage: stage as StaticCohortAnchor["stage"],
-      amountMillions: Number(amountMillions),
-      source: cartaSoftware2026,
-      label: `Carta 2026 software ${String(stage)} median`
-    })
-  ),
-  ...[
-    ["seed", 15.2],
-    ["series-a", 48.9],
-    ["series-b", 115],
-    ["series-c", 254],
-    ["series-d-plus", 545]
-  ].map(
-    ([stage, amountMillions]): StaticCohortAnchor => ({
-      id: `anchor-software-2025-${String(stage)}`,
-      route: "software-saas",
-      stage: stage as StaticCohortAnchor["stage"],
-      amountMillions: Number(amountMillions),
-      source: cartaSoftware2025,
-      label: `Carta 2025 software ${String(stage)} median`
-    })
-  ),
-  {
-    id: "anchor-all-sector-2026-seed",
-    stage: "seed",
-    amountMillions: 24,
-    source: cartaAllSector2026,
-    label: "Carta Q4 2025 all-sector seed median"
-  },
-  {
-    id: "anchor-all-sector-2026-series-a",
-    stage: "series-a",
-    amountMillions: 78.7,
-    source: cartaAllSector2026,
-    label: "Carta Q4 2025 all-sector Series A median"
-  },
-  {
-    id: "anchor-all-sector-2023-seed",
-    stage: "seed",
-    amountMillions: 14,
-    source: cartaAllSector2023,
-    label: "Carta Q4 2022 all-sector seed median"
-  },
-  {
-    id: "anchor-fintech-2024-seed",
-    route: "financial-services",
-    stage: "seed",
-    amountMillions: 11.5,
-    source: cartaFintech2024,
-    label: "Carta Q3 2024 fintech seed median"
-  },
-  {
-    id: "anchor-fintech-2024-series-a",
-    route: "financial-services",
-    stage: "series-a",
-    amountMillions: 49.5,
-    source: cartaFintech2024,
-    label: "Carta Q3 2024 fintech Series A band midpoint"
-  },
-  {
-    id: "anchor-biotech-2023-seed",
-    route: "biotech-rnpv",
-    stage: "seed",
-    amountMillions: 20.3,
-    source: cartaBiotech2023,
-    label: "Carta Q3 2023 biotech seed median"
-  },
-  {
-    id: "anchor-biotech-2023-series-b",
-    route: "biotech-rnpv",
-    stage: "series-b",
-    amountMillions: 157.5,
-    source: cartaBiotech2023,
-    label: "Carta Q3 2023 biotech Series B median"
-  }
-];
 
 export function buildCohortPriorConclusion(
   ledger: EvidenceLedger,
   route: WorkingRoute
 ): ActiveAnswerConclusion | undefined {
   const targetStage = inferTargetCohortFundingStage(ledger);
-  const dynamicMembers = extractDynamicMembers(ledger, route, targetStage);
-  const anchors = selectStaticAnchors(
-    route,
-    targetStage,
-    ledger.measurementDate
-  );
-  const members = selectMembers(
-    dynamicMembers,
-    anchors,
-    route,
-    targetStage
-  );
+  const available = extractDynamicMembers(ledger, route, targetStage);
+  const members = comparableGroup(available).slice(0, 7);
+  const first = members[0];
+  if (!first) return undefined;
 
-  if (members.length === 0) {
-    return undefined;
-  }
-
-  const currency = dominantCurrency(members);
   const normalizedMembers = members
-    .filter((member) => member.value.currency === currency)
     .map((member) => ({
       ...member,
       value: normalizeToMillions(member.value)
@@ -236,35 +75,31 @@ export function buildCohortPriorConclusion(
     targetStage,
     hasExactStageMember
   );
+  const omittedBases = normalizedMembers.length < 2 ? [] : normalizedMembers.map((_, index) => {
+    const remaining = normalizedMembers.filter((_, i) => i !== index);
+    return cohortRange(remaining, targetStage, remaining.some((member) => member.stage === targetStage))
+      .range.base.amount;
+  });
   const evidenceIds = uniqueSorted(
-    normalizedMembers.flatMap((member) =>
-      member.evidenceId === undefined ? [] : [member.evidenceId]
-    )
+    normalizedMembers.map((member) => member.evidenceId)
   );
-  const sourceReferences = uniqueSourceReferences(
-    normalizedMembers.flatMap((member) => {
-      if (member.sourceReferenceId === undefined) {
-        return [];
-      }
-
-      const anchor = anchors.find(
-        (candidate) =>
-          candidate.source.id === member.sourceReferenceId
-      );
-
-      return anchor === undefined ? [] : [anchor.source];
-    })
-  );
+  const sourceReferences: [] = [];
   const hasIndustryMatchedMember = normalizedMembers.some(
     (member) => member.route === route
   );
   const comparisonDimensions = uniqueComparisonDimensions([
     hasIndustryMatchedMember ? "industry" : "broad-market",
-    ...(targetStage === "unknown" ? [] : ["funding-stage"])
+    ...(targetStage === "unknown" ? [] : ["funding-stage"]),
+    ...(ledger.cohortScope?.selectionDimensions.scale === undefined
+      ? []
+      : ["scale"]),
+    ...(ledger.cohortScope?.selectionDimensions.geography === undefined
+      ? []
+      : ["geography"])
   ]);
   const stageCoverageNote =
     targetStage !== "unknown" && !hasExactStageMember
-      ? " No exact-stage anchor was available; the nearest available funding stage was used and the range remains deliberately broad."
+      ? " No exact-stage peer observation was available; the nearest available funding stage was used and the range remains deliberately broad."
       : "";
   const stageLabel =
     targetStage === "unknown"
@@ -275,7 +110,7 @@ export function buildCohortPriorConclusion(
     field: "headline-valuation",
     statement:
       `Best-effort cohort estimate: for a ${route.replaceAll("-", " ")} company at ${stageLabel}, ` +
-      `the selected public cohort anchors imply ${formatRange(rangeResult.range)}. ` +
+      `the selected fresh researched peer observations imply ${formatRange(rangeResult.range)}. ` +
       "This is a broad company-level financing valuation prior, not enterprise value or security-level fair value.",
     range: rangeResult.range,
     method: "cohort-prior",
@@ -285,19 +120,22 @@ export function buildCohortPriorConclusion(
       industryRoute: route,
       inferredStage: targetStage,
       anchorCount: normalizedMembers.length,
+      financingBasis: first.basis,
+      ...(omittedBases.length === 0 ? {} : {
+        omissionTest: {
+          lowBase: moneyAmount(Math.min(...omittedBases), first.value.currency),
+          highBase: moneyAmount(Math.max(...omittedBases), first.value.currency)
+        }
+      }),
       comparisonDimensions,
       members: normalizedMembers.map((member) => ({
         label: member.label,
+        ...(member.peerName === undefined
+          ? {}
+          : { peerName: member.peerName }),
         value: member.value,
-        ...(member.evidenceId === undefined
-          ? {}
-          : {
-              evidenceId: member.evidenceId,
-              factId: member.factId
-            }),
-        ...(member.sourceReferenceId === undefined
-          ? {}
-          : { sourceReferenceId: member.sourceReferenceId }),
+        evidenceId: member.evidenceId,
+        factId: member.factId,
         sourceQuality: member.sourceQuality,
         similarityScore: member.similarityScore
       })),
@@ -306,21 +144,28 @@ export function buildCohortPriorConclusion(
     assumptions: uniqueSorted([
       `The target is provisionally classified to the ${route} cohort.`,
       targetStage === "unknown"
-        ? "Funding stage is unresolved, so TRACE combines available stage anchors and widens the outer range."
+        ? "Funding stage is unresolved, so TRACE combines eligible researched peer observations and widens the outer range."
         : `Funding stage is inferred as ${targetStage} from cutoff-eligible target evidence.`,
       ...(targetStage !== "unknown" && !hasExactStageMember
         ? [
-            "The selected cohort uses the nearest cutoff-eligible funding-stage anchor because an exact-stage anchor was unavailable."
+            "The selected cohort uses the nearest fresh researched peer funding stage because an exact-stage observation was unavailable."
           ]
         : []),
-      "Published financing valuations are treated as company-level headline anchors only.",
-      "Anchor count means selected valuation observations or aggregate statistics, not a count of distinct underlying companies.",
+      `Only researched peer valuation observations dated within ${String(cohortValuationWindowDays)} days of the measurement date are eligible.`,
+      "Published financing valuations are treated as company-level headline observations only.",
+      ledger.cohortScope === undefined
+        ? "Anchor count means selected peer valuation observations, not necessarily a count of distinct underlying companies."
+        : "With a declared cohort scope, anchor count means distinct named cohort peers after peer and source deduplication.",
       "No cohort value is copied into enterprise value, total equity value, or a specific security."
     ]),
     limitations: uniqueSorted([
       "The target may differ materially from the cohort in product, geography, growth, profitability, capital needs, financing terms, and investor demand.",
       "Published private-market cohorts are selected samples of companies that completed financings and can carry survivorship and reporting bias.",
-      "Aggregate stage medians and individual peer observations are heterogeneous anchors; their combined range is a TRACE engineering heuristic, not an empirical confidence interval.",
+      `Selected ${String(members.length)} of ${String(available.length)} eligible observations in a single currency and financing category (${first.basis}). Terms and investor rights may still differ.`,
+      first.basis === "unspecified"
+        ? "The financing basis is unspecified. Verify the treatment of new cash before relying on this comparison."
+        : "Confirm share-class economics and any embedded preferences before transferring the comparison.",
+      "The cohort range is a policy sensitivity, not a confidence interval.",
       ...(normalizedMembers.some(
         (member) => member.sourceQuality === "low"
       )
@@ -328,7 +173,6 @@ export function buildCohortPriorConclusion(
             "At least one dynamic anchor comes from a low-authority source class; its weight is reduced and it should be replaced with primary or market-data evidence."
           ]
         : []),
-      "Pre-money, post-money, and other headline financing values are not economically identical; the deliberately wide range does not erase those differences.",
       "This provisional range is decision support and must not be presented as an appraisal or a verified fair value."
     ])
   } as const;
@@ -347,18 +191,47 @@ export function countEligibleLedgerCohortSources(
   route: WorkingRoute
 ): number {
   const stage = inferTargetCohortFundingStage(ledger);
+  const sourceKeys = sourceKeysByEvidenceId(ledger);
+  const eligibleMembers = comparableGroup(extractDynamicMembers(ledger, route, stage));
+  const distinctSourceKeys = new Set(
+    eligibleMembers.map(
+      (member) =>
+        sourceKeys.get(member.evidenceId) ??
+        `evidence:${member.evidenceId}`
+    )
+  );
 
-  return new Set(
-    extractDynamicMembers(ledger, route, stage)
-      .filter(
-        (member) =>
-          stage === "unknown" ||
-          member.stage === "unknown" ||
-          stageDistance(member.stage, stage) <= 1
+  if (ledger.cohortScope === undefined) {
+    return distinctSourceKeys.size;
+  }
+
+  const distinctPeerNames = new Set(
+    eligibleMembers
+      .map((member) => member.peerName)
+      .filter((peerName): peerName is string => peerName !== undefined)
+      .map(normalizeComparableText)
+  );
+  const distinctPeerSourcePairs = new Set(
+    eligibleMembers
+      .flatMap((member) =>
+        member.peerName === undefined
+          ? []
+          : [
+              normalizeComparableText(member.peerName) +
+                "\n" +
+                (
+                  sourceKeys.get(member.evidenceId) ??
+                  "evidence:" + member.evidenceId
+                )
+            ]
       )
-      .map((member) => member.evidenceId)
-      .filter((id): id is string => id !== undefined)
-  ).size;
+  );
+
+  return Math.min(
+    distinctPeerNames.size,
+    distinctSourceKeys.size,
+    distinctPeerSourcePairs.size
+  );
 }
 
 export function inferTargetCohortFundingStage(
@@ -374,9 +247,16 @@ function extractDynamicMembers(
 ): CohortMember[] {
   const routeEligible = extractRawDynamicMembers(ledger).filter(
     (member) =>
-      route === "general-private-company" ||
-      member.route === undefined ||
-      member.route === route
+      (
+        route === "general-private-company" ||
+        member.route === undefined ||
+        member.route === route
+      ) &&
+      (
+        targetStage === "unknown" ||
+        member.stage === "unknown" ||
+        stageDistance(member.stage, targetStage) <= 1
+      )
   );
   const matchTier = bestDynamicMatchTier(
     routeEligible,
@@ -424,13 +304,23 @@ function extractRawDynamicMembers(
   ledger: EvidenceLedger
 ): Omit<CohortMember, "similarityScore">[] {
   const members: Omit<CohortMember, "similarityScore">[] = [];
-  const targetNames = [
-    ledger.target.legalName,
-    ...(ledger.target.aliases ?? [])
-  ];
+  const targetIdentityMarkers =
+    targetIdentityMarkersForLedger(ledger);
+  const declaredPeerNamesByNormalizedName = new Map(
+    (ledger.cohortScope?.namedPeers ?? []).map((peer) => [
+      normalizeComparableText(peer.name),
+      peer.name
+    ])
+  );
+  const excludedPeerNames =
+    ledger.cohortScope?.excludedPeers.map((peer) => peer.name) ?? [];
+  const sourceKeys = sourceKeysByEvidenceId(ledger);
 
   for (const record of [...ledger.evidence].sort(compareEvidenceRecords)) {
-    if (!recordIsCutoffEligible(record, ledger.measurementDate)) {
+    if (
+      !recordIsCutoffEligible(record, ledger.measurementDate) ||
+      recordHasTargetIdentity(record, targetIdentityMarkers)
+    ) {
       continue;
     }
 
@@ -442,10 +332,7 @@ function extractRawDynamicMembers(
       if (
         fact.metric !== "company-valuation" ||
         (fact.subjectRole !== "peer" && fact.subjectRole !== "market") ||
-        (
-          fact.researchIntent !== undefined &&
-          fact.researchIntent !== "peer-cohort"
-        ) ||
+        fact.researchIntent !== "peer-cohort" ||
         !(
           fact.epistemicClass === "observed" ||
           fact.epistemicClass === "extracted" ||
@@ -455,8 +342,10 @@ function extractRawDynamicMembers(
         !Number.isFinite(fact.value) ||
         fact.value <= 0 ||
         factPeriodAfterCutoff(fact.period, ledger.measurementDate) ||
-        targetNames.some((name) =>
-          containsNormalizedName(fact.statement, name)
+        !isFreshCohortValuationObservation(
+          record,
+          fact,
+          ledger.measurementDate
         )
       ) {
         continue;
@@ -467,16 +356,39 @@ function extractRawDynamicMembers(
         fact.unit,
         fact.statement
       );
+      const peerName =
+        ledger.cohortScope === undefined
+          ? undefined
+          : scopedPeerNameForFact(
+              fact,
+              declaredPeerNamesByNormalizedName,
+              excludedPeerNames
+            );
 
-      if (money === undefined) {
+      if (
+        money === undefined ||
+        (
+          ledger.cohortScope !== undefined &&
+          peerName === undefined
+        )
+      ) {
         continue;
       }
 
+      const literal = exactValuationAmount(fact.statement);
+      if (literal && !sameMoney(literal, money)) continue;
       const route =
         inferRouteFromText(fact.statement) ?? recordRoute;
 
+      const basis = financingBasis(fact.statement);
+      if (basis === "mixed") continue;
       members.push({
-        label: `${record.sourceTitle}: ${fact.id}`,
+        basis,
+        label:
+          peerName === undefined
+            ? `${record.sourceTitle}: ${fact.id}`
+            : `${peerName}: ${record.sourceTitle}`,
+        ...(peerName === undefined ? {} : { peerName }),
         value: money,
         evidenceId: record.id,
         factId: fact.id,
@@ -487,7 +399,45 @@ function extractRawDynamicMembers(
     }
   }
 
-  return deduplicateDynamicMembers(members);
+  return deduplicateDynamicMembers(
+    members,
+    ledger.cohortScope === undefined,
+    sourceKeys
+  );
+}
+
+function scopedPeerNameForFact(
+  fact: EvidenceLedger["evidence"][number]["observedFacts"][number],
+  declaredPeerNamesByNormalizedName: ReadonlyMap<string, string>,
+  excludedPeerNames: readonly string[]
+): string | undefined {
+  if (fact.cohortPeerName === undefined) {
+    return undefined;
+  }
+
+  const declaredName = declaredPeerNamesByNormalizedName.get(
+    normalizeComparableText(fact.cohortPeerName)
+  );
+  const mentionedDeclaredNames = [
+    ...declaredPeerNamesByNormalizedName.values()
+  ].filter((peerName) =>
+    textMentionsDeclaredPeer(fact.statement, peerName)
+  );
+
+  if (
+    declaredName === undefined ||
+    mentionedDeclaredNames.length !== 1 ||
+    excludedPeerNames.some((peerName) =>
+      textMentionsDeclaredPeer(fact.statement, peerName)
+    ) ||
+    normalizeComparableText(
+      mentionedDeclaredNames[0] ?? ""
+    ) !== normalizeComparableText(declaredName)
+  ) {
+    return undefined;
+  }
+
+  return declaredName;
 }
 
 function bestDynamicMatchTier(
@@ -563,16 +513,231 @@ function factPeriodAfterCutoff(
   );
 }
 
-function containsNormalizedName(
-  statement: string,
-  name: string
+function isFreshCohortValuationObservation(
+  record: EvidenceLedger["evidence"][number],
+  fact: EvidenceLedger["evidence"][number]["observedFacts"][number],
+  measurementDate: string
 ): boolean {
-  const normalizedName = normalizeComparableText(name);
+  const observationDate =
+    fact.period?.instantDate ??
+    fact.period?.endDate ??
+    fact.period?.startDate ??
+    record.effectiveDate ??
+    record.publishedDate;
 
-  return (
-    normalizedName.length > 0 &&
-    normalizeComparableText(statement).includes(normalizedName)
+  if (observationDate === undefined) {
+    return false;
+  }
+
+  const ageDays = daysBetween(observationDate, measurementDate);
+
+  return ageDays >= 0 && ageDays <= cohortValuationWindowDays;
+}
+
+function targetIdentityMarkersForLedger(
+  ledger: EvidenceLedger
+): TargetIdentityMarker[] {
+  const names = [
+    ledger.target.legalName,
+    ...(ledger.target.aliases ?? [])
+  ];
+  const markers: TargetIdentityMarker[] = [
+    ...names.flatMap((name) => {
+      const baseName = stripCorporateSuffixes(name);
+
+      return [
+        {
+          value: name,
+          kind: "name" as const
+        },
+        ...(baseName === name
+          ? []
+          : [
+              {
+                value: baseName,
+                kind: "name" as const
+              }
+            ])
+      ];
+    }),
+    ...ledger.target.identifiers.map((identifier) => ({
+      value: identifier.value,
+      kind: "identifier" as const,
+      scheme: identifier.scheme
+    }))
+  ];
+  const byKey = new Map<string, TargetIdentityMarker>();
+
+  for (const marker of markers) {
+    const normalized = normalizeComparableText(marker.value);
+
+    if (normalized.length < 3) {
+      continue;
+    }
+
+    byKey.set(
+      `${marker.kind}\n${marker.scheme ?? ""}\n${normalized}`,
+      marker
+    );
+  }
+
+  return [...byKey.values()].sort((left, right) =>
+    compareStrings(
+      `${left.kind}\n${left.scheme ?? ""}\n${left.value}`,
+      `${right.kind}\n${right.scheme ?? ""}\n${right.value}`
+    )
   );
+}
+
+function stripCorporateSuffixes(value: string): string {
+  const suffixes = new Set([
+    "ag",
+    "corp",
+    "corporation",
+    "gmbh",
+    "inc",
+    "incorporated",
+    "llc",
+    "limited",
+    "ltd",
+    "nv",
+    "plc",
+    "pte",
+    "sa"
+  ]);
+  const tokens = value
+    .normalize("NFKC")
+    .replace(/[.,]/gu, " ")
+    .split(/\s+/gu)
+    .filter(Boolean);
+
+  while (
+    tokens.length > 1 &&
+    suffixes.has((tokens.at(-1) ?? "").toLowerCase())
+  ) {
+    tokens.pop();
+  }
+
+  return tokens.join(" ");
+}
+
+function recordHasTargetIdentity(
+  record: EvidenceLedger["evidence"][number],
+  targetIdentityMarkers: readonly TargetIdentityMarker[]
+): boolean {
+  if (
+    record.observedFacts.some((fact) => fact.subjectRole === "target")
+  ) {
+    return true;
+  }
+
+  const recordText = [
+    record.id,
+    decodeUrlForIdentityMatching(record.sourceUrl),
+    record.sourceTitle,
+    record.locator,
+    record.shortExcerpt,
+    ...record.observedFacts.flatMap((fact) => [
+      fact.statement,
+      ...textualFactValues(fact.value)
+    ])
+  ].filter((value): value is string => value !== undefined);
+
+  return recordText.some((text) =>
+    textMentionsTargetIdentity(text, targetIdentityMarkers)
+  );
+}
+
+function textualFactValues(
+  value:
+    | EvidenceLedger["evidence"][number]["observedFacts"][number]["value"]
+    | undefined
+): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+
+  if (Array.isArray(value)) {
+    return value.filter(
+      (entry): entry is string => typeof entry === "string"
+    );
+  }
+
+  return [];
+}
+
+function textMentionsTargetIdentity(
+  text: string,
+  targetIdentityMarkers: readonly TargetIdentityMarker[]
+): boolean {
+  const normalizedTokens = normalizeComparableText(text)
+    .split(" ")
+    .filter(Boolean);
+
+  return targetIdentityMarkers.some((marker) => {
+    const normalizedMarker = normalizeComparableText(marker.value);
+    const markerTokens = normalizedMarker.split(" ").filter(Boolean);
+    const compactMarker = markerTokens.join("");
+
+    if (
+      marker.kind === "identifier" &&
+      marker.scheme === "ticker"
+    ) {
+      return hasCaseSensitiveToken(text, marker.value);
+    }
+
+    if (markerTokens.length === 1) {
+      return normalizedTokens.includes(compactMarker);
+    }
+
+    return (
+      containsTokenSequence(normalizedTokens, markerTokens) ||
+      (
+        compactMarker.length >= 6 &&
+        normalizedTokens.includes(compactMarker)
+      )
+    );
+  });
+}
+
+function containsTokenSequence(
+  textTokens: readonly string[],
+  markerTokens: readonly string[]
+): boolean {
+  return textTokens.some((_, startIndex) =>
+    markerTokens.every(
+      (token, offset) => textTokens[startIndex + offset] === token
+    )
+  );
+}
+
+function hasCaseSensitiveToken(
+  text: string,
+  marker: string
+): boolean {
+  const normalizedMarker = marker.normalize("NFKC").trim();
+
+  if (normalizedMarker.length === 0) {
+    return false;
+  }
+
+  const escaped = normalizedMarker.replace(
+    /[.*+?^${}()|[\]\\]/gu,
+    "\\$&"
+  );
+
+  return new RegExp(
+    `(?:^|[^\\p{L}\\p{N}])${escaped}(?:$|[^\\p{L}\\p{N}])`,
+    "u"
+  ).test(text.normalize("NFKC"));
+}
+
+function decodeUrlForIdentityMatching(sourceUrl: string): string {
+  try {
+    return decodeURIComponent(sourceUrl);
+  } catch {
+    return sourceUrl;
+  }
 }
 
 function normalizeComparableText(value: string): string {
@@ -582,6 +747,30 @@ function normalizeComparableText(value: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\s+/gu, " ")
     .trim();
+}
+
+function textMentionsDeclaredPeer(
+  text: string,
+  peerName: string
+): boolean {
+  const textTokens = normalizeComparableText(text)
+    .split(" ")
+    .filter(Boolean);
+  const peerTokens = normalizeComparableText(
+    stripCorporateSuffixes(peerName)
+  )
+    .split(" ")
+    .filter(Boolean);
+
+  if (peerTokens.length === 0) {
+    return false;
+  }
+
+  if (peerTokens.length === 1) {
+    return textTokens.includes(peerTokens[0] ?? "");
+  }
+
+  return containsTokenSequence(textTokens, peerTokens);
 }
 
 function sourceQuality(
@@ -604,190 +793,6 @@ function sourceQuality(
     case "other":
       return "low";
   }
-}
-
-function selectStaticAnchors(
-  route: WorkingRoute,
-  targetStage: CohortFundingStage,
-  measurementDate: string
-): StaticCohortAnchor[] {
-  const cutoffEligible = latestAnchorsByRouteAndStage(
-    staticAnchors.filter(
-      (anchor) => anchor.source.publishedDate <= measurementDate
-    )
-  );
-  if (targetStage === "unknown") {
-    const preferred = cutoffEligible.filter(
-      (anchor) =>
-        anchor.route === route || anchor.route === undefined
-    );
-    const stagePool =
-      preferred.length > 0 ? preferred : cutoffEligible;
-
-    return uniqueSortedStages(stagePool.map((anchor) => anchor.stage))
-      .flatMap((stage) => {
-        const candidates = stagePool
-          .filter((anchor) => anchor.stage === stage)
-          .sort((left, right) => {
-            const routeSpecificity =
-              staticIndustryScore(right, route) -
-              staticIndustryScore(left, route);
-
-            if (routeSpecificity !== 0) {
-              return routeSpecificity;
-            }
-
-            const dateComparison = compareStrings(
-              right.source.publishedDate,
-              left.source.publishedDate
-            );
-
-            return dateComparison !== 0
-              ? dateComparison
-              : compareAnchors(left, right);
-          });
-
-        return candidates[0] === undefined ? [] : [candidates[0]];
-      })
-      .sort(compareAnchors);
-  }
-
-  const ranked = cutoffEligible
-    .map((anchor) => ({
-      anchor,
-      score:
-        staticIndustryScore(anchor, route) -
-        stageDistance(anchor.stage, targetStage)
-    }))
-    .sort((left, right) => {
-      if (left.score !== right.score) {
-        return right.score - left.score;
-      }
-
-      return compareAnchors(left.anchor, right.anchor);
-    });
-  const bestScore = ranked[0]?.score;
-
-  return bestScore === undefined
-    ? []
-    : ranked
-        .filter((candidate) => candidate.score === bestScore)
-        .map((candidate) => candidate.anchor)
-        .sort(compareAnchors);
-}
-
-function staticIndustryScore(
-  anchor: StaticCohortAnchor,
-  route: WorkingRoute
-): number {
-  if (anchor.route === route) {
-    return 3;
-  }
-
-  return anchor.route === undefined ? 1 : 0;
-}
-
-function latestAnchorsByRouteAndStage(
-  anchors: readonly StaticCohortAnchor[]
-): StaticCohortAnchor[] {
-  const byRouteAndStage = new Map<string, StaticCohortAnchor>();
-
-  for (const anchor of anchors) {
-    const key = `${anchor.route ?? "all-sector"}\n${anchor.stage}`;
-    const existing = byRouteAndStage.get(key);
-
-    if (
-      existing === undefined ||
-      anchor.source.publishedDate > existing.source.publishedDate ||
-      (
-        anchor.source.publishedDate === existing.source.publishedDate &&
-        anchor.id < existing.id
-      )
-    ) {
-      byRouteAndStage.set(key, anchor);
-    }
-  }
-
-  return [...byRouteAndStage.values()].sort(compareAnchors);
-}
-
-function selectMembers(
-  dynamicMembers: readonly CohortMember[],
-  anchors: readonly StaticCohortAnchor[],
-  route: WorkingRoute,
-  targetStage: CohortFundingStage
-): CohortMember[] {
-  const selectedDynamic = [...dynamicMembers].slice(0, 7);
-
-  const anchorMembers = anchors.map(
-    (anchor): CohortMember => ({
-      label: anchor.label,
-      value: {
-        amount: anchor.amountMillions,
-        currency: "USD",
-        scale: "millions"
-      },
-      sourceReferenceId: anchor.source.id,
-      sourceQuality: "medium",
-      similarityScore: roundScore(
-        (
-          anchor.route === route
-            ? 0.7
-            : anchor.route === undefined
-              ? 0.45
-              : 0.25
-        ) +
-          (targetStage === "unknown"
-            ? 0.05
-            : anchor.stage === targetStage
-              ? 0.25
-              : Math.max(
-                  0.05,
-                  0.2 -
-                    stageDistance(anchor.stage, targetStage) * 0.05
-                ))
-      ),
-      stage: anchor.stage,
-      ...(anchor.route === undefined ? {} : { route: anchor.route })
-    })
-  );
-
-  const combined = deduplicateMembers([
-    ...selectedDynamic,
-    ...anchorMembers
-  ]);
-  const stageTier =
-    targetStage === "unknown"
-      ? combined
-      : closestCohortMemberStageTier(combined, targetStage);
-
-  return stageTier
-    .sort(compareMembers)
-    .slice(0, 7);
-}
-
-function closestCohortMemberStageTier(
-  members: readonly CohortMember[],
-  targetStage: CohortFundingStage
-): CohortMember[] {
-  const staged = members.filter(
-    (member) => member.stage !== "unknown"
-  );
-
-  if (staged.length === 0) {
-    return [...members];
-  }
-
-  const minimumDistance = Math.min(
-    ...staged.map((member) =>
-      stageDistance(member.stage, targetStage)
-    )
-  );
-
-  return staged.filter(
-    (member) =>
-      stageDistance(member.stage, targetStage) === minimumDistance
-  );
 }
 
 function cohortRange(
@@ -1001,34 +1006,19 @@ function scaleFactor(scale: MoneyAmount["scale"]): number {
   }
 }
 
-function dominantCurrency(
-  members: readonly CohortMember[]
-): CurrencyCode {
-  const counts = new Map<CurrencyCode, number>();
-
+function comparableGroup(members: readonly CohortMember[]): CohortMember[] {
+  const groups = new Map<string, CohortMember[]>();
   for (const member of members) {
-    counts.set(
-      member.value.currency,
-      (counts.get(member.value.currency) ?? 0) + 1
-    );
+    const key = `${member.value.currency}/${member.basis}`;
+    const group = groups.get(key) ?? [];
+    group.push(member);
+    groups.set(key, group);
   }
-
-  return [...counts.entries()]
-    .sort(([leftCurrency, leftCount], [rightCurrency, rightCount]) => {
-      if (leftCount !== rightCount) {
-        return rightCount - leftCount;
-      }
-
-      if (leftCurrency === "USD") {
-        return -1;
-      }
-
-      if (rightCurrency === "USD") {
-        return 1;
-      }
-
-      return compareStrings(leftCurrency, rightCurrency);
-    })[0]?.[0] ?? "USD";
+  return [...groups.values()].sort((left, right) =>
+    right.length - left.length ||
+    Number(left[0]?.basis === "unspecified") - Number(right[0]?.basis === "unspecified") ||
+    Number(right[0]?.value.currency === "USD") - Number(left[0]?.value.currency === "USD")
+  )[0] ?? [];
 }
 
 function targetEvidenceText(ledger: EvidenceLedger): string {
@@ -1116,12 +1106,16 @@ function stageDistance(
 }
 
 function deduplicateDynamicMembers(
-  members: readonly Omit<CohortMember, "similarityScore">[]
+  members: readonly Omit<CohortMember, "similarityScore">[],
+  preserveUnscopedObservations: boolean,
+  sourceKeysByEvidenceId: ReadonlyMap<string, string>
 ): Omit<CohortMember, "similarityScore">[] {
   const byKey = new Map<string, Omit<CohortMember, "similarityScore">>();
+  const admittedPeerNames = new Set<string>();
+  const admittedSourceKeys = new Set<string>();
 
   for (const member of members) {
-    const key = [
+    const observationKey = [
       member.evidenceId,
       member.factId,
       member.value.currency,
@@ -1129,46 +1123,33 @@ function deduplicateDynamicMembers(
       String(member.value.amount)
     ].join("\n");
 
-    if (!byKey.has(key)) {
-      byKey.set(key, member);
+    if (preserveUnscopedObservations || member.peerName === undefined) {
+      if (!byKey.has(observationKey)) {
+        byKey.set(observationKey, member);
+      }
+      continue;
     }
+
+    const peerKey = normalizeComparableText(member.peerName);
+    const sourceKey =
+      sourceKeysByEvidenceId.get(member.evidenceId) ??
+      `evidence:${member.evidenceId}`;
+
+    if (
+      admittedPeerNames.has(peerKey) ||
+      admittedSourceKeys.has(sourceKey)
+    ) {
+      continue;
+    }
+
+    admittedPeerNames.add(peerKey);
+    admittedSourceKeys.add(sourceKey);
+    byKey.set(`${peerKey}\n${sourceKey}`, member);
   }
 
   return [...byKey.values()].sort((left, right) =>
     compareStrings(left.label, right.label)
   );
-}
-
-function deduplicateMembers(
-  members: readonly CohortMember[]
-): CohortMember[] {
-  const byLabel = new Map<string, CohortMember>();
-
-  for (const member of members) {
-    const key = member.label
-      .normalize("NFKC")
-      .toLowerCase()
-      .replace(/\s+/gu, " ")
-      .trim();
-    const existing = byLabel.get(key);
-
-    if (
-      existing === undefined ||
-      member.similarityScore > existing.similarityScore
-    ) {
-      byLabel.set(key, member);
-    }
-  }
-
-  return [...byLabel.values()];
-}
-
-function uniqueSourceReferences(
-  sources: readonly CohortSourceReference[]
-): CohortSourceReference[] {
-  return [
-    ...new Map(sources.map((source) => [source.id, source])).values()
-  ].sort((left, right) => compareStrings(left.id, right.id));
 }
 
 function uniqueComparisonDimensions(
@@ -1199,26 +1180,6 @@ function uniqueComparisonDimensions(
     .sort(compareStrings);
 }
 
-function uniqueSortedStages(
-  stages: readonly StaticCohortAnchor["stage"][]
-): StaticCohortAnchor["stage"][] {
-  return [...new Set(stages)].sort(
-    (left, right) => stageRank(left) - stageRank(right)
-  );
-}
-
-function stageRank(stage: CohortFundingStage): number {
-  return [
-    "pre-seed",
-    "seed",
-    "series-a",
-    "series-b",
-    "series-c",
-    "series-d-plus",
-    "unknown"
-  ].indexOf(stage);
-}
-
 function formatRange(
   range: ReturnType<typeof moneyRangeSchema.parse>
 ): string {
@@ -1245,17 +1206,6 @@ function compareMembers(left: CohortMember, right: CohortMember): number {
   return compareStrings(left.label, right.label);
 }
 
-function compareAnchors(
-  left: StaticCohortAnchor,
-  right: StaticCohortAnchor
-): number {
-  const stageComparison = stageRank(left.stage) - stageRank(right.stage);
-
-  return stageComparison !== 0
-    ? stageComparison
-    : compareStrings(left.id, right.id);
-}
-
 function compareEvidenceRecords(
   left: EvidenceLedger["evidence"][number],
   right: EvidenceLedger["evidence"][number]
@@ -1272,6 +1222,13 @@ function compareFacts(
 
 function uniqueSorted(values: readonly string[]): string[] {
   return [...new Set(values)].sort(compareStrings);
+}
+
+function daysBetween(startDate: string, endDate: string): number {
+  const start = Date.parse(`${startDate}T00:00:00Z`);
+  const end = Date.parse(`${endDate}T00:00:00Z`);
+
+  return Math.floor((end - start) / 86_400_000);
 }
 
 function compareStrings(left: string, right: string): number {

@@ -50,11 +50,17 @@ describe("mandatory peer market-position workflow", () => {
       basisCount: 1,
       coveredBases: ["market-multiple"]
     });
-    expect(
+    const missingInformationIds =
       collectTraceMissingInformation(analysis).map(
         (missing) => missing.id
-      )
-    ).toContain("missing-peer-market-position");
+      );
+
+    expect(missingInformationIds).toContain(
+      "missing-peer-market-position"
+    );
+    expect(missingInformationIds).toContain(
+      "missing-peer-cohort-prior"
+    );
     expect(
       analysis.review.findings.find(
         (finding) =>
@@ -83,8 +89,14 @@ describe("mandatory peer market-position workflow", () => {
         task.missingInformationId ===
         "missing-peer-market-position"
     );
+    const cohortTasks = result.tasks.filter(
+      (task) =>
+        task.missingInformationId ===
+        "missing-peer-cohort-prior"
+    );
 
     expect(peerTasks.length).toBeGreaterThanOrEqual(1);
+    expect(cohortTasks.length).toBeGreaterThanOrEqual(1);
     expect(
       braveWebSearchQuerySchema.parse(peerTasks[0]?.query).stage
     ).toBe("initial");

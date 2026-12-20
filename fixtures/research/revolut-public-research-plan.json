@@ -2,18 +2,6 @@
   "schemaVersion": "trace.research-plan.v1",
   "sources": [
     {
-      "id": "revolut-share-sale-announcement",
-      "kind": "document-url",
-      "url": "https://www.revolut.com/news/revolut_completes_fundraising_process_establishing_75_billion_valuation/",
-      "sourceClass": "company-primary",
-      "subjectRole": "target",
-      "researchIntent": "target-gap",
-      "title": "Revolut completes share sale establishing a USD 75 billion valuation",
-      "publishedDate": "2025-11-24",
-      "priority": 100,
-      "budgetCost": 1
-    },
-    {
       "id": "sofi-q2-2025-peer-results",
       "kind": "document-url",
       "url": "https://investors.sofi.com/news/news-details/2025/SoFi-Reports-Second-Quarter-2025-Accelerates-Net-Revenue-Growth-to-Record-855-Million-Record-Member-and-Product-Growth-and-Net-Income-of-97-Million/default.aspx",
@@ -26,13 +14,68 @@
       "budgetCost": 1
     }
   ],
+  "autonomousWeb": {
+    "provider": "brave",
+    "apiKeyEnv": "BRAVE_SEARCH_API_KEY",
+    "maxResultsPerQuery": 3,
+    "searchLanguage": "en"
+  },
+  "cohort": {
+    "rationale": "Digital-first financial platforms with banking or e-money licenses, large retail customer bases, diversified consumer-finance revenue, and late-stage scale are more comparable to Revolut than seed-stage fintech aggregates.",
+    "selectionDimensions": {
+      "businessModel": [
+        "digital banking",
+        "consumer financial super app"
+      ],
+      "geography": [
+        "Europe",
+        "international"
+      ],
+      "scale": [
+        "tens of millions of customers",
+        "multi-billion dollar revenue"
+      ],
+      "maturity": [
+        "late-stage",
+        "profitable or near-profitable"
+      ]
+    },
+    "namedPeers": [
+      {
+        "name": "Nu Holdings",
+        "rationale": "Scaled listed digital bank with current market and financial evidence."
+      },
+      {
+        "name": "SoFi Technologies",
+        "rationale": "Listed digital financial platform with banking economics and current disclosures."
+      },
+      {
+        "name": "Monzo",
+        "rationale": "Large UK digital bank with a similar retail model and private-market financing evidence."
+      },
+      {
+        "name": "N26",
+        "rationale": "European private digital bank with cross-border regulatory and funding comparability."
+      },
+      {
+        "name": "Chime",
+        "rationale": "Scaled consumer fintech with public-market and private-market valuation evidence."
+      }
+    ],
+    "excludedPeers": [
+      {
+        "name": "seed-stage fintech median",
+        "rationale": "The target's maturity and operating scale make early-stage aggregate anchors non-comparable."
+      }
+    ]
+  },
   "policy": {
-    "maxRounds": 2,
-    "maxTasks": 2,
-    "maxTasksPerRound": 1,
-    "maxBudgetUnits": 2,
-    "maxDocuments": 2,
-    "maxEvidenceRecords": 200,
-    "maxDurationMs": 30000
+    "maxRounds": 3,
+    "maxTasks": 16,
+    "maxTasksPerRound": 4,
+    "maxBudgetUnits": 32,
+    "maxDocuments": 24,
+    "maxEvidenceRecords": 2000,
+    "maxDurationMs": 90000
   }
 }

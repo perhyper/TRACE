@@ -20,6 +20,7 @@ import {
   autonomousWebConfigSchema,
   braveWebSearchConnectorId,
   braveWebSearchQuerySchema,
+  cohortResearchSpecSchema,
   createAutonomousWebPlanner
 } from "../src/research/web-planner.js";
 
@@ -241,6 +242,236 @@ describe("autonomous web research planner", () => {
     expect(query.query).not.toContain('"Example"');
   });
 
+  it("uses an agent-built cohort specification across three distinct peer searches", () => {
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      }),
+      {
+        rationale:
+          "Use scaled workflow-automation SaaS companies with comparable maturity.",
+        selectionDimensions: {
+          businessModel: ["workflow automation SaaS"],
+          geography: ["global"],
+          scale: ["late-stage"],
+          maturity: ["scaled recurring revenue"]
+        },
+        namedPeers: [
+          {
+            name: "UiPath",
+            rationale: "Workflow automation comparator."
+          },
+          {
+            name: "monday.com",
+            rationale: "Workflow platform comparator."
+          },
+          {
+            name: "Asana",
+            rationale: "Work-management comparator."
+          }
+        ],
+        excludedPeers: []
+      }
+    );
+    const stageLedger = evidenceLedger([
+      evidenceRecord(
+        "software-stage",
+        "Example Systems provides Series C workflow automation SaaS software."
+      )
+    ]);
+    const first = planner.plan(
+      context(1, [cohortGap], new Set(), 10, [], {
+        ledger: stageLedger,
+        remainingRounds: 3,
+        remainingBudgetUnits: 12
+      })
+    )[0];
+
+    if (first === undefined) {
+      throw new Error("Expected a first custom cohort task");
+    }
+
+    const second = planner.plan(
+      context(
+        2,
+        [cohortGap],
+        new Set(),
+        10,
+        [failedExecution(first, "no-results")],
+        {
+          ledger: stageLedger,
+          remainingRounds: 2,
+          remainingBudgetUnits: 8
+        }
+      )
+    )[0];
+
+    if (second === undefined) {
+      throw new Error("Expected a second custom cohort task");
+    }
+
+    const third = planner.plan(
+      context(
+        3,
+        [cohortGap],
+        new Set(),
+        10,
+        [
+          failedExecution(first, "no-results"),
+          failedExecution(second, "no-results")
+        ],
+        {
+          ledger: stageLedger,
+          remainingRounds: 1,
+          remainingBudgetUnits: 4
+        }
+      )
+    )[0];
+
+    if (third === undefined) {
+      throw new Error("Expected a third custom cohort task");
+    }
+
+    const parsedQueries = [first, second, third].map((task) =>
+      braveWebSearchQuerySchema.parse(task.query)
+    );
+    const queries = parsedQueries.map((query) => query.query);
+
+    expect(queries[0]).toContain('"UiPath"');
+    expect(queries[1]).toContain('"monday.com"');
+    expect(queries[2]).toContain('"Asana"');
+    expect(
+      parsedQueries.map((query) => query.cohortPeerNames)
+    ).toEqual([["UiPath"], ["monday.com"], ["Asana"]]);
+    expect(
+      queries.every(
+        (query) =>
+          query.includes("workflow automation SaaS") &&
+          query.includes("global") &&
+          query.includes("late-stage") &&
+          query.includes("scaled recurring revenue") &&
+          !query.includes(target.legalName)
+      )
+    ).toBe(true);
+  });
+
+  it("covers every declared peer across the three bounded cohort stages", () => {
+    const peerNames = [
+      "Peer Alpha",
+      "Peer Beta",
+      "Peer Gamma",
+      "Peer Delta",
+      "Peer Epsilon",
+      "Peer Zeta",
+      "Peer Eta",
+      "Peer Theta",
+      "Peer Iota",
+      "Peer Kappa",
+      "Peer Lambda",
+      "Peer Mu"
+    ];
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      }),
+      {
+        rationale:
+          "Cover the full agent-selected workflow software comparison set.",
+        selectionDimensions: {
+          businessModel: ["workflow automation SaaS"],
+          geography: ["global"],
+          scale: ["late-stage"],
+          maturity: ["scaled recurring revenue"]
+        },
+        namedPeers: peerNames.map((name) => ({
+          name,
+          rationale: `${name} is an agent-selected comparator.`
+        })),
+        excludedPeers: []
+      }
+    );
+    const stageLedger = evidenceLedger([
+      evidenceRecord(
+        "software-stage",
+        "Example Systems provides Series C workflow automation SaaS software."
+      )
+    ]);
+    const first = planner.plan(
+      context(1, [cohortGap], new Set(), 10, [], {
+        ledger: stageLedger,
+        remainingRounds: 3,
+        remainingBudgetUnits: 12
+      })
+    )[0];
+
+    if (first === undefined) {
+      throw new Error("Expected an initial full-cohort task");
+    }
+
+    const second = planner.plan(
+      context(
+        2,
+        [cohortGap],
+        new Set(),
+        10,
+        [failedExecution(first, "no-results")],
+        {
+          ledger: stageLedger,
+          remainingRounds: 2,
+          remainingBudgetUnits: 8
+        }
+      )
+    )[0];
+
+    if (second === undefined) {
+      throw new Error("Expected a second full-cohort task");
+    }
+
+    const third = planner.plan(
+      context(
+        3,
+        [cohortGap],
+        new Set(),
+        10,
+        [
+          failedExecution(first, "no-results"),
+          failedExecution(second, "no-results")
+        ],
+        {
+          ledger: stageLedger,
+          remainingRounds: 1,
+          remainingBudgetUnits: 4
+        }
+      )
+    )[0];
+
+    if (third === undefined) {
+      throw new Error("Expected a third full-cohort task");
+    }
+
+    const queryTexts = [first, second, third].map(
+      (plannedTask) =>
+        braveWebSearchQuerySchema.parse(plannedTask.query).query
+    );
+
+    for (const peerName of peerNames) {
+      expect(
+        queryTexts.filter((query) =>
+          query.includes(`"${peerName}"`)
+        )
+      ).toHaveLength(1);
+    }
+
+    expect(
+      queryTexts.every(
+        (query) =>
+          query.includes("comparable company valuation evidence") &&
+          query.length <= 400 &&
+          query.trim().split(/\s+/u).length <= 50
+      )
+    ).toBe(true);
+  });
+
   it("uses three target-free market-position searches for distinct comparison evidence", () => {
     const planner = createAutonomousWebPlanner(
       autonomousWebConfigSchema.parse({
@@ -382,6 +613,87 @@ describe("autonomous web research planner", () => {
       peerMarketPositionGap.id
     ]);
     expect(tasks.map((task) => task.priority)).toEqual([90, 69]);
+  });
+
+  it("reserves first attempts for both comparison gaps before target gaps can crowd them out", () => {
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      })
+    );
+    const tasks = planner.plan(
+      context(
+        1,
+        [
+          entityGap,
+          genericCoverageGap,
+          saasGap,
+          cohortGap,
+          peerMarketPositionGap
+        ],
+        new Set(),
+        16,
+        [],
+        {
+          remainingRounds: 3,
+          remainingBudgetUnits: 32,
+          remainingTasksThisRound: 4
+        }
+      )
+    );
+    const selectedGapIds = tasks.map(
+      (task) => task.missingInformationId
+    );
+
+    expect(tasks).toHaveLength(4);
+    expect(selectedGapIds).toContain(cohortGap.id);
+    expect(selectedGapIds).toContain(peerMarketPositionGap.id);
+    expect(selectedGapIds).toContain(entityGap.id);
+  });
+
+  it("uses two constrained slots for the custom cohort and highest-priority target before broad peer context", () => {
+    const planner = createAutonomousWebPlanner(
+      autonomousWebConfigSchema.parse({
+        provider: "brave"
+      }),
+      {
+        rationale: "Use named workflow-software comparables.",
+        selectionDimensions: {
+          businessModel: ["workflow software"],
+          geography: ["global"],
+          scale: ["growth stage"],
+          maturity: ["recurring revenue"]
+        },
+        namedPeers: [
+          { name: "UiPath", rationale: "Workflow comparator." },
+          { name: "monday.com", rationale: "Platform comparator." },
+          { name: "Asana", rationale: "Work-management comparator." }
+        ],
+        excludedPeers: []
+      }
+    );
+    const tasks = planner.plan(
+      context(
+        1,
+        [peerMarketPositionGap, cohortGap, entityGap, saasGap],
+        new Set(),
+        10,
+        [],
+        {
+          remainingRounds: 3,
+          remainingBudgetUnits: 8,
+          remainingTasksThisRound: 2
+        }
+      )
+    );
+    const selectedGapIds = tasks.map(
+      (task) => task.missingInformationId
+    );
+
+    expect(tasks).toHaveLength(2);
+    expect(selectedGapIds).toContain(cohortGap.id);
+    expect(selectedGapIds).toContain(entityGap.id);
+    expect(selectedGapIds).not.toContain(peerMarketPositionGap.id);
   });
 
   it("uses a constrained global slot for an unattempted mandatory peer gap", () => {
@@ -948,5 +1260,23 @@ describe("autonomous web research planner", () => {
         snippetsAreEvidence: true
       })
     ).toThrow();
+
+    expect(() =>
+      cohortResearchSpecSchema.parse({
+        rationale: "The agent selected a broad comparison set.",
+        selectionDimensions: {
+          businessModel: ["subscription software"],
+          geography: ["global"],
+          scale: ["growth stage"],
+          maturity: ["recurring revenue"]
+        },
+        namedPeers: Array.from({ length: 12 }, (_, index) => ({
+          name:
+            `Comparable Enterprise Platform Holding Company Number ${String(index)} With Extended Legal Name`,
+          rationale: "Agent-selected comparator."
+        })),
+        excludedPeers: []
+      })
+    ).toThrow("must fit within 280 characters and 30 words");
   });
 });

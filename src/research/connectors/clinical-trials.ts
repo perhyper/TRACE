@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 
 import {
+  cohortPeerNameSchema,
   factResearchIntentSchema,
   factSubjectRoleSchema,
   isoDateSchema
@@ -30,7 +31,8 @@ export const clinicalTrialQuerySchema = z
       .toUpperCase()
       .regex(/^NCT\d{8}$/u),
     subjectRole: factSubjectRoleSchema.default("target"),
-    researchIntent: factResearchIntentSchema.optional()
+    researchIntent: factResearchIntentSchema.optional(),
+    cohortPeerName: cohortPeerNameSchema.optional()
   })
   .strict();
 

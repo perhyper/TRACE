@@ -16,6 +16,7 @@ import type {
   ValuationField,
   ValuationOutput
 } from "../domain/schemas.js";
+import { exactValuationAmount, sameMoney } from "../domain/valuation-amount.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
 import {
   canSupplyTargetAnalysis,
@@ -57,7 +58,7 @@ interface SecurityInformationCoverage {
   readonly hasCapTable: boolean;
 }
 
-const recentTransactionWindowDays = 548;
+export const recentTransactionWindowDays = 180;
 const baseHeadlineUncertainty = 0.05;
 const secondaryTransactionWidening = 0.05;
 const opaqueShareRightsWidening = 0.1;
@@ -150,7 +151,7 @@ export function valueFromRecentSecondaryTransaction(
     return valuationOutputSchema.parse({
       headlineValuation: abstainedValuation(
         "headline-valuation",
-        buildNoHeadlineCalibrationAbstention(ledger)
+        buildNoHeadlineCalibrationAbstention(ledger, transactions)
       ),
       enterpriseValue: abstainedValuation(
         "enterprise-value",
@@ -246,7 +247,7 @@ export function extractRecentSecondaryTransactions(
   ledger: EvidenceLedger
 ): RecentSecondaryTransactionFact[] {
   return ledger.evidence
-    .map((record) => extractTransactionFromRecord(record))
+    .map((record) => extractTransactionFromRecord(record, ledger.measurementDate))
     .filter((transaction): transaction is RecentSecondaryTransactionFact => transaction !== undefined)
     .filter((transaction) =>
       transaction.transactionType === "secondary" || transaction.transactionType === "mixed"
@@ -254,10 +255,25 @@ export function extractRecentSecondaryTransactions(
     .sort(compareTransactions);
 }
 
+export function extractEligibleRecentSecondaryTransactions(
+  ledger: EvidenceLedger
+): RecentSecondaryTransactionFact[] {
+  return extractRecentSecondaryTransactions(ledger).filter((transaction) =>
+    transactionIsRecentAndCutoffEligible(
+      transaction,
+      ledger.measurementDate
+    )
+  );
+}
+
 function extractTransactionFromRecord(
-  record: EvidenceRecord
+  record: EvidenceRecord,
+  measurementDate: string
 ): RecentSecondaryTransactionFact | undefined {
-  const eligibleFacts = targetOrUnscopedFacts(record);
+  const eligibleFacts = targetOrUnscopedFacts(record).filter((fact) =>
+    ["observed", "extracted", "calculated"].includes(fact.epistemicClass) &&
+    Object.values(fact.period ?? {}).every((date) => date === undefined || date <= measurementDate)
+  );
 
   if (eligibleFacts.length === 0) {
     return undefined;
@@ -265,7 +281,7 @@ function extractTransactionFromRecord(
 
   const text = evidenceTextForFacts(record, eligibleFacts);
   const hasTransactionText = textMatchesAny(text, transactionPatterns);
-  const headline = extractHeadlineValue(eligibleFacts, text);
+  const headline = extractHeadlineValue(eligibleFacts);
 
   if (!hasTransactionText || headline === undefined || !textMatchesAny(text, headlinePatterns)) {
     return undefined;
@@ -289,48 +305,23 @@ function extractTransactionFromRecord(
   };
 }
 
-function extractHeadlineValue(
-  eligibleFacts: readonly ObservedFact[],
-  eligibleText: string
-): MoneyAmount | undefined {
-  const facts = [...eligibleFacts].sort((left, right) =>
-    compareStrings(left.id, right.id)
-  );
-
+function extractHeadlineValue(facts: readonly ObservedFact[]): MoneyAmount | undefined {
+  let candidate: MoneyAmount | undefined;
   for (const fact of facts) {
-    const factText = [
-      fact.id,
-      fact.statement,
-      fact.unit,
-      typeof fact.value === "string" ? fact.value : undefined
-    ]
-      .filter((value): value is string => value !== undefined)
-      .join("\n");
-
-    if (!textMatchesAny(factText, headlinePatterns)) {
-      continue;
-    }
-
-    if (typeof fact.value === "number") {
-      const unitValue = parseMoneyUnit(fact.unit ?? fact.statement);
-
-      if (unitValue !== undefined) {
-        return {
-          amount: fact.value,
-          currency: unitValue.currency,
-          scale: unitValue.scale
-        };
-      }
-    }
-
-    const statementValue = parseMoneyFromText(factText);
-
-    if (statementValue !== undefined) {
-      return statementValue;
-    }
+    if (fact.metric !== undefined && fact.metric !== "company-valuation") continue;
+    if (!textMatchesAny(fact.statement, headlinePatterns)) continue;
+    const literal = exactValuationAmount(fact.statement);
+    const unit = parseMoneyUnit(fact.unit ?? "");
+    const structured = typeof fact.value === "number" && unit && fact.value > 0
+      ? { amount: fact.value, ...unit }
+      : undefined;
+    if (literal && structured && !sameMoney(literal, structured)) return undefined;
+    const amount = literal ?? (/[£€$]|\b(?:USD|GBP|EUR)\s*\d/iu.test(fact.statement)
+      ? undefined : structured);
+    if (amount && candidate && !sameMoney(candidate, amount)) return undefined;
+    candidate ??= amount;
   }
-
-  return parseMoneyFromText(eligibleText);
+  return candidate;
 }
 
 function parseMoneyUnit(value: string): Pick<MoneyAmount, "currency" | "scale"> | undefined {
@@ -343,49 +334,6 @@ function parseMoneyUnit(value: string): Pick<MoneyAmount, "currency" | "scale"> 
   }
 
   return {
-    currency,
-    scale
-  };
-}
-
-function parseMoneyFromText(text: string): MoneyAmount | undefined {
-  const normalizedText = text.replaceAll(",", "");
-  const prefixed = /(?<currency>USD|GBP|US\$|\$|£)\s*(?<amount>\d+(?:\.\d+)?)\s*(?<scale>billion|billions|bn|million|millions|m|thousand|thousands|k)?/iu.exec(
-    normalizedText
-  );
-
-  if (prefixed?.groups !== undefined) {
-    const amount = Number(prefixed.groups["amount"]);
-    const currency = normalizeCurrencyToken(prefixed.groups["currency"]);
-    const scale = normalizeScaleToken(prefixed.groups["scale"]);
-
-    if (Number.isFinite(amount) && currency !== undefined && scale !== undefined) {
-      return {
-        amount,
-        currency,
-        scale
-      };
-    }
-  }
-
-  const suffixed = /(?<amount>\d+(?:\.\d+)?)\s*(?<scale>billion|billions|bn|million|millions|m|thousand|thousands|k)\s*(?<currency>USD|GBP|US\$|\$|£)/iu.exec(
-    normalizedText
-  );
-
-  if (suffixed?.groups === undefined) {
-    return undefined;
-  }
-
-  const amount = Number(suffixed.groups["amount"]);
-  const currency = normalizeCurrencyToken(suffixed.groups["currency"]);
-  const scale = normalizeScaleToken(suffixed.groups["scale"]);
-
-  if (!Number.isFinite(amount) || currency === undefined || scale === undefined) {
-    return undefined;
-  }
-
-  return {
-    amount,
     currency,
     scale
   };
@@ -520,10 +468,19 @@ function selectRecentEligibleTransaction(
   transactions: readonly RecentSecondaryTransactionFact[],
   measurementDate: string
 ): RecentSecondaryTransactionFact | undefined {
-  return transactions.find(
-    (transaction) =>
-      transaction.transactionDate <= measurementDate &&
-      daysBetween(transaction.transactionDate, measurementDate) <= recentTransactionWindowDays
+  return transactions.find((transaction) =>
+    transactionIsRecentAndCutoffEligible(transaction, measurementDate)
+  );
+}
+
+function transactionIsRecentAndCutoffEligible(
+  transaction: RecentSecondaryTransactionFact,
+  measurementDate: string
+): boolean {
+  return (
+    transaction.transactionDate <= measurementDate &&
+    daysBetween(transaction.transactionDate, measurementDate) <=
+      recentTransactionWindowDays
   );
 }
 
@@ -832,7 +789,10 @@ function securityCoverageLimitations(coverage: SecurityInformationCoverage): str
   return limitations.sort(compareStrings);
 }
 
-function buildNoHeadlineCalibrationAbstention(ledger: EvidenceLedger): Abstention {
+function buildNoHeadlineCalibrationAbstention(
+  ledger: EvidenceLedger,
+  transactions: readonly RecentSecondaryTransactionFact[]
+): Abstention {
   const evidenceIds = sortedEvidenceIds(ledger.evidence);
   const excludedPricing = ledger.excludedRecords.find((record) =>
     /\b(?:ipo )?pricing\b|\bprice (?:range|per share)\b|\bfully diluted\b/iu.test(
@@ -880,6 +840,38 @@ function buildNoHeadlineCalibrationAbstention(ledger: EvidenceLedger): Abstentio
         }
       ],
       evidenceIds
+    };
+  }
+
+  const staleTransactions = transactions.filter(
+    (transaction) =>
+      transaction.transactionDate <= ledger.measurementDate &&
+      daysBetween(transaction.transactionDate, ledger.measurementDate) >
+        recentTransactionWindowDays
+  );
+
+  if (staleTransactions.length > 0) {
+    const latestTransaction = staleTransactions[0];
+
+    return {
+      reasonCode: "stale-secondary-transaction-not-input",
+      explanation: `TRACE excludes secondary transactions more than ${String(recentTransactionWindowDays)} days old from current headline-valuation calibration.`,
+      missingInformation: [
+        {
+          id: "missing-current-secondary-transaction",
+          topic: "Current secondary transaction",
+          description:
+            latestTransaction === undefined
+              ? `The evidence ledger contains secondary transaction evidence, but none falls within ${String(recentTransactionWindowDays)} days of the measurement date.`
+              : `The latest parsed secondary transaction is dated ${latestTransaction.transactionDate}, outside the ${String(recentTransactionWindowDays)}-day currentness window at ${ledger.measurementDate}.`,
+          consequence:
+            "TRACE does not use the stale transaction as a current headline-valuation input.",
+          requiredFor: ["headline-valuation"]
+        }
+      ],
+      evidenceIds: uniqueSorted(
+        staleTransactions.map((transaction) => transaction.evidenceId)
+      )
     };
   }
 

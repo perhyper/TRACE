@@ -1,6 +1,9 @@
 import type {
   FactPeriod
 } from "../domain/schemas.js";
+import {
+  peerMarketComparisonWindowDays
+} from "../domain/schemas.js";
 import type {
   PeerMarketMetric,
   PeerMarketMetricAssessment,
@@ -264,7 +267,7 @@ function assessMetricGroup(
       first.comparisonQualifier === undefined
     ) ||
     target === undefined ||
-    !targetAndPeerDatesAreComparable(target, group, first.basis)
+    !targetAndPeerDatesAreComparable(target, group)
       ? "position-unresolved"
       : target.normalizedValue < low
         ? "below-observed-range"
@@ -712,12 +715,10 @@ function compatibleUnit(
 
 function targetAndPeerDatesAreComparable(
   target: PeerMarketTargetObservation,
-  peers: readonly PeerMarketObservation[],
-  basis: PeerMarketPositionBasis
+  peers: readonly PeerMarketObservation[]
 ): boolean {
   const targetDate = Date.parse(`${target.referenceDate}T00:00:00Z`);
-  const maximumGapInDays =
-    basis === "valuation-transaction" ? 5 * 366 : 2 * 366;
+  const maximumGapInDays = peerMarketComparisonWindowDays;
 
   return (
     Number.isFinite(targetDate) &&

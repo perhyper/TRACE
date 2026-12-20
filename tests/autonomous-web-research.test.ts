@@ -101,6 +101,31 @@ describe("autonomous natural-language web research", () => {
           maxResultsPerQuery: 3,
           searchLanguage: "en"
         },
+        cohort: {
+          rationale:
+            "Use scaled subscription software peers after route classification.",
+          selectionDimensions: {
+            businessModel: ["subscription software"],
+            geography: ["global"],
+            scale: ["growth-stage"],
+            maturity: ["recurring revenue"]
+          },
+          namedPeers: [
+            {
+              name: "UiPath",
+              rationale: "Workflow software comparator."
+            },
+            {
+              name: "monday.com",
+              rationale: "Workflow platform comparator."
+            },
+            {
+              name: "Asana",
+              rationale: "Work-management comparator."
+            }
+          ],
+          excludedPeers: []
+        },
         policy: {
           maxRounds: 1,
           maxTasks: 2,

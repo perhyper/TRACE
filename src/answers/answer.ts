@@ -39,6 +39,9 @@ import {
   valuationConclusions
 } from "../runtime/valuation.js";
 
+import { buildAnalystReview } from "./analyst-review.js";
+import { requiresReassessment } from "../domain/milestones.js";
+
 export function composeActiveAnswer(
   analysis: ReportRuntimeResult
 ): ActiveAnswer {
@@ -85,6 +88,16 @@ export function composeActiveAnswer(
     answerReview,
     conclusions
   );
+  const analystReview = buildAnalystReview(analysis.ledger, cohortRoute, conclusions, analysis.peerMarketPosition);
+  const exceptions = analystReview.milestones.filter(requiresReassessment);
+  if (exceptions.length) {
+    warnings.push({
+      stage: "active-answer", findingId: "milestone-reassessment", category: "evidence", severity: "warning",
+      message: "A milestone exception requires fresh underwriting. Numerical results are conditional until the timeline is reconciled.",
+      evidenceIds: uniqueSorted(exceptions.flatMap((item) => item.events.map((event) => event.evidenceId))),
+      missingInformation: []
+    });
+  }
   const hasRange = conclusions.some(
     (conclusion) => conclusion.support !== "qualitative"
   );
@@ -94,7 +107,7 @@ export function composeActiveAnswer(
   const mode =
     projection.route.basis === "verified" &&
     answerReview.status !== "failed" &&
-    hasVerifiedRange
+    hasVerifiedRange && exceptions.length === 0
       ? "supported"
       : "best-effort";
   const missingInformation = collectMissingInformation(
@@ -112,6 +125,7 @@ export function composeActiveAnswer(
     route: projection.route,
     peerMarketPosition: analysis.peerMarketPosition,
     conclusions,
+    analystReview,
     confidence: answerConfidence(
       analysis.sufficiency.score,
       mode,
@@ -151,6 +165,7 @@ export function renderActiveAnswerMarkdown(
     `- Confidence: ${answer.confidence.level}`,
     `- Evidence coverage score: ${formatScore(answer.confidence.evidenceCoverageScore)}`,
     "",
+    ...renderAnalystReview(answer.analystReview),
     "## Working Conclusions",
     "",
     ...answer.conclusions.flatMap(renderConclusion),
@@ -220,7 +235,7 @@ function answerProjection(analysis: ReportRuntimeResult): {
         route: "general-private-company",
         basis: "fallback",
         rationale:
-          "No cutoff-eligible target evidence supports a route. TRACE therefore uses the broad private-company cohort prior and exposes the identity, industry, and funding-stage gaps.",
+          "No cutoff-eligible target evidence supports a specialized route. Verify identity, business model and funding stage before selecting comparables.",
         evidenceIds: []
       },
       valuation: analysis.valuation,
@@ -334,41 +349,47 @@ function qualitativeWorkingConclusion(
   const suffix =
     missingTopics.length === 0
       ? "The remaining structural validation warning must be resolved before treating a number as usable."
-      : `The unresolved inputs are: ${missingTopics.join(", ")}.`;
+      : `Still needed — ${missingTopics.join(", ")}.`;
 
   if (field === "headline-valuation") {
     return (
-      `Working answer: use a broad ${route.replaceAll("-", " ")} industry and funding-stage cohort as the company-level headline prior. ` +
+      "No current headline range is supported. Verify the last transaction, its terms and intervening developments before carrying its price forward. " +
       suffix
     );
   }
 
   if (field === "enterprise-value") {
+    if (route === "financial-services" || route === "asset-based") {
+      return "The selected method addresses equity directly. Enterprise value would require a separate operating case. " + suffix;
+    }
     return (
-      `Working answer: apply ${enterpriseFormula(route)} only after the named target metric and a compatible market input are available. ` +
+      `Test ${routeFormula(route)} only after verifying the required inputs. ` +
       suffix
     );
   }
 
   if (field === "total-equity-value") {
+    if (route === "financial-services" || route === "asset-based") {
+      return `Test ${routeFormula(route)} after verifying the equity basis and period. ` + suffix;
+    }
     return (
-      "Working answer: bridge a route-appropriate enterprise or equity-method value with compatible target cash and debt; do not copy the headline financing value. " +
+      "Reconcile enterprise value to equity using compatible cash and debt balances and checking for other claims. " +
       suffix
     );
   }
 
   return (
-    "Working answer: allocate total equity value only after share rights, preferences, dilution, and the fully diluted cap table are represented; until then the directional conclusion is that security-level value may differ materially from the company headline. " +
+    "Security value may differ materially from the headline. Verify preferences, participation rights, dilution and the fully diluted cap table before allocating equity. " +
     suffix
   );
 }
 
-function enterpriseFormula(
+function routeFormula(
   route: ActiveAnswerRoute["route"]
 ): string {
   switch (route) {
     case "financial-services":
-      return "book equity × P/B or attributable income × P/E (an enterprise-value multiple is not the primary method)";
+      return "book equity × P/B or attributable income × P/E";
     case "software-saas":
       return "target ARR or revenue × a stage- and growth-compatible EV/ARR or EV/revenue multiple";
     case "marketplace":
@@ -568,6 +589,31 @@ function collectMissingInformation(
   ].sort((left, right) => compareStrings(left.id, right.id));
 }
 
+function renderAnalystReview(review: ActiveAnswer["analystReview"]): string[] {
+  if (!review) return [];
+  return [
+    "## Analyst review", "", review.reasoning, "",
+    "**What could change the conclusion**", "", review.challenge, "",
+    ...(review.financingReferences.length ? [
+      "### Reported pricing context", "",
+      "Reference dates may reflect publication. Verify closing dates and terms before using a price.", "",
+      ...review.financingReferences.map((ref) =>
+        `- ${ref.referenceDate} — ${formatMoneyAmount(ref.amount)} (${ref.basis}) [${ref.evidenceId} / ${ref.factId}]`),
+      ""
+    ] : []),
+    ...(review.milestones.length ? [
+      "### Milestone review", "",
+      ...review.milestones.flatMap((item) => [
+        `- **${item.key}** due ${item.dueDate} — ${item.status}`,
+        ...item.events.map((event) =>
+          `  - ${event.date} (${event.event}) ${event.statement} [${event.evidenceId} / ${event.factId}]`)
+      ]), ""
+    ] : []),
+    "### Diligence priorities", "",
+    ...review.nextSteps.map((step, index) => `${String(index + 1)}. ${step}`), ""
+  ];
+}
+
 function renderConclusion(
   conclusion: ActiveAnswerConclusion
 ): string[] {
@@ -606,6 +652,12 @@ function renderConclusion(
     conclusion.cohort !== undefined
   ) {
     rows.push(
+      ...(conclusion.cohort.financingBasis ? [
+        `- The comparison uses ${conclusion.cohort.financingBasis} financing terms.`
+      ] : []),
+      ...(conclusion.cohort.omissionTest ? [
+        `- Removing each anchor in turn moves the base across ${formatMoneyAmount(conclusion.cohort.omissionTest.lowBase)} to ${formatMoneyAmount(conclusion.cohort.omissionTest.highBase)}. This tests dependence on individual observations.`
+      ] : []),
       "- Cohort members:",
       ...conclusion.cohort.members.map(
         (member) =>
@@ -698,7 +750,8 @@ function formatMoneyRange(
 function formatMoneyAmount(
   amount: MoneyAmount
 ): string {
-  return `${amount.currency} ${String(amount.amount)} ${amount.scale}`;
+  const scale = amount.scale === "units" ? "" : " " + amount.scale.slice(0, -1);
+  return `${amount.currency} ${String(amount.amount)}${scale}`;
 }
 
 function formatScore(value: number): string {

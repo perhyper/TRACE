@@ -1253,6 +1253,96 @@ describe("peer market-position assessment", () => {
     expect(assessment.observations).toHaveLength(3);
   });
 
+  it("keeps all peer bases to the same 366-day currentness boundary", () => {
+    const atBoundary = {
+      period: {
+        instantDate: "2025-03-23"
+      }
+    };
+    const outsideBoundary = {
+      period: {
+        instantDate: "2025-03-22"
+      }
+    };
+    const assessment = assessPeerMarketPosition(
+      ledger([
+        targetProfile(),
+        record("boundary-peer", [
+          fact(
+            "boundary-growth",
+            "SaaS software Peer Current year-over-year revenue growth was 20 percent.",
+            "revenue-growth",
+            "peer",
+            20,
+            "percent",
+            atBoundary
+          ),
+          fact(
+            "boundary-valuation",
+            "SaaS software Peer Current had a USD 500 million company valuation.",
+            "company-valuation",
+            "peer",
+            500,
+            "USD millions",
+            atBoundary
+          ),
+          fact(
+            "boundary-multiple",
+            "SaaS software Peer Current traded at a 6x forward EV/revenue multiple.",
+            "ev-revenue-multiple",
+            "peer",
+            6,
+            "x",
+            atBoundary
+          )
+        ]),
+        record("outside-boundary-peer", [
+          fact(
+            "outside-growth",
+            "SaaS software Peer Stale year-over-year revenue growth was 90 percent.",
+            "revenue-growth",
+            "peer",
+            90,
+            "percent",
+            outsideBoundary
+          ),
+          fact(
+            "outside-valuation",
+            "SaaS software Peer Stale had a USD 900 million company valuation.",
+            "company-valuation",
+            "peer",
+            900,
+            "USD millions",
+            outsideBoundary
+          ),
+          fact(
+            "outside-multiple",
+            "SaaS software Peer Stale traded at a 12x forward EV/revenue multiple.",
+            "ev-revenue-multiple",
+            "peer",
+            12,
+            "x",
+            outsideBoundary
+          )
+        ])
+      ])
+    );
+    const observedFactIds = assessment.observations.map(
+      (observation) => observation.factId
+    );
+
+    expect(observedFactIds).toEqual(
+      expect.arrayContaining([
+        "boundary-growth",
+        "boundary-valuation",
+        "boundary-multiple"
+      ])
+    );
+    expect(
+      observedFactIds.filter((factId) => factId.startsWith("outside-"))
+    ).toEqual([]);
+  });
+
   it("treats SEC filings as issuer evidence rather than one shared repository publisher", () => {
     const assessment = assessPeerMarketPosition(
       ledger([

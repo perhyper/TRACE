@@ -56,6 +56,12 @@ export {
   ResearchDocumentConnector
 } from "./connectors/document.js";
 export {
+  localDocumentCaptureMethodSchema,
+  localDocumentContentTypeSchema,
+  localDocumentQuerySchema,
+  LocalDocumentConnector
+} from "./connectors/local-document.js";
+export {
   BraveWebSearchConnector
 } from "./connectors/web-search.js";
 export type {
@@ -73,13 +79,15 @@ export {
   autonomousWebStageSchema,
   braveWebSearchConnectorId,
   braveWebSearchQuerySchema,
+  cohortResearchSpecSchema,
   createAutonomousWebPlanner,
   planAutonomousWebTasks
 } from "./web-planner.js";
 export type {
   AutonomousWebConfig,
   AutonomousWebStage,
-  BraveWebSearchQuery
+  BraveWebSearchQuery,
+  CohortResearchSpec
 } from "./web-planner.js";
 export {
   buildPlannedResearchRuntime,
@@ -106,3 +114,32 @@ export type {
   ResearchDocumentAcquirer,
   ResearchDocumentConnectorOptions
 } from "./connectors/document.js";
+export type {
+  LocalDocumentConnectorOptions,
+  LocalDocumentQuery
+} from "./connectors/local-document.js";
+export {
+  compileLocalRagResearchPlan,
+  localRagCaptureManifestSchema,
+  localRagCaptureMethodSchema,
+  localRagCaptureSchema,
+  localRagContentTypeSchema,
+  localRagSourceClassSchema,
+  localRagSpecSchema,
+  localRagStageSchema,
+  localRagWorkItemSchema,
+  localRagWorkOrderSchema,
+  prepareLocalRagWorkOrder
+} from "./local-rag.js";
+export type {
+  CompiledLocalDocumentSource,
+  CompiledLocalRagResearchPlan,
+  LocalRagCapture,
+  LocalRagCaptureManifest,
+  LocalRagCaptureMethod,
+  LocalRagContentType,
+  LocalRagSpec,
+  LocalRagStage,
+  LocalRagWorkItem,
+  LocalRagWorkOrder
+} from "./local-rag.js";

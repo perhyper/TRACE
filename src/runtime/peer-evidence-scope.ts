@@ -3,6 +3,9 @@ import type {
   EpistemicClass,
   FactPeriod
 } from "../domain/schemas.js";
+import {
+  peerMarketComparisonWindowDays
+} from "../domain/schemas.js";
 import type {
   EvidenceLedger
 } from "../providers/evidence-bundle.js";
@@ -21,7 +24,6 @@ import type {
 import type {
   PeerMarketMetric,
   PeerMarketObservation,
-  PeerMarketPositionBasis,
   PeerMarketPositionRoute
 } from "./peer-market-position.js";
 import {
@@ -130,8 +132,7 @@ export function collectPeerObservations(
       if (
         !referenceDateIsCurrentEnough(
           referenceDate,
-          ledger.measurementDate,
-          normalized.basis
+          ledger.measurementDate
         )
       ) {
         continue;
@@ -211,8 +212,7 @@ export function collectTargetObservations(
       if (
         !referenceDateIsCurrentEnough(
           referenceDate,
-          ledger.measurementDate,
-          normalized.basis
+          ledger.measurementDate
         )
       ) {
         continue;
@@ -293,8 +293,7 @@ function factReferenceDate(
 
 function referenceDateIsCurrentEnough(
   referenceDate: string,
-  measurementDate: string,
-  basis: PeerMarketPositionBasis
+  measurementDate: string
 ): boolean {
   const reference = Date.parse(`${referenceDate}T00:00:00Z`);
   const measurement = Date.parse(`${measurementDate}T00:00:00Z`);
@@ -304,8 +303,7 @@ function referenceDateIsCurrentEnough(
   }
 
   const ageInDays = (measurement - reference) / 86_400_000;
-  const maximumAgeInDays =
-    basis === "valuation-transaction" ? 5 * 366 : 2 * 366;
+  const maximumAgeInDays = peerMarketComparisonWindowDays;
 
   return ageInDays >= 0 && ageInDays <= maximumAgeInDays;
 }
@@ -636,7 +634,7 @@ function addRouteWhen(
   }
 }
 
-function sourceKeysByEvidenceId(
+export function sourceKeysByEvidenceId(
   ledger: EvidenceLedger
 ): ReadonlyMap<string, string> {
   const records = [...ledger.evidence].sort(compareEvidenceRecords);

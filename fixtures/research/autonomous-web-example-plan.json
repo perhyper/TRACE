@@ -7,14 +7,50 @@
     "maxResultsPerQuery": 3,
     "searchLanguage": "en"
   },
+  "cohort": {
+    "rationale": "Workflow-automation SaaS peers with recurring revenue, comparable enterprise adoption, and late-stage operating maturity provide a target-specific valuation cohort.",
+    "selectionDimensions": {
+      "businessModel": [
+        "workflow automation SaaS",
+        "subscription software"
+      ],
+      "geography": [
+        "global",
+        "United States"
+      ],
+      "scale": [
+        "late-stage",
+        "enterprise customer base"
+      ],
+      "maturity": [
+        "growth-stage",
+        "scaled recurring revenue"
+      ]
+    },
+    "namedPeers": [
+      {
+        "name": "UiPath",
+        "rationale": "Scaled workflow-automation software with public operating and valuation evidence."
+      },
+      {
+        "name": "monday.com",
+        "rationale": "Subscription workflow platform with public growth and trading evidence."
+      },
+      {
+        "name": "Asana",
+        "rationale": "Enterprise work-management SaaS with public operating and valuation evidence."
+      }
+    ],
+    "excludedPeers": []
+  },
   "policy": {
     "maxRounds": 3,
-    "maxTasks": 9,
-    "maxTasksPerRound": 1,
+    "maxTasks": 16,
+    "maxTasksPerRound": 4,
     "maxRecoveriesPerMissingInformation": 2,
-    "maxBudgetUnits": 12,
-    "maxDocuments": 3,
-    "maxEvidenceRecords": 500,
-    "maxDurationMs": 60000
+    "maxBudgetUnits": 32,
+    "maxDocuments": 24,
+    "maxEvidenceRecords": 2000,
+    "maxDurationMs": 90000
   }
 }

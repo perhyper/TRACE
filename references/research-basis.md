@@ -1,11 +1,24 @@
 # Research and professional basis
 
-Last reviewed: 2026-07-29
+Last reviewed 2026-12-19
 
 This file records why a rule exists and where it should appear in code or
 tests. It is not an execution-specific evidence ledger.
 
 ## Valuation basis
+
+The [analyst workflow](analyst-workflow.md) translates the literature into
+actions and separates analyst judgment from executable methods. The
+[IFRS unquoted-equity examples](https://www.ifrs.org/content/dam/ifrs/supporting-implementation/ifrs-13/education-ifrs-13-eng.pdf)
+inform selection of a technique given the data available.
+[Damodaran's work on young companies](https://pages.stern.nyu.edu/~adamodar/pdfiles/papers/younggrowth.pdf)
+informs the distinction between survival and conditional operating economics.
+[Gornall and Strebulaev](https://www.nber.org/papers/w23895) motivate checking
+class rights before assigning a financing price to other securities. TRACE
+imports no sample averages or discounts from these papers. See
+`src/answers/analyst-review.ts`, `src/runtime/cohort-prior.ts` and
+`tests/analyst-review.test.ts` for the dated milestone, financing basis and
+peer sensitivity controls.
 
 ### IFRS Foundation, IFRS 13 Fair Value Measurement
 
@@ -65,8 +78,8 @@ typed metric and compatible unit.
 The additional comparison-definition gates (ARR versus GAAP revenue growth,
 period duration, forward/NTM versus trailing/LTM multiple horizons,
 financing/transaction subtype, and clinical phase), the publisher/issuer
-deduplication heuristic, and the two-year operating/multiple versus five-year
-transaction vintage windows are also local fail-closed engineering controls.
+deduplication heuristic, the 180-day target-transaction window, and the 366-day
+peer/cohort window are also local fail-closed engineering controls.
 They operationalize IPEV's high-level comparability and recent-transaction
 principles; the cited guidance does not prescribe these exact labels, source
 counts, or time windows. TRACE therefore exposes them in the report and tests
@@ -77,7 +90,7 @@ valuation method. It separates decision-controlling target research,
 headline-cohort anchors, and broad market-position research so retrieval
 expansion cannot silently change the route valuation or cohort prior.
 
-### Carta private-market cohort references
+### Historical Carta cohort research
 
 - Methodology:
   https://carta.com/data/explore/round-benchmarking/series-b/
@@ -87,14 +100,14 @@ expansion cannot silently change the route valuation or cohort prior.
   time filters. Carta states that published customer studies are aggregated
   and anonymized.
 - Adopted principle: industry and funding stage materially improve comparison
-  relevance; aggregate financing statistics can supply a broad market anchor
-  when target-specific inputs remain unavailable.
-- Implementation consequence: use only a minimal, versioned set of attributed
-  headline financing anchors; preserve publication-date cutoff, financing
-  basis, anchor list, and range policy; never redistribute the underlying
-  proprietary data.
+  relevance, but they are not enough by themselves; business model, geography,
+  scale, maturity, and current market conditions also matter.
+- Implementation consequence: these sources informed an earlier prototype,
+  but their numeric values are not embedded in the active runtime. A current
+  run must build a target-specific cohort, reacquire each justified source,
+  preserve its ledger provenance, and pass the 366-day window.
 
-Versioned facts used by the active cohort policy:
+Historical facts reviewed during prototype development:
 
 - Carta, “VC Startup Fundraising Benchmarks From 1000 Rounds,” published
   2026-07-10:
@@ -140,12 +153,11 @@ Limitations: Carta is a proprietary, selected sample of U.S. companies using
 its cap-table product and completing financings. It is subject to selection,
 survivorship, reporting, administrative-lag, geography, and market-cycle bias.
 Some referenced headline figures are explicitly pre-money or post-money while
-others are described only as valuation. TRACE therefore treats them as
-heterogeneous company-level financing anchors, not enterprise value,
+others are described only as valuation. They therefore cannot substitute for
+agent-selected current comparables and are not enterprise value,
 security-level fair value, independent company observations, or an empirical
-confidence interval. IPEV does not make this fallback a compliant fair-value
-method; its benchmark caution is retained through low confidence and explicit
-limitations.
+confidence interval. IPEV does not make an aggregate benchmark a compliant
+fair-value method.
 
 ## Evidence and AI evaluation basis
 
@@ -178,7 +190,10 @@ limitations.
   no-new-evidence limits. Identical tasks and normalized queries are never
   replayed; at most two lineage-tracked recoveries must materially change the
   query, source, or evidence type. The built-in autonomous web planner uses a
-  query rewrite followed by source/evidence-type expansion. Natural-language
+  query rewrite followed by source/evidence-type expansion. For valuation
+  workflows it also requires an agent-built cohort specification and reserves
+  bounded attempts for both the cohort and broad market-position lineages,
+  even when another valuation method has concluded. Natural-language
   query identity ignores recovery-stage, result-count, credential-variable,
   and excluded-URL bookkeeping so cosmetic parameter changes cannot qualify
   as recovery.
@@ -223,16 +238,41 @@ limitations.
   transformations are deterministic route/gap heuristics, not an LLM-trained
   retrieval policy.
 
-### Brave Search API discovery boundary
+### Browser-local acquisition boundary
+
+- Evidence type: local engineering and provenance control
+- Adopted principle: when Codex already has a browser-capable discovery
+  surface, TRACE does not need a second search provider merely to discover
+  URLs. Directly reacquirable public URLs remain preferred; browser-only
+  documents cross into TRACE through a bounded local manifest.
+- Implementation consequence: the provider-neutral work order covers every
+  open gap and, when comparison lineages are insufficient, every named cohort
+  peer plus three peer-market stages. Captures
+  retain canonical origin URL, workflow-clock capture time/method, MIME type,
+  byte length, and SHA-256; `local-document` rejects path escapes, symlinks,
+  screenshots, plain-text copies, type mismatches, old captures, unverified
+  historical publication dates, and modified files before reusing the existing
+  deterministic extractor.
+- Implemented locations: `scripts/local-rag.ts`,
+  `src/research/local-rag.ts`,
+  `src/research/connectors/local-document.ts`, and
+  `references/local-rag.md`
+- Limitation: Browser and Computer Use execute in the Codex agent environment,
+  not inside the standalone TRACE CLI. A local hash proves artifact
+  immutability after capture, not origin URL, publication date, or source-class
+  authenticity. The capture operator must supply unmodified original bytes.
+
+### Brave Search API discovery fallback boundary
 
 - Documentation: Brave Search API
   [Web Search reference](https://api-dashboard.search.brave.com/api-reference/web/search/get),
   [authentication guide](https://api-dashboard.search.brave.com/documentation/guides/authentication),
   and [rate-limit guide](https://api-dashboard.search.brave.com/documentation/guides/rate-limiting)
 - Evidence type: official provider documentation
-- Adopted principle: use the fixed Web Search endpoint with an
-  `X-Subscription-Token`, bounded query/result parameters, strict safe search,
-  explicit language, and structured handling of HTTP 429 and provider errors
+- Adopted principle: retain the fixed Web Search endpoint as an opt-in
+  fallback with an `X-Subscription-Token`, bounded query/result parameters,
+  strict safe search, explicit language, and structured handling of HTTP 429
+  and provider errors
 - Implementation consequence: TRACE accepts the API output only as discovery
   metadata, persists neither the credential nor search snippets as evidence,
   and reacquires selected public HTTPS URLs through its independently
@@ -241,7 +281,7 @@ limitations.
 - Implemented locations: `src/providers/brave-search.ts`,
   `src/research/web-planner.ts`, and
   `src/research/connectors/web-search.ts`
-- Limitation: standalone use requires a separately provisioned provider
+- Limitation: standalone fallback use requires a separately provisioned provider
   credential and compliance with the account's current usage and storage
   terms. The Codex host web tool is not automatically available inside the
   TRACE CLI process.
@@ -297,10 +337,11 @@ The first development case uses a financial-services route rather than a
 generic SaaS multiple. Revolut's 2025 audited statement contains customer
 deposits, treasury investments, and a bank-like balance sheet. Treating those
 liabilities as ordinary operating debt or applying a generic EV/revenue bridge
-would create a category error. The first result will therefore emphasize the
-observed USD 75 billion secondary-transaction reference, a transparent
-uncertainty band, and abstention from security-level fair value while share
-rights and the cap table are unavailable.
+would create a category error. At the historical 2026-03-24 measurement date,
+the 2025-11-24 USD 75 billion secondary transaction remains within 180 days and
+can be shown as a transaction calibration. At a current 2026-07-30 measurement
+date it is 248 days old, must be excluded from arithmetic, and must not suppress
+financial-route input research or a newly constructed digital-banking cohort.
 
 ## Provisional TRACE engineering policy
 

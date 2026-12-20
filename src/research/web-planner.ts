@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
+import {
+  cohortPeerNameSchema,
+  cohortScopeSchema
+} from "../domain/schemas.js";
 import type {
   MissingInformation
 } from "../domain/schemas.js";
@@ -44,6 +48,36 @@ const searchLanguageSchema = nonEmptyStringSchema
   .max(16)
   .transform((value) => value.toLowerCase())
   .pipe(z.string().regex(/^[a-z]{2,8}(?:-[a-z]{2,8})?$/u));
+export const cohortResearchSpecSchema = cohortScopeSchema
+  .superRefine((specification, context) => {
+    for (const stageIndex of [0, 1, 2]) {
+      const stagePeerEntries = specification.namedPeers
+        .map((peer, index) => ({ peer, index }))
+        .filter(({ index }) => index % 3 === stageIndex);
+      const peerClause = cohortPeerClause(
+        stagePeerEntries.map(({ peer }) => peer.name)
+      );
+
+      if (
+        peerClause !== undefined &&
+        (
+          peerClause.length > 280 ||
+          queryWordCount(peerClause) > 30
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: [
+            "namedPeers",
+            stagePeerEntries[0]?.index ?? stageIndex,
+            "name"
+          ],
+          message:
+            "Named cohort peers assigned to one search stage must fit within 280 characters and 30 words"
+        });
+      }
+    }
+  });
 
 export const autonomousWebConfigSchema = z
   .object({
@@ -84,6 +118,11 @@ export const braveWebSearchQuerySchema = z
       ])
       .default("target-gap"),
     subjectRole: z.enum(["target", "market"]).default("target"),
+    cohortPeerNames: z
+      .array(cohortPeerNameSchema)
+      .min(1)
+      .max(12)
+      .optional(),
     query: boundedSearchQuerySchema,
     stage: autonomousWebStageSchema,
     maxResults: z.number().int().min(1).max(20),
@@ -98,22 +137,33 @@ export const braveWebSearchQuerySchema = z
 export type AutonomousWebConfig = z.infer<typeof autonomousWebConfigSchema>;
 export type AutonomousWebStage = z.infer<typeof autonomousWebStageSchema>;
 export type BraveWebSearchQuery = z.infer<typeof braveWebSearchQuerySchema>;
+export type CohortResearchSpec = z.infer<typeof cohortResearchSpecSchema>;
 
 export function createAutonomousWebPlanner(
-  input: AutonomousWebConfig
+  input: AutonomousWebConfig,
+  cohortSpecification?: CohortResearchSpec
 ): ResearchPlanner {
   const config = autonomousWebConfigSchema.parse(input);
+  const cohort =
+    cohortSpecification === undefined
+      ? undefined
+      : cohortResearchSpecSchema.parse(cohortSpecification);
 
   return {
-    plan: (context) => planAutonomousWebTasks(config, context)
+    plan: (context) => planAutonomousWebTasks(config, context, cohort)
   };
 }
 
 export function planAutonomousWebTasks(
   input: AutonomousWebConfig,
-  context: ResearchPlanContext
+  context: ResearchPlanContext,
+  cohortSpecification?: CohortResearchSpec
 ): ResearchTask[] {
   const config = autonomousWebConfigSchema.parse(input);
+  const cohort =
+    cohortSpecification === undefined
+      ? undefined
+      : cohortResearchSpecSchema.parse(cohortSpecification);
 
   if (hasQueryIndependentProviderFailure(context)) {
     return [];
@@ -149,7 +199,16 @@ export function planAutonomousWebTasks(
     }
 
     const stage = recoveryContext.stage;
-    const queryText = buildStageQuery(stage, context, gap);
+    const queryText = buildStageQuery(
+      stage,
+      context,
+      gap,
+      cohort
+    );
+    const cohortPeerNames =
+      isCohortGap(gap)
+        ? namedPeerNamesForStage(cohort, stage)
+        : [];
     const normalizedQuery = normalizeQueryForUniqueness(queryText);
 
     if (queryTexts.has(normalizedQuery)) {
@@ -166,6 +225,9 @@ export function planAutonomousWebTasks(
           ? "peer-cohort"
           : "target-gap",
       subjectRole: isMarketRoleGap(gap) ? "market" : "target",
+      ...(cohortPeerNames.length > 0
+        ? { cohortPeerNames }
+        : {}),
       query: queryText,
       stage,
       maxResults: config.maxResultsPerQuery,
@@ -182,6 +244,9 @@ export function planAutonomousWebTasks(
       provider: parsedQuery.provider,
       intent: parsedQuery.intent,
       subjectRole: parsedQuery.subjectRole,
+      ...(parsedQuery.cohortPeerNames === undefined
+        ? {}
+        : { cohortPeerNames: parsedQuery.cohortPeerNames }),
       query: parsedQuery.query,
       stage: parsedQuery.stage,
       maxResults: parsedQuery.maxResults,
@@ -284,90 +349,87 @@ function selectWebLineageCohort(
   maximumTasksThisRound: number
 ): ResearchTask[] {
   const ordered = [...candidates].sort(compareWebTaskCandidates);
-  const mandatoryPeer = ordered.find(
-    (candidate) =>
-      !candidate.isContinuation &&
-      candidate.task.missingInformationId ===
-        "missing-peer-market-position"
-  );
-  const highestPriorityTarget = ordered.find(
-    (candidate) =>
-      candidate.task.missingInformationId !==
-        "missing-peer-market-position"
-  );
-  const canScheduleMandatoryPair =
-    mandatoryPeer !== undefined &&
-    highestPriorityTarget !== undefined &&
-    maximumTasksThisRound >= 2 &&
-    mandatoryPeer.task.budgetCost +
-      highestPriorityTarget.task.budgetCost <=
-      context.remainingBudgetUnits &&
-    context.remainingTaskSlots >= 2;
-
-  if (canScheduleMandatoryPair) {
-    const pairedCandidates = [
-      mandatoryPeer,
-      highestPriorityTarget
-    ];
-
-    if (
-      (context.remainingRounds ?? 1) <= 1 &&
-      maximumTasksThisRound > pairedCandidates.length
-    ) {
-      let immediateBudgetUnits = pairedCandidates.reduce(
-        (sum, candidate) => sum + candidate.task.budgetCost,
-        0
-      );
-
-      for (const candidate of ordered) {
-        if (
-          pairedCandidates.includes(candidate) ||
-          pairedCandidates.length >= maximumTasksThisRound
-        ) {
-          continue;
-        }
-
-        if (
-          immediateBudgetUnits + candidate.task.budgetCost >
-            context.remainingBudgetUnits ||
-          pairedCandidates.length >= context.remainingTaskSlots
-        ) {
-          continue;
-        }
-
-        pairedCandidates.push(candidate);
-        immediateBudgetUnits += candidate.task.budgetCost;
-      }
-    }
-
-    return pairedCandidates
-      .map((candidate) => candidate.task)
-      .sort(compareTasks);
-  }
-
-  if (
-    mandatoryPeer !== undefined &&
-    highestPriorityTarget !== undefined &&
-    mandatoryPeer.task.budgetCost <=
-      context.remainingBudgetUnits &&
-    context.remainingTaskSlots > 0
-  ) {
-    /*
-     * If the remaining global task or query budget cannot fit both lineages,
-     * spend the reachable slot on the still-unattempted mandatory peer task.
-     * Waiting for the final round is unsafe because a global task limit can
-     * terminate the loop immediately after a higher-priority target task.
-     */
-    return [mandatoryPeer.task];
-  }
-
   const selected: WebTaskCandidate[] = [];
   let reservedBudgetUnits = 0;
   let reservedTaskSlots = 0;
 
+  /*
+   * A custom valuation cohort and broad market-position research are both
+   * required comparison lineages. Reserve their first attempts before target
+   * lineages so high-priority target gaps cannot consume every round. Only the
+   * immediate attempt is reserved here; subsequent stages compete as
+   * continuations, which keeps target research reachable under default bounds.
+   */
+  const mandatoryFirstAttempts = ordered
+    .filter(
+      (candidate) =>
+        !candidate.isContinuation &&
+        isMandatoryComparisonGapId(
+          candidate.task.missingInformationId
+        )
+    )
+    .sort(compareMandatoryComparisonCandidates);
+  const hasScopedCohortFirstAttempt =
+    mandatoryFirstAttempts.some(
+      (candidate) =>
+        candidate.task.missingInformationId ===
+          "missing-peer-cohort-prior" &&
+        Array.isArray(candidate.task.query["cohortPeerNames"]) &&
+        candidate.task.query["cohortPeerNames"].length > 0
+    );
+  const mandatoryReservationLimit =
+    maximumTasksThisRound >= 3 || !hasScopedCohortFirstAttempt
+      ? 2
+      : 1;
+
+  for (const candidate of mandatoryFirstAttempts) {
+    if (
+      selected.length >= mandatoryReservationLimit ||
+      selected.length >= maximumTasksThisRound ||
+      reservedTaskSlots + 1 > context.remainingTaskSlots ||
+      reservedBudgetUnits + candidate.task.budgetCost >
+        context.remainingBudgetUnits
+    ) {
+      continue;
+    }
+
+    selected.push(candidate);
+    reservedBudgetUnits += candidate.task.budgetCost;
+    reservedTaskSlots += 1;
+  }
+
+  const highestPriorityTargetFirstAttempt =
+    selected.length === 0
+      ? undefined
+      : ordered.find(
+          (candidate) =>
+            !candidate.isContinuation &&
+            !isMandatoryComparisonGapId(
+              candidate.task.missingInformationId
+            )
+        );
+
+  if (
+    highestPriorityTargetFirstAttempt !== undefined &&
+    selected.length < maximumTasksThisRound &&
+    reservedTaskSlots + 1 <= context.remainingTaskSlots &&
+    reservedBudgetUnits +
+      highestPriorityTargetFirstAttempt.task.budgetCost <=
+      context.remainingBudgetUnits
+  ) {
+    selected.push(highestPriorityTargetFirstAttempt);
+    reservedBudgetUnits +=
+      highestPriorityTargetFirstAttempt.task.budgetCost;
+    reservedTaskSlots += 1;
+  }
+
   for (const candidate of ordered) {
     if (selected.length >= maximumTasksThisRound) {
       break;
+    }
+
+    if (selected.includes(candidate)) {
+      continue;
     }
 
     const lineageBudgetUnits =
@@ -398,6 +460,29 @@ function selectWebLineageCohort(
   }
 
   return selected.map((candidate) => candidate.task).sort(compareTasks);
+}
+
+function compareMandatoryComparisonCandidates(
+  left: WebTaskCandidate,
+  right: WebTaskCandidate
+): number {
+  const leftRank =
+    left.task.missingInformationId === "missing-peer-cohort-prior"
+      ? 0
+      : 1;
+  const rightRank =
+    right.task.missingInformationId === "missing-peer-cohort-prior"
+      ? 0
+      : 1;
+
+  return leftRank - rightRank || compareWebTaskCandidates(left, right);
+}
+
+function isMandatoryComparisonGapId(gapId: string): boolean {
+  return (
+    gapId === "missing-peer-cohort-prior" ||
+    gapId === "missing-peer-market-position"
+  );
 }
 
 function compareWebTaskCandidates(
@@ -520,7 +605,8 @@ function hasQueryIndependentProviderFailure(
 function buildStageQuery(
   stage: AutonomousWebStage,
   context: ResearchPlanContext,
-  gap: MissingInformation
+  gap: MissingInformation,
+  cohortSpecification: CohortResearchSpec | undefined
 ): string {
   const target = context.bundle.target;
   const legalName = quoted(target.legalName);
@@ -536,7 +622,8 @@ function buildStageQuery(
       stage,
       route,
       targetIndustryTerms(context),
-      context.ledger.measurementDate.slice(0, 4)
+      context.ledger.measurementDate.slice(0, 4),
+      cohortSpecification
     );
   }
 
@@ -544,7 +631,8 @@ function buildStageQuery(
     return buildCohortStageQuery(
       stage,
       route,
-      inferTargetCohortFundingStage(context.ledger)
+      inferTargetCohortFundingStage(context.ledger),
+      cohortSpecification
     );
   }
 
@@ -585,13 +673,17 @@ function buildPeerMarketPositionStageQuery(
   stage: AutonomousWebStage,
   route: RouteProfile,
   industryTerms: readonly string[],
-  measurementYear: string
+  measurementYear: string,
+  cohortSpecification: CohortResearchSpec | undefined
 ): string {
+  const cohortTerms = cohortSelectionTerms(cohortSpecification);
+
   switch (stage) {
     case "initial":
       return boundedQuery([
         ...route.initialTerms,
         ...industryTerms,
+        ...cohortTerms,
         measurementYear,
         "public company comparables",
         "operating growth",
@@ -605,6 +697,7 @@ function buildPeerMarketPositionStageQuery(
         ...route.initialTerms,
         ...route.recoveryTerms,
         ...industryTerms,
+        ...cohortTerms,
         measurementYear,
         "M&A",
         "precedent transactions",
@@ -617,6 +710,7 @@ function buildPeerMarketPositionStageQuery(
         ...route.initialTerms,
         ...route.expansionTerms,
         ...industryTerms,
+        ...cohortTerms,
         measurementYear,
         "industry aggregate",
         "growth benchmark",
@@ -713,24 +807,38 @@ const peerIndustryStopWords = new Set([
 function buildCohortStageQuery(
   stage: AutonomousWebStage,
   route: RouteProfile,
-  fundingStage: ReturnType<typeof inferTargetCohortFundingStage>
+  fundingStage: ReturnType<typeof inferTargetCohortFundingStage>,
+  cohortSpecification: CohortResearchSpec | undefined
 ): string {
   const stageTerms =
     fundingStage === "unknown"
       ? ["funding stage", "seed Series A Series B Series C"]
       : [fundingStage.replaceAll("-", " "), "funding round"];
+  const peerClause = namedPeerClauseForStage(
+    cohortSpecification,
+    stage
+  );
+  const cohortTerms = cohortSelectionTerms(cohortSpecification);
+  const peerTerms =
+    peerClause === undefined
+      ? []
+      : [peerClause, "comparable company valuation evidence"];
 
   switch (stage) {
     case "initial":
       return boundedQuery([
+        ...peerTerms,
         ...route.initialTerms,
+        ...cohortTerms,
         ...stageTerms,
         "comparable private companies",
         "financing valuations"
       ]);
     case "recovery-1":
       return boundedQuery([
+        ...peerTerms,
         ...route.recoveryTerms,
+        ...cohortTerms,
         ...stageTerms,
         "similar startups",
         "pre-money post-money valuation",
@@ -738,7 +846,9 @@ function buildCohortStageQuery(
       ]);
     case "recovery-2":
       return boundedQuery([
+        ...peerTerms,
         ...route.expansionTerms,
+        ...cohortTerms,
         ...stageTerms,
         "private market valuation benchmarks",
         "industry stage cohort",
@@ -746,6 +856,61 @@ function buildCohortStageQuery(
         "public data"
       ]);
   }
+}
+
+function namedPeerClauseForStage(
+  cohortSpecification: CohortResearchSpec | undefined,
+  stage: AutonomousWebStage
+): string | undefined {
+  return cohortPeerClause(
+    namedPeerNamesForStage(cohortSpecification, stage)
+  );
+}
+
+function namedPeerNamesForStage(
+  cohortSpecification: CohortResearchSpec | undefined,
+  stage: AutonomousWebStage
+): string[] {
+  const stageIndex =
+    stage === "initial"
+      ? 0
+      : stage === "recovery-1"
+        ? 1
+        : 2;
+  return cohortSpecification?.namedPeers
+    .filter((_peer, index) => index % 3 === stageIndex)
+    .map((peer) => peer.name) ?? [];
+}
+
+function cohortPeerClause(
+  peerNames: readonly string[]
+): string | undefined {
+  if (peerNames.length === 0) {
+    return undefined;
+  }
+
+  const quotedNames = peerNames.map(quoted);
+
+  return quotedNames.length === 1
+    ? quotedNames[0]
+    : `(${quotedNames.join(" OR ")})`;
+}
+
+function cohortSelectionTerms(
+  cohortSpecification: CohortResearchSpec | undefined
+): string[] {
+  if (cohortSpecification === undefined) {
+    return [];
+  }
+
+  const dimensions = cohortSpecification.selectionDimensions;
+
+  return [
+    ...dimensions.businessModel.slice(0, 2),
+    ...dimensions.geography.slice(0, 2),
+    ...dimensions.scale.slice(0, 2),
+    ...dimensions.maturity.slice(0, 2)
+  ];
 }
 
 interface RouteProfile {

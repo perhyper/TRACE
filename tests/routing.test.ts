@@ -563,11 +563,11 @@ describe("sufficiency gate and sector routing", () => {
         makeRecord(`transaction-${route}-${String(index)}`, {
           sourceClass: "company-primary",
           shortExcerpt:
-            "Example Wallet Ltd announced a secondary transaction with a disclosed headline valuation.",
+            "Example Wallet Ltd announced a secondary transaction at a disclosed USD 1 billion headline valuation.",
           observedFacts: [
             makeFact(
               `transaction-${route}-${String(index)}-fact`,
-              "Example Wallet Ltd announced a secondary share sale transaction with a disclosed headline valuation."
+              "Example Wallet Ltd announced a secondary share sale transaction at a disclosed USD 1 billion headline valuation."
             )
           ]
         })
@@ -608,11 +608,11 @@ describe("sufficiency gate and sector routing", () => {
       makeRecord(`transaction-only-${String(index)}`, {
         sourceClass: "company-primary",
         shortExcerpt:
-          "Example Wallet Ltd announced a secondary transaction with a disclosed headline valuation.",
+          "Example Wallet Ltd announced a secondary transaction at a disclosed USD 1 billion headline valuation.",
         observedFacts: [
           makeFact(
             `transaction-only-${String(index)}-fact`,
-            "Example Wallet Ltd announced a secondary share sale transaction with a disclosed headline valuation."
+            "Example Wallet Ltd announced a secondary share sale transaction at a disclosed USD 1 billion headline valuation."
           )
         ]
       })
@@ -633,6 +633,43 @@ describe("sufficiency gate and sector routing", () => {
     }
 
     expect(result.route.selectedRoute).toBe("recent-transaction");
+  });
+
+  it("does not select the recent-transaction route from stale transaction text", () => {
+    const staleTransactionRecords = [1, 2].map((index) =>
+      makeRecord(`stale-transaction-${String(index)}`, {
+        sourceClass: "company-primary",
+        shortExcerpt:
+          "Example Wallet Ltd announced a secondary transaction at a disclosed USD 1 billion headline valuation.",
+        observedFacts: [
+          {
+            ...makeFact(
+              `stale-transaction-${String(index)}-fact`,
+              "Example Wallet Ltd announced a secondary share sale transaction at a disclosed USD 1 billion headline valuation."
+            ),
+            period: {
+              instantDate: "2025-09-24"
+            }
+          }
+        ]
+      })
+    );
+    const result = selectAnalysisRoute(
+      normalizeEvidenceBundle(
+        makeBundle(staleTransactionRecords, {
+          target: sparseTarget
+        })
+      )
+    );
+    const recentCandidate = result.route.candidates.find(
+      (candidate) => candidate.route === "recent-transaction"
+    );
+
+    expect(recentCandidate?.score).toBe(0);
+
+    if (result.route.status === "selected") {
+      expect(result.route.selectedRoute).not.toBe("recent-transaction");
+    }
   });
 
   it("keeps repeated routing deterministic", () => {

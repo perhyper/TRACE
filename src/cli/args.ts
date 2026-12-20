@@ -10,7 +10,7 @@ export const usage = [
   "  trace research --input <evidence-bundle.json> --plan <research-plan.json> --out <output-dir>",
   "  trace validate-benchmark-manifest --manifest <benchmark-manifest.json>",
   "  trace validate-benchmark-freeze --freeze <freeze.json> [--mode <authoritative|exploratory>] [--manifest <benchmark-manifest.json>]",
-  "  trace benchmark --partition <development|locked-test> --runner <baseline-a|baseline-b|trace-full|all> --out <artifact-root> [--case-id <case-id>] [--run-id <run-id>] [--freeze <freeze.json>] [--exploratory]",
+  "  trace benchmark --partition <development|locked-test> --runner <baseline-a|baseline-b|trace-full|all> --out <artifact-root> [--manifest <benchmark-manifest.json>] [--case-id <case-id> (repeatable)] [--run-id <run-id>] [--freeze <freeze.json> (locked-test only)] [--exploratory (locked-test only)]",
   "  trace benchmark-finqa --dataset <finqa-repository> --manifest <finqa-manifest.json> --out <result.json>",
   "  trace benchmark-finqa-llm --dataset <finqa-repository> --manifest <finqa-manifest.json> --out <result.json> [--model <model>] [--sample-size <count>] [--batch-size <count>] [--codex-binary <path>]",
   "  trace benchmark-finqa-llm-rescore --dataset <finqa-repository> --manifest <finqa-manifest.json> --input <pilot.json> --out <result.json>",
@@ -85,7 +85,31 @@ const benchmarkCommandSchema = z
     runId: benchmarkRunIdSchema.optional(),
     caseIds: z.array(z.string().min(1)).min(1).optional()
   })
-  .strict();
+  .strict()
+  .superRefine((command, context) => {
+    if (
+      command.partition === "development" &&
+      command.freeze !== undefined
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["freeze"],
+        message: "--freeze is valid only with --partition locked-test"
+      });
+    }
+
+    if (
+      command.partition === "development" &&
+      command.exploratory === true
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["exploratory"],
+        message:
+          "--exploratory is valid only with --partition locked-test"
+      });
+    }
+  });
 
 export type BenchmarkCommand = z.infer<typeof benchmarkCommandSchema>;
 

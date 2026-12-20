@@ -1,6 +1,6 @@
 # Sector routing policy
 
-Last reviewed: 2026-07-29
+Last reviewed: 2026-07-30
 
 Use this policy when selecting an analysis route. It complements
 `references/evidence-policy.md`, `references/research-basis.md`, and
@@ -31,15 +31,18 @@ activity evidence make generic enterprise-value treatment unsafe. Otherwise a
 supported operating-sector route (`software-saas`, `marketplace`,
 `biotech-rnpv`, or `asset-based`) outranks `recent-transaction`. A recent
 transaction remains a calibration overlay. It becomes the primary route only
-when transaction evidence is sufficient and no operating-sector route is
-supported. `general-private-company` is the operating fallback.
+when transaction evidence is sufficient, no more than 180 calendar days old,
+and no operating-sector route is supported. Older transaction evidence remains
+historical context and cannot create a `recent-transaction` route signal.
+`general-private-company` is the operating fallback.
 
 Typed facts carry a `subjectRole` and optional `researchIntent`. Only unscoped
 legacy facts or `target-gap` facts scoped to the target may establish its
 business model or operating metrics. `peer` and `market` facts may supply
 compatible comparison context but must not be substituted for target facts.
-Only legacy or explicit `peer-cohort` company valuations may supply the active
-headline cohort prior; `peer-market-position` facts remain diagnostic.
+Only recent, explicit `peer-cohort` company valuations from a target-specific
+agent-built cohort may supply the active headline cohort prior;
+`peer-market-position` facts remain diagnostic.
 
 Every working route also receives a peer market-position diagnostic. It may use
 public-company growth or scale, M&A transaction values, private financing
@@ -153,9 +156,10 @@ total equity value.
 When identity, eligible evidence, route-defining facts, or operating coverage
 fails the sufficiency gate, return an abstained route with explicit gaps.
 `trace research` may then try distinct configured sources within its round,
-task, cost, document, record, and time limits. It prioritizes identity,
-route-defining, and valuation-input gaps before target-free market-position
-research. Market-position recovery changes evidence class from public
+task, cost, document, record, and time limits. It first establishes a route,
+then reserves bounded attempts for both the custom cohort and target-free
+market-position lineages alongside valuation-input gaps. Market-position
+recovery changes evidence class from public
 comparables, to M&A/private transactions, to industry aggregates instead of
 repeating the same search.
 

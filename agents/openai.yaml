@@ -1,4 +1,4 @@
 interface:
   display_name: "TRACE Private Company Analysis"
-  short_description: "Evidence-first private-company valuation and peer checks"
-  default_prompt: "Use $trace to value a private company from cutoff-safe public evidence, compare broad market peers, and return a cited active answer with its strict audit."
+  short_description: "Investigate private companies with limited evidence"
+  default_prompt: "Use $trace to investigate a private company as of the measurement date. Identify the decision and security, reconstruct changes since the last transaction, test competing explanations against dated evidence and comparable companies, and justify the method. Return a cited memo with the strongest defensible conclusion, what would change it, prioritized diligence requests, the active answer and its strict audit."

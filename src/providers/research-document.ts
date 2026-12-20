@@ -70,6 +70,15 @@ export interface FetchResearchDocumentOptions {
   readonly signal?: AbortSignal;
 }
 
+export interface ExtractResearchDocumentBytesOptions {
+  readonly sourceUrl: string | URL;
+  readonly bytes: Uint8Array;
+  readonly contentType: string;
+  readonly retrievedAt: string;
+  readonly pdfParserFactory?: PdfParserFactory;
+  readonly maxTextChars?: number;
+}
+
 export type ResearchDocumentProviderErrorCode =
   | "invalid-url"
   | "https-required"
@@ -268,6 +277,77 @@ export async function fetchResearchDocument(
 }
 
 export const acquireResearchDocument = fetchResearchDocument;
+
+/**
+ * Deterministically normalize an already-captured document. This uses the
+ * same bounded extractors as the network provider without treating local
+ * artifacts, screenshots, or agent-authored snippets as evidence by
+ * themselves.
+ */
+export async function extractResearchDocumentBytes(
+  options: ExtractResearchDocumentBytesOptions
+): Promise<ResearchDocumentResult> {
+  const sourceUrl = parseInputUrl(options.sourceUrl);
+  const contentType = normalizedMediaType(options.contentType, sourceUrl);
+  const kind = kindForContentType(contentType, sourceUrl);
+  const maxTextChars = positiveIntegerOption(
+    options.maxTextChars,
+    defaultMaxTextChars,
+    "maxTextChars"
+  );
+  const pdfParserFactory =
+    options.pdfParserFactory ?? defaultPdfParserFactory;
+  const headers = new Headers({
+    "content-type": options.contentType
+  });
+  const extracted = await extractDocument(
+    kind,
+    options.contentType,
+    options.bytes,
+    headers,
+    sourceUrl,
+    maxTextChars,
+    pdfParserFactory
+  );
+  const normalizedText = truncateText(
+    normalizeExtractedText(extracted.normalizedText),
+    maxTextChars
+  );
+
+  if (normalizedText.length === 0) {
+    throw providerError(
+      "empty-extraction",
+      "The captured document did not contain extractable text.",
+      sourceUrl
+    );
+  }
+
+  return {
+    sourceUrl: sourceUrl.toString(),
+    finalUrl: sourceUrl.toString(),
+    retrievedAt: options.retrievedAt,
+    kind,
+    contentType,
+    documentHash: {
+      algorithm: "sha256",
+      value: createHash("sha256").update(options.bytes).digest("hex"),
+      contentType,
+      byteLength: options.bytes.byteLength
+    },
+    titleCandidates: deduplicateCandidates([
+      ...extracted.titleCandidates,
+      ...titleCandidatesFromHeaders(headers, sourceUrl)
+    ]),
+    publishedDateCandidates: deduplicateCandidates(
+      extracted.publishedDateCandidates
+    ),
+    normalizedText,
+    pageCount: extracted.pageCount,
+    tableTextCandidates: deduplicateTableCandidates(
+      extracted.tableTextCandidates
+    )
+  };
+}
 
 function parseInputUrl(inputUrl: string | URL): URL {
   let parsed: URL;

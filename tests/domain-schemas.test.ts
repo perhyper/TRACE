@@ -296,6 +296,30 @@ describe("core domain schemas", () => {
     ).toThrow(ZodError);
   });
 
+  it("requires local capture time to agree with retrievedDate", () => {
+    expect(
+      evidenceRecordSchema.parse({
+        ...validEvidence,
+        localCapture: {
+          capturedAt: "2026-07-26T12:00:00Z",
+          captureMethod: "codex-browser"
+        }
+      }).localCapture
+    ).toEqual({
+      capturedAt: "2026-07-26T12:00:00Z",
+      captureMethod: "codex-browser"
+    });
+    expect(() =>
+      evidenceRecordSchema.parse({
+        ...validEvidence,
+        localCapture: {
+          capturedAt: "2026-07-25T23:59:59Z",
+          captureMethod: "codex-browser"
+        }
+      })
+    ).toThrow("Local capture date must match");
+  });
+
   it("rejects invalid source classes", () => {
     expect(() =>
       evidenceRecordSchema.parse({

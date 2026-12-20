@@ -4,9 +4,10 @@ import type {
 } from "../domain/schemas.js";
 
 export function canSupplyTargetAnalysis(
-  fact: Pick<ObservedFact, "subjectRole" | "researchIntent">
+  fact: Pick<ObservedFact, "subjectRole" | "researchIntent" | "milestone">
 ): boolean {
   return (
+    fact.milestone === undefined &&
     (fact.subjectRole === undefined || fact.subjectRole === "target") &&
     canSupplyTargetValuation(fact.researchIntent)
   );

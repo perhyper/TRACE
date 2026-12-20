@@ -84,7 +84,8 @@ function makeBundle(
 function makeSecondaryTransactionRecord(
   overrides: Partial<EvidenceBundleSourceRecord> = {},
   headlineValue = 75,
-  headlineUnit = "USD billions"
+  headlineUnit = "USD billions",
+  transactionDate = "2025-11-24"
 ): EvidenceBundleSourceRecord {
   return makeRecord("secondary-share-sale", {
     sourceUrl: "https://company.example/secondary-share-sale",
@@ -95,24 +96,31 @@ function makeSecondaryTransactionRecord(
     observedFacts: [
       makeFact(
         "transaction-date",
-        "The company completed the secondary share sale on 2025-11-24.",
-        "2025-11-24"
+        `The company completed the secondary share sale on ${transactionDate}.`,
+        transactionDate,
+        undefined,
+        transactionDate
       ),
       makeFact(
         "headline-valuation",
         "The secondary share sale established an implied headline valuation.",
         headlineValue,
-        headlineUnit
+        headlineUnit,
+        transactionDate
       ),
       makeFact(
         "transaction-type",
         "The transaction was an employee secondary share sale.",
-        "secondary share sale"
+        "secondary share sale",
+        undefined,
+        transactionDate
       ),
       makeFact(
         "disclosure-limitations",
         "Transaction terms, share rights, preferences, dilution, and cap-table data were not disclosed.",
-        "not disclosed"
+        "not disclosed",
+        undefined,
+        transactionDate
       )
     ],
     ...overrides
@@ -150,8 +158,11 @@ function scopeFacts(
   };
 }
 
-function normalizedLedger(records: readonly EvidenceBundleSourceRecord[]): EvidenceLedger {
-  return normalizeEvidenceBundle(makeBundle(records));
+function normalizedLedger(
+  records: readonly EvidenceBundleSourceRecord[],
+  overrides: Partial<EvidenceBundle> = {}
+): EvidenceLedger {
+  return normalizeEvidenceBundle(makeBundle(records, overrides));
 }
 
 function expectConcludedHeadline(ledger: EvidenceLedger) {
@@ -165,6 +176,18 @@ function expectConcludedHeadline(ledger: EvidenceLedger) {
 }
 
 describe("recent-secondary valuation calibration", () => {
+  it("does not reintroduce the first amount through secondary-sale context", () => {
+    const extract = (text: string) => extractRecentSecondaryTransactions(normalizedLedger([
+      makeSecondaryTransactionRecord({
+        shortExcerpt: text, observedFacts: [makeFact("context", text)]
+      })
+    ]));
+    expect(extract("Example secondary share sale raised $12M at an undisclosed valuation")).toEqual([]);
+    expect(extract("Example secondary share sale at a $1B-plus valuation")).toEqual([]);
+    expect(extract("Example secondary share sale raised $12M at a $150M valuation")[0]?.headlineValue)
+      .toEqual({ amount: 150, currency: "USD", scale: "millions" });
+  });
+
   it("parses recent secondary transaction facts from the evidence ledger", () => {
     const ledger = normalizedLedger([makeSecondaryTransactionRecord()]);
     const transactions = extractRecentSecondaryTransactions(ledger);
@@ -301,6 +324,52 @@ describe("recent-secondary valuation calibration", () => {
     expect(valuation.enterpriseValue.status).toBe("abstained");
     expect(valuation.totalEquityValue.status).toBe("abstained");
     expect(valuation.enterpriseValue).not.toEqual(valuation.headlineValuation);
+  });
+
+  it("accepts a secondary transaction exactly 180 days before the measurement date", () => {
+    const valuation = valueFromRecentSecondaryTransaction(
+      normalizedLedger([
+        makeSecondaryTransactionRecord(
+          {},
+          75,
+          "USD billions",
+          "2025-09-25"
+        )
+      ])
+    );
+
+    expect(valuation.headlineValuation.status).toBe("concluded");
+  });
+
+  it("rejects a 181-day-old transaction with an explicit stale-input reason", () => {
+    const valuation = valueFromRecentSecondaryTransaction(
+      normalizedLedger([
+        makeSecondaryTransactionRecord(
+          {},
+          75,
+          "USD billions",
+          "2025-09-24"
+        )
+      ])
+    );
+
+    expect(valuation.headlineValuation.status).toBe("abstained");
+
+    if (valuation.headlineValuation.status !== "abstained") {
+      throw new Error("Expected stale headline-valuation abstention");
+    }
+
+    expect(valuation.headlineValuation.abstention).toMatchObject({
+      reasonCode: "stale-secondary-transaction-not-input",
+      missingInformation: [
+        expect.objectContaining({
+          id: "missing-current-secondary-transaction"
+        })
+      ]
+    });
+    expect(valuation.headlineValuation.abstention.explanation).toContain(
+      "more than 180 days old"
+    );
   });
 
   it("uses Federal Reserve H.10 GBP/USD evidence for measurement-date normalization", () => {

@@ -115,18 +115,29 @@ export function collectTraceMissingInformation(
 function cohortPriorMissingInformation(
   analysis: ReportRuntimeResult
 ): MissingInformation[] {
-  const hasConcludedRange = valuationConclusions(analysis.valuation).some(
-    (conclusion) => conclusion.status === "concluded"
-  );
-  const needsFallback =
-    analysis.sufficiency.status === "insufficient" || !hasConcludedRange;
+  if (
+    analysis.ledger.decisionMode !== "valuation-review" &&
+    analysis.ledger.decisionMode !== "full-analysis"
+  ) {
+    return [];
+  }
+
   const cohortRoute = workingCohortRoute(analysis);
+
+  if (
+    analysis.route.status === "abstained" &&
+    cohortRoute === "general-private-company" &&
+    inferResearchRouteHint(analysis.ledger) === undefined
+  ) {
+    return [];
+  }
+
   const observedCohortSources = countEligibleLedgerCohortSources(
     analysis.ledger,
     cohortRoute
   );
 
-  if (!needsFallback || observedCohortSources >= 3) {
+  if (observedCohortSources >= 3) {
     return [];
   }
 
@@ -135,10 +146,10 @@ function cohortPriorMissingInformation(
       id: "missing-peer-cohort-prior",
       topic: "Industry- and stage-comparable company valuation cohort",
       description:
-        `Only ${String(observedCohortSources)} independent cutoff-eligible source(s) contain route- and stage-relevant peer or market company-valuation anchors. ` +
-        "TRACE should retrieve additional comparable financing observations or an attributed aggregate cohort.",
+        `Only ${String(observedCohortSources)} independent, recent, cutoff-eligible source(s) contain route- and maturity-relevant peer or market company-valuation anchors. ` +
+        "TRACE should execute the agent-built cohort plan and retrieve additional comparable financing observations.",
       consequence:
-        "TRACE can still issue a broad source-backed prior, but more comparable observations would narrow the provisional headline range and improve cohort confidence.",
+        "Without three current comparable observations, TRACE cannot triangulate the target conclusion against a custom cohort even when another valuation path has already concluded.",
       requiredFor: ["headline-valuation", "review"]
     }
   ];

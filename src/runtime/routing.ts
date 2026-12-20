@@ -14,6 +14,9 @@ import type {
 } from "../domain/schemas.js";
 import type { EvidenceLedger } from "../providers/evidence-bundle.js";
 import { canSupplyTargetAnalysis } from "./fact-scope.js";
+import {
+  extractEligibleRecentSecondaryTransactions
+} from "./valuation.js";
 
 export interface RoutingGateResult {
   readonly sufficiency: Sufficiency;
@@ -134,7 +137,7 @@ const operatingFactPatterns = [
   /\bgross merchandise value\b/iu
 ];
 
-const transactionPatterns = [
+const transactionContextPatterns = [
   /\bsecondary\b/iu,
   /\bshare sale\b/iu,
   /\btransaction\b/iu,
@@ -211,7 +214,7 @@ export function selectBestEffortAnalysisRoute(
     return undefined;
   }
 
-  const signals = buildRouteSignals(evidence);
+  const signals = buildRouteSignals(ledger);
   const selectedRoute = chooseSelectedRoute(signals);
   const candidates = buildSelectedDecisionCandidates(
     selectedRoute,
@@ -248,9 +251,7 @@ export function selectBestEffortAnalysisRoute(
 export function inferResearchRouteHint(
   ledger: EvidenceLedger
 ): ResearchRouteHint | undefined {
-  const rankedSignals = buildRouteSignals(
-    targetAnalysisEvidence(ledger.evidence)
-  )
+  const rankedSignals = buildRouteSignals(ledger)
     .filter(
       (signal): signal is RouteSignal & { readonly route: ResearchRouteHint } =>
         isResearchRouteHint(signal.route) &&
@@ -276,7 +277,7 @@ export function scoreEvidenceSufficiency(ledger: EvidenceLedger): Sufficiency {
   const evidence = targetAnalysisEvidence(ledger.evidence);
   const evidenceIds = sortedEvidenceIds(evidence);
   const entityEvidence = matchTargetIdentityEvidence(ledger);
-  const routeEvidence = matchAnyRouteDefiningEvidence(evidence);
+  const routeEvidence = matchAnyRouteDefiningEvidence(ledger, evidence);
   const highAuthorityEvidence = matchBySourceClass(
     evidence,
     highAuthoritySourceClasses
@@ -322,7 +323,7 @@ export function scoreEvidenceSufficiency(ledger: EvidenceLedger): Sufficiency {
 function decideRoute(ledger: EvidenceLedger, sufficiency: Sufficiency): RouteDecision {
   const evidence = targetAnalysisEvidence(ledger.evidence);
   const evidenceIds = sortedEvidenceIds(evidence);
-  const signals = buildRouteSignals(evidence);
+  const signals = buildRouteSignals(ledger);
 
   if (sufficiency.status === "insufficient") {
     return buildInsufficientEvidenceDecision(sufficiency, evidenceIds, signals);
@@ -347,8 +348,14 @@ function decideRoute(ledger: EvidenceLedger, sufficiency: Sufficiency): RouteDec
   };
 }
 
-function buildRouteSignals(evidence: readonly EvidenceRecord[]): readonly RouteSignal[] {
-  const financialSignals = detectFinancialSignals(evidence);
+function buildRouteSignals(ledger: EvidenceLedger): readonly RouteSignal[] {
+  const evidence = targetAnalysisEvidence(ledger.evidence);
+  const recentTransactionReference =
+    matchEligibleRecentSecondaryTransactions(ledger);
+  const financialSignals = detectFinancialSignals(
+    evidence,
+    recentTransactionReference
+  );
   const financialEvidenceIds = uniqueSorted([
     ...financialSignals.balanceSheet.evidenceIds,
     ...financialSignals.regulatedActivity.evidenceIds,
@@ -372,10 +379,9 @@ function buildRouteSignals(evidence: readonly EvidenceRecord[]): readonly RouteS
       reasons: buildFinancialServicesReasons(financialSignals),
       hasCriticalEvidence: hasCriticalFinancialServicesSignals(financialSignals)
     },
-    buildPatternSignal(
+    buildEvidenceMatchSignal(
       "recent-transaction",
-      evidence,
-      transactionPatterns,
+      recentTransactionReference,
       "Evidence includes a recent transaction or headline valuation reference."
     ),
     buildPatternSignal(
@@ -631,13 +637,37 @@ function buildRejectedRouteReasons(
   ];
 }
 
-function detectFinancialSignals(evidence: readonly EvidenceRecord[]): FinancialSignals {
+function detectFinancialSignals(
+  evidence: readonly EvidenceRecord[],
+  transactionReference: EvidenceMatch
+): FinancialSignals {
   return {
     balanceSheet: matchEvidencePatterns(evidence, financialBalanceSheetPatterns),
     regulatedActivity: matchEvidencePatterns(evidence, regulatedFinancialActivityPatterns),
     auditedFinancials: matchAuditedFinancialEvidence(evidence),
     operatingFacts: matchEvidencePatterns(evidence, operatingFactPatterns),
-    transactionReference: matchEvidencePatterns(evidence, transactionPatterns)
+    transactionReference
+  };
+}
+
+function buildEvidenceMatchSignal(
+  route: AnalysisRoute,
+  match: EvidenceMatch,
+  summary: string
+): RouteSignal {
+  return {
+    route,
+    score: roundScore(Math.min(match.count, 3) / 3),
+    evidenceIds: match.evidenceIds,
+    reasons:
+      match.evidenceIds.length > 0
+        ? [
+            {
+              summary,
+              evidenceIds: match.evidenceIds
+            }
+          ]
+        : []
   };
 }
 
@@ -856,7 +886,10 @@ function matchTargetIdentityEvidence(ledger: EvidenceLedger): EvidenceMatch {
   );
 }
 
-function matchAnyRouteDefiningEvidence(evidence: readonly EvidenceRecord[]): EvidenceMatch {
+function matchAnyRouteDefiningEvidence(
+  ledger: EvidenceLedger,
+  evidence: readonly EvidenceRecord[]
+): EvidenceMatch {
   return mergeMatches([
     matchEvidencePatterns(evidence, financialBalanceSheetPatterns),
     matchEvidencePatterns(evidence, regulatedFinancialActivityPatterns),
@@ -864,8 +897,24 @@ function matchAnyRouteDefiningEvidence(evidence: readonly EvidenceRecord[]): Evi
     matchEvidencePatterns(evidence, marketplacePatterns),
     matchEvidencePatterns(evidence, biotechPatterns),
     matchEvidencePatterns(evidence, assetBasedPatterns),
-    matchEvidencePatterns(evidence, transactionPatterns)
+    matchEvidencePatterns(evidence, transactionContextPatterns),
+    matchEligibleRecentSecondaryTransactions(ledger)
   ]);
+}
+
+function matchEligibleRecentSecondaryTransactions(
+  ledger: EvidenceLedger
+): EvidenceMatch {
+  const evidenceIds = uniqueSorted(
+    extractEligibleRecentSecondaryTransactions(ledger).map(
+      (transaction) => transaction.evidenceId
+    )
+  );
+
+  return {
+    evidenceIds,
+    count: evidenceIds.length
+  };
 }
 
 function matchFinancialOrOperatingEvidence(evidence: readonly EvidenceRecord[]): EvidenceMatch {

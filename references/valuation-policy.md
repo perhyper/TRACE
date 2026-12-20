@@ -1,6 +1,6 @@
 # Valuation policy
 
-Last reviewed: 2026-07-29
+Last reviewed 2026-12-19
 
 Use this policy before calculating or reviewing a TRACE value range. It draws
 on the high-level principles recorded in `references/research-basis.md` without
@@ -8,6 +8,16 @@ reproducing IFRS or IPEV text. TRACE is decision support, not an appraisal,
 investment recommendation, or compliance opinion.
 
 ## Guardrails
+
+Start with the [analyst workflow](analyst-workflow.md). For any transaction
+explain which operating, market and financing assumptions still hold. An exact
+valuation in a source is a dated observation. Keep the proceeds, transaction
+price, enterprise value and class economics distinct. Preserve uncertainty in
+approximate figures, ranges and caps. Never promote them to exact observations.
+When a material milestone is late, delayed, missed, conflicting, unconfirmed
+after its deadline or lacks a baseline, revisit timing, funding and dilution.
+The active answer flags the issue and lowers confidence without inventing a
+numerical adjustment. Verify the circumstances before relying on any range.
 
 Use a fixed measurement date and document the market-participant, transaction,
 unit, currency, and scale assumptions behind each conclusion. Never invent a
@@ -23,6 +33,11 @@ Recent transactions may calibrate a method only after checking:
 - source class and independence;
 - disclosed rights, preferences, discounts, dilution, and cap-table visibility;
 - whether later evidence breaches the measurement-date cutoff.
+
+A target-company transaction headline is current for 180 calendar days after
+its transaction date, inclusive. On day 181 and later, retain it only as
+historical context: it cannot enter range arithmetic, select the
+`recent-transaction` route, suppress a cohort gap, or serve as the base case.
 
 A company-reported transaction headline is an observed reference point, not an
 automatic enterprise value, total equity value, or security-level fair value.
@@ -52,21 +67,35 @@ result:
 The cohort engine may use only:
 
 - typed `company-valuation` facts with `peer` or `market` subject role and
-  observed, extracted, or calculated epistemic class, plus either legacy
-  provenance or explicit `peer-cohort` research intent;
-- records, fact periods, and external references dated on or before the
-  measurement date;
+  observed, extracted, or calculated epistemic class and explicit
+  `peer-cohort` research intent;
+- when a research cohort scope is present, facts whose `cohortPeerName`
+  matches a declared peer and whose clause identifies exactly that one peer
+  without naming an explicitly excluded peer;
+- records and fact periods dated on or before the measurement date and no more
+  than 366 calendar days old;
 - statements that do not name the target legal entity or an alias;
-- route- and funding-stage-relevant observations, with the closest available
-  stage selected when an exact stage is absent; and
-- versioned public aggregate anchors recorded in
-  `references/data-sources.md`.
+- observations selected for the target's route, business model, geography,
+  scale, and maturity, with the closest supported funding stage used only when
+  exact-stage evidence is unavailable.
 
 Facts from low-authority source classes receive less similarity weight.
 Target metrics, amount raised, search snippets, future information, unsupported
 currencies, and route-mismatched peer facts are not cohort valuation anchors.
-Only the dominant single currency is retained; TRACE does not silently convert
-currencies.
+Group eligible observations by currency and financing basis. Keep pre-money,
+post-money, secondary and unspecified observations separate. Exclude mixed
+statements. Both eligibility counts and arithmetic use the largest group,
+breaking ties by explicit basis, then USD, then existing selection order.
+Unspecified terms require follow-up. No currency conversion is performed.
+The active engine has no embedded company list or static industry
+median. A normal research plan records at least three agent-selected peers,
+their inclusion rationales, comparison dimensions, and exclusions. Cohort
+coverage requires both distinct named peers and distinct originating sources;
+repeated pages for one peer cannot satisfy the three-peer threshold, and
+multiple pages or subdomains from one publisher contribute at most one range
+member. After bounded research is exhausted, one genuinely independent
+observation may still support the deliberately wide one-anchor best-effort
+range below; it remains one source, not synthetic three-source coverage.
 
 The deterministic range policy uses at most seven selected anchors:
 
@@ -78,12 +107,14 @@ The deterministic range policy uses at most seven selected anchors:
   additional 0.5x/2x outer widening, with no percentile claim;
 - nearest but non-exact stage: an additional 0.75x/1.5x outer widening.
 
-`anchorCount` means selected valuation observations or aggregate statistics,
-not distinct underlying companies. Mixing an aggregate stage median with
-individual peer observations is a transparent engineering heuristic, not a
-statistically calibrated confidence interval. The source, anchor list,
+`anchorCount` means selected ledger-backed valuation observations after the
+applicable peer and publisher/issuer deduplication. The source, anchor list,
 selection dimensions, range policy, assumptions, and limitations must remain
-visible.
+visible. With two or more selected observations, remove each in turn and
+recalculate the base under the same policy on the remaining observations.
+Report the smallest and largest of those bases. With one observation,
+removing it leaves no comparison. The test measures dependence on selected
+peers and cannot establish how representative those peers are.
 
 ## Executable route methods
 
@@ -159,9 +190,9 @@ not confidence intervals:
 - biotech rNPV: ±30%;
 - direct NAV: ±10%; gross-assets-less-liabilities bridge: ±15%.
 
-The 100x maximum accepted comparison multiple, the two-year
-operating/multiple and five-year transaction peer-vintage windows, the SaaS
-growth validity gate,
+The 100x maximum accepted comparison multiple, the 366-day peer and cohort
+vintage window, the 180-day target-transaction window, the SaaS growth validity
+gate,
 and the marketplace reconciliation tolerance (the greater of 2 percentage
 points or 25% of stated take rate) are also provisional fail-closed
 engineering controls. They must be revisited only with separately recorded

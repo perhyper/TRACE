@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 
 import {
+  cohortScopeSchema,
   companyIdentitySchema,
   decisionModeSchema,
   evidenceRecordSchema,
@@ -52,6 +53,7 @@ export const evidenceBundleSchema = z
     target: companyIdentitySchema,
     measurementDate: isoDateSchema,
     decisionMode: evidenceDecisionModeSchema,
+    cohortScope: cohortScopeSchema.optional(),
     sourceRecords: z.array(evidenceBundleSourceRecordSchema).min(1),
     failedNotes: z.array(failedEvidenceNoteSchema).default([])
   })
@@ -85,6 +87,7 @@ export const evidenceLedgerSchema = z
     target: companyIdentitySchema,
     measurementDate: isoDateSchema,
     decisionMode: evidenceDecisionModeSchema,
+    cohortScope: cohortScopeSchema.optional(),
     evidence: z.array(evidenceRecordSchema),
     excludedRecords: z.array(excludedEvidenceRecordSchema),
     failedNotes: z.array(failedEvidenceNoteSchema),
@@ -173,13 +176,13 @@ export function normalizeEvidenceBundle(input: unknown): EvidenceLedger {
       continue;
     }
 
-    const originKey = originatingSourceKey(records[0]);
+    const groupKey = evidenceGroupingKey(records[0]);
     warnings.push({
       code: "duplicate-originating-source",
       message: `Merged ${String(records.length)} evidence records that cite the same originating source.`,
       recordIds: records.map((record) => record.id).sort(compareStrings),
       sourceUrls: uniqueSorted(records.map((record) => record.sourceUrl)),
-      evidenceIds: [canonicalEvidenceId(originKey)]
+      evidenceIds: [canonicalEvidenceId(groupKey)]
     });
   }
 
@@ -188,6 +191,9 @@ export function normalizeEvidenceBundle(input: unknown): EvidenceLedger {
     target: bundle.target,
     measurementDate: bundle.measurementDate,
     decisionMode: bundle.decisionMode,
+    ...(bundle.cohortScope === undefined
+      ? {}
+      : { cohortScope: bundle.cohortScope }),
     evidence: evidence.sort(compareEvidenceRecords),
     excludedRecords: excludedRecords.sort(compareExcludedRecords),
     failedNotes: [...bundle.failedNotes].sort(compareFailedNotes),
@@ -205,7 +211,7 @@ export function sourceRecordEvidenceIdMap(
       .sort(compareSourceRecordIds)
       .map((sourceRecord) => [
         sourceRecord.id,
-        canonicalEvidenceId(originatingSourceKey(sourceRecord))
+        canonicalEvidenceId(evidenceGroupingKey(sourceRecord))
       ])
   );
 }
@@ -220,7 +226,7 @@ function groupByOriginatingSource(
   const groups = new Map<string, EvidenceBundleSourceRecord[]>();
 
   for (const sourceRecord of sourceRecords) {
-    const key = originatingSourceKey(sourceRecord);
+    const key = evidenceGroupingKey(sourceRecord);
     const existing = groups.get(key);
 
     if (existing === undefined) {
@@ -245,19 +251,41 @@ function mergeOriginatingSourceRecords(
     throw new Error("Cannot merge an empty evidence record group");
   }
 
+  assertHashBoundGroupIntegrity(sortedRecords);
+
+  const groupKey = evidenceGroupingKey(representative);
   const originKey = originatingSourceKey(representative);
   const origin = representativeOrigin(records, originKey);
-  const facts = mergeObservedFacts(records, originKey);
+  const facts = mergeObservedFacts(records, groupKey);
   const documentHash = sortedRecords.find((record) => record.documentHash !== undefined)?.documentHash;
+  const retrievedDate = earliest(
+    records.map((record) => record.retrievedDate)
+  );
+  const localCapture = sortedRecords
+    .map((record) => record.localCapture)
+    .filter(
+      (
+        capture
+      ): capture is NonNullable<
+        EvidenceBundleSourceRecord["localCapture"]
+      > =>
+        capture !== undefined &&
+        new Date(capture.capturedAt)
+          .toISOString()
+          .slice(0, 10) === retrievedDate
+    )
+    .sort((left, right) =>
+      compareStrings(left.capturedAt, right.capturedAt)
+    )[0];
   const publishedDate = origin?.publishedDate ?? representative.publishedDate;
   const effectiveDate = representative.effectiveDate;
   const locator = representative.locator;
 
   return {
-    id: canonicalEvidenceId(originKey),
+    id: canonicalEvidenceId(groupKey),
     sourceUrl: origin?.sourceUrl ?? representative.sourceUrl,
     sourceTitle: origin?.sourceTitle ?? representative.sourceTitle,
-    retrievedDate: earliest(records.map((record) => record.retrievedDate)),
+    retrievedDate,
     ...(publishedDate !== undefined ? { publishedDate } : {}),
     ...(effectiveDate !== undefined ? { effectiveDate } : {}),
     sourceClass: representative.sourceClass,
@@ -265,7 +293,8 @@ function mergeOriginatingSourceRecords(
     ...(locator !== undefined ? { locator } : {}),
     shortExcerpt: representative.shortExcerpt,
     observedFacts: facts,
-    ...(documentHash !== undefined ? { documentHash } : {})
+    ...(documentHash !== undefined ? { documentHash } : {}),
+    ...(localCapture !== undefined ? { localCapture } : {})
   };
 }
 
@@ -329,6 +358,69 @@ function originatingSourceKey(sourceRecord: EvidenceBundleSourceRecord | undefin
   return canonicalUrl(sourceRecord.originatingSource?.sourceUrl ?? sourceRecord.sourceUrl);
 }
 
+function evidenceGroupingKey(
+  sourceRecord: EvidenceBundleSourceRecord | undefined
+): string {
+  const originKey = originatingSourceKey(sourceRecord);
+
+  if (sourceRecord?.localCapture === undefined) {
+    return originKey;
+  }
+
+  if (sourceRecord.documentHash === undefined) {
+    throw new Error(
+      `Local evidence record ${sourceRecord.id} requires documentHash for hash-bound identity`
+    );
+  }
+
+  return `${originKey}\n${sourceRecord.documentHash.algorithm}:${sourceRecord.documentHash.value}`;
+}
+
+function assertHashBoundGroupIntegrity(
+  records: readonly EvidenceBundleSourceRecord[]
+): void {
+  const representative = records[0];
+
+  if (representative?.localCapture === undefined) {
+    return;
+  }
+
+  if (representative.documentHash === undefined) {
+    throw new Error(
+      `Local evidence record ${representative.id} requires documentHash for hash-bound identity`
+    );
+  }
+
+  const expectedDocumentHash = stableStringify(representative.documentHash);
+  const expectedLocalCapture = stableStringify(representative.localCapture);
+
+  for (const record of records.slice(1)) {
+    if (
+      record.documentHash === undefined ||
+      stableStringify(record.documentHash) !== expectedDocumentHash
+    ) {
+      throw new Error(
+        `Local evidence records ${representative.id} and ${record.id} have conflicting documentHash metadata`
+      );
+    }
+
+    if (
+      record.localCapture === undefined ||
+      stableStringify(record.localCapture) !== expectedLocalCapture
+    ) {
+      throw new Error(
+        `Local evidence records ${representative.id} and ${record.id} have conflicting localCapture metadata`
+      );
+    }
+
+    if (record.sourceClass !== representative.sourceClass) {
+      throw new Error(
+        `Local evidence records ${representative.id} and ${record.id} have conflicting sourceClass values`
+      );
+    }
+  }
+}
+
 function canonicalEvidenceId(originKey: string): string {
   return `ev-${shortHash(originKey)}`;
 }
@@ -367,10 +459,12 @@ function canonicalUrl(value: string): string {
 function observedFactKey(fact: ObservedFact): string {
   return stableStringify({
     statement: fact.statement,
+    milestone: fact.milestone,
     epistemicClass: fact.epistemicClass,
     metric: fact.metric,
     subjectRole: fact.subjectRole,
     researchIntent: fact.researchIntent,
+    cohortPeerName: fact.cohortPeerName,
     value: fact.value,
     unit: fact.unit,
     period: fact.period

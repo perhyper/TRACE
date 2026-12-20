@@ -240,7 +240,13 @@ function documentTask(
       sourceClass: "other",
       subjectRole: parentTask.query["subjectRole"] === "market"
         ? "market"
-        : "target"
+        : "target",
+      ...(typeof parentTask.query["intent"] === "string"
+        ? { researchIntent: parentTask.query["intent"] }
+        : {}),
+      ...(Array.isArray(parentTask.query["cohortPeerNames"])
+        ? { cohortPeerNames: parentTask.query["cohortPeerNames"] }
+        : {})
     },
     budgetCost: 1,
     priority: parentTask.priority

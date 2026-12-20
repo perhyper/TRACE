@@ -9,6 +9,8 @@ export default [
       "eslint.config.js",
       "examples/output/**",
       "node_modules/**",
+      "output/**",
+      "submission/**",
       "tmp/**"
     ]
   },

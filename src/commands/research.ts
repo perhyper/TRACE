@@ -1,5 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 import {
   composeActiveAnswer
@@ -11,6 +11,7 @@ import {
   runMetadataSchema
 } from "../domain/schemas.js";
 import {
+  evidenceBundleSchema,
   loadEvidenceBundleFromJsonFile
 } from "../providers/evidence-bundle.js";
 import {
@@ -74,12 +75,19 @@ export async function runResearch(
   options: ResearchRunOptions = {}
 ): Promise<ResearchRunResult> {
   const startedAtDate = currentDate(options);
-  const bundle = await loadEvidenceBundleFromJsonFile(command.input);
+  const inputBundle = await loadEvidenceBundleFromJsonFile(command.input);
   const plan = await loadTraceResearchPlan(command.plan);
+  const bundle = evidenceBundleSchema.parse({
+    ...inputBundle,
+    cohortScope: plan.cohort
+  });
   const plannedRuntime = buildPlannedResearchRuntime(
     plan,
     {
       ...options.connectorOptions,
+      localArtifactRoot:
+        options.connectorOptions?.localArtifactRoot ??
+        dirname(resolve(command.plan)),
       environment:
         options.connectorOptions?.environment ??
         options.environment ??
@@ -140,6 +148,7 @@ export async function runResearch(
     runtimeVersion: version,
     inputPath: command.input,
     planPath: command.plan,
+    cohortPlan: plan.cohort ?? null,
     initial: analysisSummary(adaptiveResult.initialAnalysis),
     final: analysisSummary(adaptiveResult.finalAnalysis),
     stopReason: research.stopReason,

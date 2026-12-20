@@ -11,6 +11,10 @@ import {
   documentUrlQuerySchema
 } from "./connectors/document.js";
 import {
+  LocalDocumentConnector,
+  localDocumentQuerySchema
+} from "./connectors/local-document.js";
+import {
   BraveWebSearchConnector
 } from "./connectors/web-search.js";
 import type {
@@ -35,6 +39,7 @@ import {
 import {
   autonomousWebConfigSchema,
   braveWebSearchConnectorId,
+  cohortResearchSpecSchema,
   createAutonomousWebPlanner
 } from "./web-planner.js";
 
@@ -45,12 +50,17 @@ const sourceIdSchema = nonEmptyStringSchema
 const sourceOptionsSchema = z
   .object({
     id: sourceIdSchema,
+    missingInformationId: sourceIdSchema.optional(),
     priority: z.number().int().min(0).max(100).default(50),
     budgetCost: z.number().int().positive().max(10_000).default(1)
   })
   .strict();
 
 const documentSourceSchema = documentUrlQuerySchema
+  .extend(sourceOptionsSchema.shape)
+  .strict();
+
+const localDocumentSourceSchema = localDocumentQuerySchema
   .extend(sourceOptionsSchema.shape)
   .strict();
 
@@ -64,6 +74,7 @@ const clinicalTrialSourceSchema = clinicalTrialQuerySchema
 
 export const plannedResearchSourceSchema = z.discriminatedUnion("kind", [
   documentSourceSchema,
+  localDocumentSourceSchema,
   secSourceSchema,
   clinicalTrialSourceSchema
 ]);
@@ -73,6 +84,7 @@ export const traceResearchPlanSchema = z
     schemaVersion: z.literal("trace.research-plan.v1"),
     sources: z.array(plannedResearchSourceSchema).default([]),
     autonomousWeb: autonomousWebConfigSchema.optional(),
+    cohort: cohortResearchSpecSchema.optional(),
     policy: researchLoopPolicySchema.partial().optional()
   })
   .strict()
@@ -85,9 +97,36 @@ export const traceResearchPlanSchema = z
         ) &&
         source.researchIntent === "peer-market-position"
     );
+    const isGapPinnedExplicitPlan =
+      plan.sources.length > 0 &&
+      plan.sources.every(
+        (source) =>
+          source.kind === "local-document" &&
+          source.missingInformationId !== undefined
+      );
+    const declaredCohortPeerNames = new Map(
+      (plan.cohort?.namedPeers ?? []).map((peer) => [
+        normalizePeerName(peer.name),
+        peer.name
+      ])
+    );
+    const explicitPeerCohortNames = new Set(
+      plan.sources
+        .filter(
+          (source) =>
+            (
+              source.subjectRole === "peer" ||
+              source.subjectRole === "market"
+            ) &&
+            source.researchIntent === "peer-cohort" &&
+            source.cohortPeerName !== undefined
+        )
+        .map((source) => normalizePeerName(source.cohortPeerName ?? ""))
+    );
 
     if (
       plan.autonomousWeb === undefined &&
+      !isGapPinnedExplicitPlan &&
       !hasExplicitPeerMarketPositionSource
     ) {
       context.addIssue({
@@ -95,6 +134,28 @@ export const traceResearchPlanSchema = z
         path: ["sources"],
         message:
           "A research plan requires autonomousWeb or an explicit peer-market-position source with subjectRole peer or market"
+      });
+    }
+
+    if (plan.cohort === undefined) {
+      context.addIssue({
+        code: "custom",
+        path: ["cohort"],
+        message:
+          "Every research plan requires an agent-built cohort specification with at least three named peers"
+      });
+    }
+
+    if (
+      plan.autonomousWeb === undefined &&
+      !isGapPinnedExplicitPlan &&
+      explicitPeerCohortNames.size < 3
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["sources"],
+        message:
+          "A research plan without autonomousWeb requires explicit peer-cohort sources for at least three distinct declared peers"
       });
     }
 
@@ -112,6 +173,43 @@ export const traceResearchPlanSchema = z
       sourceIds.add(source.id);
 
       if (
+        source.missingInformationId !== undefined &&
+        (
+          (
+            source.researchIntent === "peer-cohort" &&
+            source.missingInformationId !==
+              "missing-peer-cohort-prior"
+          ) ||
+          (
+            source.researchIntent ===
+              "peer-market-position" &&
+            source.missingInformationId !==
+              "missing-peer-market-position"
+          ) ||
+          (
+            source.researchIntent === "target-gap" &&
+            (
+              source.missingInformationId ===
+                "missing-peer-cohort-prior" ||
+              source.missingInformationId ===
+                "missing-peer-market-position"
+            )
+          )
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: [
+            "sources",
+            index,
+            "missingInformationId"
+          ],
+          message:
+            "A source missingInformationId must agree with its researchIntent"
+        });
+      }
+
+      if (
         (
           source.researchIntent === "peer-cohort" ||
           source.researchIntent === "peer-market-position"
@@ -123,6 +221,45 @@ export const traceResearchPlanSchema = z
           path: ["sources", index, "subjectRole"],
           message:
             "Peer research intent requires subjectRole peer or market"
+        });
+      }
+
+      if (
+        source.researchIntent === "peer-cohort" &&
+        source.cohortPeerName === undefined
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["sources", index, "cohortPeerName"],
+          message:
+            "An explicit peer-cohort source requires cohortPeerName"
+        });
+      }
+
+      if (
+        source.cohortPeerName !== undefined &&
+        source.researchIntent !== "peer-cohort"
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["sources", index, "cohortPeerName"],
+          message:
+            "cohortPeerName is only valid on explicit peer-cohort sources"
+        });
+      }
+
+      if (
+        source.cohortPeerName !== undefined &&
+        plan.cohort !== undefined &&
+        !declaredCohortPeerNames.has(
+          normalizePeerName(source.cohortPeerName)
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["sources", index, "cohortPeerName"],
+          message:
+            `Explicit cohort peer ${source.cohortPeerName} is not declared in plan.cohort.namedPeers`
         });
       }
     }
@@ -139,6 +276,11 @@ export interface PlannedResearchRuntime {
 
 export interface PlannedResearchConnectorOptions {
   readonly document?: ConstructorParameters<typeof ResearchDocumentConnector>[0];
+  readonly localArtifactRoot?: string;
+  readonly localDocument?: Omit<
+    ConstructorParameters<typeof LocalDocumentConnector>[0],
+    "localArtifactRoot"
+  >;
   readonly secEdgar?: ConstructorParameters<typeof SecEdgarCompanyFactsConnector>[0];
   readonly clinicalTrials?: ConstructorParameters<typeof ClinicalTrialsStudyConnector>[0];
   readonly autonomousWeb?: ResearchConnector;
@@ -165,6 +307,24 @@ export function buildPlannedResearchRuntime(
     new SecEdgarCompanyFactsConnector(options.secEdgar),
     new ClinicalTrialsStudyConnector(options.clinicalTrials)
   ];
+  const hasLocalDocumentSources = plan.sources.some(
+    (source) => source.kind === "local-document"
+  );
+
+  if (hasLocalDocumentSources) {
+    if (options.localArtifactRoot === undefined) {
+      throw new Error(
+        "localArtifactRoot is required when a research plan contains local-document sources"
+      );
+    }
+
+    connectorInstances.push(
+      new LocalDocumentConnector({
+        ...options.localDocument,
+        localArtifactRoot: options.localArtifactRoot
+      })
+    );
+  }
 
   if (plan.autonomousWeb !== undefined) {
     const autonomousDocumentOptions =
@@ -201,7 +361,7 @@ export function buildPlannedResearchRuntime(
   const autonomousPlanner =
     plan.autonomousWeb === undefined
       ? undefined
-      : createAutonomousWebPlanner(plan.autonomousWeb);
+      : createAutonomousWebPlanner(plan.autonomousWeb, plan.cohort);
   const planner: ResearchPlanner = {
     plan: (context) =>
       mergePlannedTasks([
@@ -297,6 +457,12 @@ function selectGapForSource(
   source: PlannedResearchSource,
   missingInformation: ResearchPlanContext["missingInformation"]
 ) {
+  if (source.missingInformationId !== undefined) {
+    return missingInformation.find(
+      (gap) => gap.id === source.missingInformationId
+    );
+  }
+
   if (source.researchIntent !== undefined) {
     if (source.researchIntent === "peer-market-position") {
       return missingInformation.find(
@@ -351,6 +517,45 @@ function taskForSource(
   source: PlannedResearchSource,
   missingInformationId: string
 ): ResearchTask {
+  if (source.kind === "local-document") {
+    return {
+      id: `source-${source.id}`,
+      missingInformationId,
+      connectorId: "research-local-document",
+      sourceType: "document",
+      query: {
+        kind: source.kind,
+        localPath: source.localPath,
+        sourceUrl: source.sourceUrl,
+        capturedAt: source.capturedAt,
+        captureMethod: source.captureMethod,
+        contentType: source.contentType,
+        expectedSha256: source.expectedSha256,
+        expectedByteLength: source.expectedByteLength,
+        sourceClass: source.sourceClass,
+        subjectRole: source.subjectRole,
+        ...(source.researchIntent === undefined
+          ? {}
+          : { researchIntent: source.researchIntent }),
+        ...(source.cohortPeerName === undefined
+          ? {}
+          : { cohortPeerName: source.cohortPeerName }),
+        ...(source.cohortPeerNames === undefined
+          ? {}
+          : { cohortPeerNames: source.cohortPeerNames }),
+        ...(source.title === undefined ? {} : { title: source.title }),
+        ...(source.publishedDate === undefined
+          ? {}
+          : { publishedDate: source.publishedDate }),
+        ...(source.effectiveDate === undefined
+          ? {}
+          : { effectiveDate: source.effectiveDate })
+      },
+      budgetCost: source.budgetCost,
+      priority: source.priority
+    };
+  }
+
   if (source.kind === "document-url") {
     return {
       id: `source-${source.id}`,
@@ -365,6 +570,9 @@ function taskForSource(
         ...(source.researchIntent === undefined
           ? {}
           : { researchIntent: source.researchIntent }),
+        ...(source.cohortPeerName === undefined
+          ? {}
+          : { cohortPeerName: source.cohortPeerName }),
         ...(source.title === undefined ? {} : { title: source.title }),
         ...(source.publishedDate === undefined
           ? {}
@@ -391,7 +599,10 @@ function taskForSource(
         subjectRole: source.subjectRole,
         ...(source.researchIntent === undefined
           ? {}
-          : { researchIntent: source.researchIntent })
+          : { researchIntent: source.researchIntent }),
+        ...(source.cohortPeerName === undefined
+          ? {}
+          : { cohortPeerName: source.cohortPeerName })
       },
       budgetCost: source.budgetCost,
       priority: source.priority
@@ -409,7 +620,10 @@ function taskForSource(
       subjectRole: source.subjectRole,
       ...(source.researchIntent === undefined
         ? {}
-        : { researchIntent: source.researchIntent })
+        : { researchIntent: source.researchIntent }),
+      ...(source.cohortPeerName === undefined
+        ? {}
+        : { cohortPeerName: source.cohortPeerName })
     },
     budgetCost: source.budgetCost,
     priority: source.priority
@@ -437,4 +651,13 @@ function compareStrings(left: string, right: string): number {
   }
 
   return 0;
+}
+
+function normalizePeerName(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/gu, " ");
 }

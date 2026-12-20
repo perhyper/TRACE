@@ -315,11 +315,11 @@ function renderSummary(report: Report): string[] {
 
 function renderEvidenceTable(evidence: readonly EvidenceRecord[]): string[] {
   return [
-    "| Evidence ID | Source class | Published | Retrieved | Source | Excerpt |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Evidence ID | Source class | Published | Retrieved | Acquisition | Source | Excerpt |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
     ...evidence.map(
       (record) =>
-        `| ${record.id} | ${record.sourceClass} | ${record.publishedDate ?? "n/a"} | ${record.retrievedDate} | ${record.sourceTitle} (${record.sourceUrl}) | ${record.shortExcerpt} |`
+        `| ${record.id} | ${record.sourceClass} | ${record.publishedDate ?? "n/a"} | ${record.retrievedDate} | ${record.localCapture === undefined ? "direct" : `local:${record.localCapture.captureMethod} @ ${record.localCapture.capturedAt}`} | ${record.sourceTitle} (${record.sourceUrl}) | ${record.shortExcerpt} |`
     )
   ];
 }

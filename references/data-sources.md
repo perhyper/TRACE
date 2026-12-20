@@ -1,6 +1,6 @@
 # Data source catalogue
 
-Last reviewed: 2026-07-29
+Last reviewed: 2026-07-30
 
 Raw documents are not redistributed unless their terms clearly permit it.
 TRACE stores URLs, retrieval timestamps, hashes, short supporting excerpts,
@@ -40,7 +40,9 @@ release.
 - Access/redistribution: public web page; store only short excerpts and facts
 - Risks: transaction terms, share rights, volume, discounts, and cap table are
   not disclosed; the headline value is not a security-level fair-value label
-- TRACE use: recent-transaction calibration and capital-structure warning
+- TRACE use: historical transaction context and, only for measurement dates
+  within 180 calendar days of the sale, recent-transaction calibration; never
+  a current anchor after that window
 
 ### Federal Reserve H.10 historical GBP rate
 
@@ -109,7 +111,36 @@ release.
 - Current limit: the CLI plan exposes exact-NCT acquisition only. Sponsor-wide
   discovery is not yet wired into `trace research`.
 
-### Brave Search discovery
+### Codex browser and local document acquisition
+
+- Provider: the Codex Browser, Chrome, web, or Computer Use surface available
+  to the agent; no separate search API is required
+- Access: the agent performs discovery outside the TRACE Node process. A
+  public, statically reacquirable URL should become `document-url`. A
+  JavaScript-rendered, session-bound, or browser-managed document may instead
+  enter the `local-rag` handoff described in `references/local-rag.md`.
+- Coverage: every current analyzer gap; when the corresponding lineages remain
+  insufficient, one work item per declared cohort member and three separate
+  peer-market stages covering public operating/trading evidence, M&A or private
+  financings, and industry aggregates
+- Evidence rule: save the original full HTML, XHTML, JSON, or PDF.
+  Preserve the canonical HTTPS origin, script-generated capture time/method,
+  byte length, and
+  SHA-256. Screenshots, OCR, search snippets, copied accessibility text, and
+  agent summaries are never admitted. Post-cutoff captures require embedded
+  publication metadata matching the declared date.
+- Integrity: `local-document` requires a real plan-relative regular file,
+  rejects symlinks and path escapes, checks size/hash/content type/date pins,
+  derives role and research intent from the immutable work item, and then
+  reuses the deterministic generic document extractor.
+- Risk: the hash proves the exact local bytes analyzed but not that the origin
+  URL served them or that declared URL/date/class metadata is truthful.
+  Hand-authored source artifacts are prohibited but cannot be detected
+  perfectly. Use only unmodified content the user may access and store; prefer
+  direct acquisition or a dedicated authoritative connector when possible.
+- Fallback: the local workflow never silently invokes Brave.
+
+### Brave Search discovery fallback
 
 - Provider: Brave Search API
 - Documentation:
@@ -118,14 +149,16 @@ release.
   https://api-dashboard.search.brave.com/documentation/guides/authentication;
   current product and result-storage terms must be checked at
   https://brave.com/search/api/
-- Access: opt-in `autonomousWeb` plan block and a credential resolved from the
-  environment variable named by `apiKeyEnv`
+- Access: opt-in fallback through an `autonomousWeb` plan block and a
+  credential resolved from the environment variable named by `apiKeyEnv`;
+  prefer the Codex browser/direct/local paths above when they are available
 - Coverage: discovery of public HTTPS pages for a concrete
   missing-information gap. Peer market-position discovery omits the target
   name and changes evidence class across public comparables, M&A/private
-  transactions, and industry aggregates. Legacy cohort queries use the inferred
-  route and exact funding stage when available. Both run after
-  decision-controlling identity, route, and target-input gaps.
+  transactions, and industry aggregates. Cohort discovery uses the inferred
+  route plus the plan's agent-selected business-model, geography, scale,
+  maturity, and named-peer criteria; its three stages target distinct peers.
+  Cohort construction waits until an operating route can be classified.
 - Evidence rule: titles and snippets are never ledger evidence. A selected URL
   must be reacquired, hashed, cutoff-checked, identity-scoped, and
   clause-attributed by the generic document connector.
@@ -167,11 +200,13 @@ release.
   Dedicated providers or separately validated ingestion paths must establish
   those classes.
 
-## Versioned cohort-prior references
+## Historical cohort research references (not runtime anchors)
 
-The runtime stores only the following minimal attributed facts and source
-metadata. It does not cache or redistribute Carta pages or underlying
-customer-level data.
+Earlier TRACE prototypes embedded minimal Carta statistics as fallback
+constants. The active runtime no longer contains those values or automatically
+mixes them into a target range. They remain listed here only as historical
+method research and may be reacquired as dated source evidence when an
+agent-built cohort plan independently justifies them.
 
 | Source | Published | Stored use |
 | --- | --- | --- |
@@ -184,16 +219,16 @@ customer-level data.
 
 The [Carta round-benchmarking methodology](https://carta.com/data/explore/round-benchmarking/series-b/)
 describes approximately 20,000 U.S. primary equity rounds since January 2021,
-with stage, sector, region, and time filters. Runtime constants are filtered by
-their publication date against the TRACE measurement date. The catalog is not
-a complete historical time series.
+with stage, sector, region, and time filters. The catalog is not a complete
+historical time series and is not a default target-specific cohort.
 
 Risks include Carta-customer selection, completed-financing survivorship,
 administrative lag, U.S. geography, market-cycle and AI concentration, and
-mixed pre-money/post-money/unspecified headline bases. One aggregate statistic
-is one TRACE anchor, not a claim about one independent company. These anchors
-support only a low-confidence active headline range and never enterprise
-value, total equity value, or security-level fair value.
+mixed pre-money/post-money/unspecified headline bases. A current run must
+retrieve the underlying page, satisfy the 366-day window, and explain why the
+aggregate belongs in the target-specific cohort before it can become one
+ledger-backed observation. It never supplies enterprise value, total equity
+value, or security-level fair value.
 
 ## Planned provider candidates
 

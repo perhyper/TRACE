@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import {
+  cohortPeerNameSchema,
   factResearchIntentSchema,
   factSubjectRoleSchema
 } from "../../domain/schemas.js";
@@ -26,7 +27,8 @@ export const secCompanyFactsQuerySchema = z
     ]),
     userAgent: z.string().trim().min(3).max(240),
     subjectRole: factSubjectRoleSchema.default("target"),
-    researchIntent: factResearchIntentSchema.optional()
+    researchIntent: factResearchIntentSchema.optional(),
+    cohortPeerName: cohortPeerNameSchema.optional()
   })
   .strict();
 

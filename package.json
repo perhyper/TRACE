@@ -6,6 +6,7 @@
   "description": "Evidence-first TRACE runtime and CLI scaffold.",
   "scripts": {
     "trace": "node --import tsx src/cli.ts",
+    "local-rag": "node --import tsx scripts/local-rag.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

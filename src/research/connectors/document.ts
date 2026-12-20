@@ -2,7 +2,10 @@ import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
+import { exactValuationAmount } from "../../domain/valuation-amount.js";
+
 import {
+  cohortPeerNameSchema,
   factResearchIntentSchema,
   factSubjectRoleSchema,
   isoDateSchema,
@@ -58,6 +61,8 @@ export const documentUrlQuerySchema = z
     sourceClass: genericDocumentSourceClassSchema,
     subjectRole: factSubjectRoleSchema.default("target"),
     researchIntent: factResearchIntentSchema.optional(),
+    cohortPeerName: cohortPeerNameSchema.optional(),
+    cohortPeerNames: z.array(cohortPeerNameSchema).min(1).max(12).optional(),
     publishedDate: isoDateSchema.optional(),
     effectiveDate: isoDateSchema.optional(),
     title: nonEmptyStringSchema.max(240).optional()
@@ -492,12 +497,20 @@ function numericCandidates(
   );
   const moneyMetric = moneyMetricForClause(clause);
 
+  if (moneyMetric === "company-valuation") {
+    const valuation = exactValuationAmount(clause);
+    if (valuation) {
+      candidates.push({
+        metric: moneyMetric,
+        value: valuation.amount,
+        unit: `${valuation.currency} ${valuation.scale}`
+      });
+    }
+  }
   const moneyMatch =
-    moneyMetric === "company-valuation"
-      ? closestMoneyMatchToValuation(normalized, moneyMatches)
-      : moneyMetric === "transaction-value"
-        ? closestMoneyMatchToTransaction(normalized, moneyMatches)
-      : moneyMatches.length === 1
+    moneyMetric === "transaction-value"
+      ? closestMoneyMatchToTransaction(normalized, moneyMatches)
+      : moneyMetric !== "company-valuation" && moneyMatches.length === 1
         ? moneyMatches[0]
         : undefined;
 
@@ -544,64 +557,6 @@ function numericCandidates(
   }
 
   return candidates;
-}
-
-function closestMoneyMatchToValuation(
-  clause: string,
-  moneyMatches: readonly RegExpMatchArray[]
-): RegExpMatchArray | undefined {
-  const change = /\bvaluation\b[^.]{0,80}\bfrom\b[^.]{0,60}\bto\b/iu.exec(
-    clause
-  );
-
-  if (change?.index !== undefined) {
-    const toIndex =
-      change.index + change[0].toLowerCase().lastIndexOf("to") + 2;
-    const changedValue = firstMoneyAfter(
-      moneyMatches,
-      toIndex,
-      40
-    );
-
-    if (changedValue !== undefined) {
-      return changedValue;
-    }
-  }
-
-  const afterValuePattern =
-    /\b(?:valued at|valuation\s+(?:of|at|was|is|reached|rose to|increased to)|(?:post[- ]money|pre[- ]money|headline|implied)\s+valuation\s+(?:of|at|was|is))\b/giu;
-
-  for (const match of clause.matchAll(afterValuePattern)) {
-    const selected = firstMoneyAfter(
-      moneyMatches,
-      match.index + match[0].length,
-      40
-    );
-
-    if (selected !== undefined) {
-      return selected;
-    }
-  }
-
-  const valuationIndexes = [
-    ...clause.matchAll(
-      /\b(?:post[- ]money|pre[- ]money|headline|implied)?\s*valuation\b/giu
-    )
-  ].map((match) => match.index);
-
-  for (const valuationIndex of valuationIndexes) {
-    const selected = lastMoneyBefore(
-      moneyMatches,
-      valuationIndex,
-      40
-    );
-
-    if (selected !== undefined) {
-      return selected;
-    }
-  }
-
-  return moneyMatches.length === 1 ? moneyMatches[0] : undefined;
 }
 
 function closestMoneyMatchToTransaction(

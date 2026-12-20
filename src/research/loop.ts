@@ -3,7 +3,12 @@ import { performance } from "node:perf_hooks";
 
 import { z } from "zod";
 
-import { isoDateTimeSchema } from "../domain/schemas.js";
+import {
+  isoDateTimeSchema
+} from "../domain/schemas.js";
+import type {
+  ObservedFact
+} from "../domain/schemas.js";
 import {
   evidenceBundleSchema,
   evidenceBundleSourceRecordSchema,
@@ -38,8 +43,10 @@ import type {
   ResearchTaskExecution
 } from "./contracts.js";
 
-const mandatoryPeerMarketPositionGapId =
-  "missing-peer-market-position";
+const mandatoryComparableGapIds = new Set([
+  "missing-peer-cohort-prior",
+  "missing-peer-market-position"
+]);
 
 export class ResearchIntegrityError extends Error {
   public constructor(message: string) {
@@ -201,15 +208,17 @@ export async function runBoundedResearchLoop(
       plannedTasks,
       Math.min(policy.maxTasksPerRound, remainingTaskSlots),
       remainingBudgetUnits,
-      (
-        missingInformation.some(
-          (item) => item.id === mandatoryPeerMarketPositionGapId
-        ) &&
-        !attemptHistory.some(
-          (execution) =>
-            execution.task.missingInformationId ===
-            mandatoryPeerMarketPositionGapId
-        )
+      new Set(
+        missingInformation
+          .map((item) => item.id)
+          .filter(
+            (gapId) =>
+              mandatoryComparableGapIds.has(gapId) &&
+              !attemptHistory.some(
+                (execution) =>
+                  execution.task.missingInformationId === gapId
+              )
+          )
       )
     );
 
@@ -269,7 +278,8 @@ export async function runBoundedResearchLoop(
       const validatedResult = validateConnectorResult(
         rawResult,
         connector,
-        task
+        task,
+        bundle.cohortScope?.excludedPeers.map((peer) => peer.name) ?? []
       );
       const admission = admitConnectorResult(
         validatedResult,
@@ -787,44 +797,73 @@ function selectExecutableTasks(
   plannedTasks: readonly ResearchTask[],
   taskLimit: number,
   remainingBudgetUnits: number,
-  reserveUnattemptedPeerMarketPosition: boolean
+  unattemptedMandatoryGapIds: ReadonlySet<string>
 ): ResearchTask[] {
   const greedySelection = selectTasksWithinLimits(
     plannedTasks,
     taskLimit,
     remainingBudgetUnits
   );
+  const representedMandatoryGapIds = new Set(
+    greedySelection
+      .map((task) => task.missingInformationId)
+      .filter((gapId) => unattemptedMandatoryGapIds.has(gapId))
+  );
 
   if (
-    !reserveUnattemptedPeerMarketPosition ||
-    greedySelection.some(isMandatoryPeerMarketPositionTask)
+    unattemptedMandatoryGapIds.size === 0 ||
+    representedMandatoryGapIds.size ===
+      unattemptedMandatoryGapIds.size
   ) {
     return greedySelection;
   }
 
-  const reservedPeerTask = plannedTasks.find(
-    (task) =>
-      isMandatoryPeerMarketPositionTask(task) &&
-      task.budgetCost <= remainingBudgetUnits
-  );
-
-  if (reservedPeerTask === undefined || taskLimit <= 0) {
+  if (taskLimit <= 0) {
     return greedySelection;
   }
 
   /*
-   * Keep one bounded slot and its budget for the mandatory first peer attempt.
-   * The remaining tasks still use the planner's priority order, and filtering
-   * the final set through plannedTasks preserves that order during execution.
+   * Keep bounded slots and budget for the first custom-cohort and broad-peer
+   * attempts. The remaining tasks still use planner priority, and filtering
+   * the final set through plannedTasks preserves execution order.
    */
-  const selectedWithoutPeer = selectTasksWithinLimits(
-    plannedTasks.filter((task) => task.id !== reservedPeerTask.id),
-    taskLimit - 1,
-    remainingBudgetUnits - reservedPeerTask.budgetCost
+  const reservedTasks: ResearchTask[] = [];
+  const reservedGapIds = new Set<string>();
+  let reservedBudgetUnits = 0;
+
+  for (const task of plannedTasks) {
+    if (
+      reservedTasks.length >= taskLimit ||
+      !unattemptedMandatoryGapIds.has(
+        task.missingInformationId
+      ) ||
+      reservedGapIds.has(task.missingInformationId) ||
+      reservedBudgetUnits + task.budgetCost >
+        remainingBudgetUnits
+    ) {
+      continue;
+    }
+
+    reservedTasks.push(task);
+    reservedGapIds.add(task.missingInformationId);
+    reservedBudgetUnits += task.budgetCost;
+  }
+
+  if (reservedTasks.length === 0) {
+    return greedySelection;
+  }
+
+  const reservedTaskIds = new Set(
+    reservedTasks.map((task) => task.id)
+  );
+  const selectedWithoutReservedTasks = selectTasksWithinLimits(
+    plannedTasks.filter((task) => !reservedTaskIds.has(task.id)),
+    taskLimit - reservedTasks.length,
+    remainingBudgetUnits - reservedBudgetUnits
   );
   const selectedIds = new Set([
-    reservedPeerTask.id,
-    ...selectedWithoutPeer.map((task) => task.id)
+    ...reservedTaskIds,
+    ...selectedWithoutReservedTasks.map((task) => task.id)
   ]);
 
   return plannedTasks.filter((task) => selectedIds.has(task.id));
@@ -854,19 +893,11 @@ function selectTasksWithinLimits(
   return tasks;
 }
 
-function isMandatoryPeerMarketPositionTask(
-  task: ResearchTask
-): boolean {
-  return (
-    task.missingInformationId ===
-    mandatoryPeerMarketPositionGapId
-  );
-}
-
 function validateConnectorResult(
   rawResult: ResearchConnectorResult,
   connector: ResearchConnector,
-  task: ResearchTask
+  task: ResearchTask,
+  excludedCohortPeerNames: readonly string[]
 ): ResearchConnectorResult {
   const attemptedSourceUrls = attemptedSourceUrlsSchema
     .optional()
@@ -904,10 +935,14 @@ function validateConnectorResult(
   const sourceRecords = parsedSourceRecords.map((record) =>
     evidenceBundleSourceRecordSchema.parse({
       ...record,
-      observedFacts: record.observedFacts.map((fact) => ({
-        ...fact,
-        researchIntent
-      }))
+      observedFacts: record.observedFacts.map((fact) =>
+        scopeObservedFactForTask(
+          fact,
+          researchIntent,
+          task,
+          excludedCohortPeerNames
+        )
+      )
     })
   );
 
@@ -953,6 +988,478 @@ function validateConnectorResult(
   };
 }
 
+function scopeObservedFactForTask(
+  fact: ObservedFact,
+  researchIntent: ReturnType<typeof researchIntentForTask>,
+  task: ResearchTask,
+  excludedCohortPeerNames: readonly string[]
+): ObservedFact {
+  const {
+    cohortPeerName: _untrustedCohortPeerName,
+    ...unscopedFact
+  } = fact;
+  void _untrustedCohortPeerName;
+  const baseFact = {
+    ...unscopedFact,
+    researchIntent
+  };
+
+  if (
+    researchIntent !== "peer-cohort" ||
+    fact.metric !== "company-valuation"
+  ) {
+    return baseFact;
+  }
+
+  const allowedPeerNames = cohortPeerNamesForTask(task);
+
+  if (allowedPeerNames.length === 0) {
+    return baseFact;
+  }
+
+  const attributablePeers = allowedPeerNames.filter((peerName) =>
+    cohortPeerIsValuationSubjectOrOwner(
+      fact.statement,
+      peerName
+    )
+  );
+  const mentionedPeers = allowedPeerNames.filter((peerName) =>
+    textMentionsCohortPeer(fact.statement, peerName)
+  );
+  const mentionsExcludedPeer = excludedCohortPeerNames.some(
+    (peerName) =>
+      textMentionsCohortPeer(fact.statement, peerName)
+  );
+  const assignedPeerName =
+    typeof task.query["cohortPeerName"] === "string"
+      ? task.query["cohortPeerName"]
+      : undefined;
+  const normalizedAssignedPeerName =
+    assignedPeerName === undefined
+      ? undefined
+      : normalizeCohortPeerText(assignedPeerName);
+  const peerName =
+    assignedPeerName === undefined
+      ? (
+          attributablePeers.length === 1 &&
+          mentionedPeers.length === 1 &&
+          !mentionsExcludedPeer
+            ? attributablePeers[0]
+            : undefined
+        )
+      : (
+          attributablePeers.some(
+            (peerName) =>
+              normalizeCohortPeerText(peerName) ===
+              normalizedAssignedPeerName
+          ) &&
+          mentionedPeers.every(
+            (peerName) =>
+              normalizeCohortPeerText(peerName) ===
+              normalizedAssignedPeerName
+          ) &&
+          !mentionsExcludedPeer
+            ? assignedPeerName
+            : undefined
+        );
+
+  return {
+    ...baseFact,
+    ...(peerName === undefined ? {} : { cohortPeerName: peerName })
+  };
+}
+
+function cohortPeerNamesForTask(task: ResearchTask): string[] {
+  const singular = task.query["cohortPeerName"];
+  const plural = task.query["cohortPeerNames"];
+  const candidates = [
+    ...(typeof singular === "string" ? [singular] : []),
+    ...(Array.isArray(plural)
+      ? plural.filter(
+          (value): value is string => typeof value === "string"
+        )
+      : [])
+  ];
+  const byNormalizedName = new Map<string, string>();
+
+  for (const peerName of candidates) {
+    const normalizedName = normalizeCohortPeerText(peerName);
+
+    if (normalizedName.length > 0 && !byNormalizedName.has(normalizedName)) {
+      byNormalizedName.set(normalizedName, peerName);
+    }
+  }
+
+  return [...byNormalizedName.values()].sort(compareStrings);
+}
+
+function cohortPeerIsValuationSubjectOrOwner(
+  text: string,
+  peerName: string
+): boolean {
+  const textTokens = cohortPeerTokens(text);
+  const peerTokenVariants = cohortPeerTokenVariants(peerName);
+
+  return peerTokenVariants.some((peerTokens) =>
+    textTokens.some((_, startIndex) => {
+      if (
+        !tokensMatchAt(textTokens, peerTokens, startIndex)
+      ) {
+        return false;
+      }
+
+      const before = textTokens.slice(0, startIndex);
+      const after = textTokens.slice(
+        startIndex + peerTokens.length
+      );
+      const isRelationalObject =
+        cohortPeerFollowsRelationalToken(before);
+
+      return (
+        (
+          !isRelationalObject &&
+          hasDirectValuedPredicate(after)
+        ) ||
+        hasOwnedValuationPredicate(
+          after,
+          isRelationalObject
+        ) ||
+        hasValuationOfPeerPredicate(before, after) ||
+        (
+          !isRelationalObject &&
+          (
+            hasFinancingValuationPredicate(after) ||
+            hasCompanyWithValuationPredicate(after)
+          )
+        )
+      );
+    })
+  );
+}
+
+function cohortPeerTokenVariants(peerName: string): string[][] {
+  const candidates = [
+    cohortPeerTokens(peerName),
+    cohortPeerTokens(stripCohortCorporateSuffix(peerName))
+  ];
+  const byKey = new Map<string, string[]>();
+
+  for (const tokens of candidates) {
+    if (tokens.length > 0) {
+      byKey.set(tokens.join("\n"), tokens);
+    }
+  }
+
+  return [...byKey.values()].sort(
+    (left, right) => right.length - left.length
+  );
+}
+
+function cohortPeerTokens(value: string): string[] {
+  return normalizeCohortPeerText(value)
+    .split(" ")
+    .filter(Boolean);
+}
+
+function tokensMatchAt(
+  textTokens: readonly string[],
+  candidateTokens: readonly string[],
+  startIndex: number
+): boolean {
+  return candidateTokens.every(
+    (token, offset) =>
+      textTokens[startIndex + offset] === token
+  );
+}
+
+function startsWithTokens(
+  tokens: readonly string[],
+  expected: readonly string[]
+): boolean {
+  return tokensMatchAt(tokens, expected, 0);
+}
+
+function cohortPeerFollowsRelationalToken(
+  before: readonly string[]
+): boolean {
+  const precedingToken = before.at(-1);
+
+  return (
+    precedingToken === "to" ||
+    precedingToken === "of" ||
+    precedingToken === "for" ||
+    precedingToken === "with" ||
+    precedingToken === "by" ||
+    precedingToken === "from" ||
+    precedingToken === "about" ||
+    precedingToken === "against" ||
+    precedingToken === "like" ||
+    precedingToken === "including" ||
+    precedingToken === "than" ||
+    precedingToken === "and" ||
+    precedingToken === "or" ||
+    precedingToken === "versus" ||
+    precedingToken === "vs" ||
+    precedingToken === "rival"
+  );
+}
+
+function hasDirectValuedPredicate(
+  after: readonly string[]
+): boolean {
+  return [
+    ["was", "valued"],
+    ["is", "valued"],
+    ["has", "been", "valued"],
+    ["had", "been", "valued"]
+  ].some((predicate) => startsWithTokens(after, predicate));
+}
+
+function hasOwnedValuationPredicate(
+  after: readonly string[],
+  isRelationalObject: boolean
+): boolean {
+  const possessiveOffset = after[0] === "s" ? 1 : 0;
+  const possessiveValuation = valuationNounLength(
+    after,
+    possessiveOffset
+  );
+
+  if (
+    possessiveOffset === 1 &&
+    possessiveValuation !== undefined &&
+    valuationPredicateStartsAt(
+      after,
+      possessiveOffset + possessiveValuation
+    )
+  ) {
+    return true;
+  }
+
+  const compoundValuation = valuationNounLength(after, 0);
+
+  if (
+    !isRelationalObject &&
+    compoundValuation !== undefined &&
+    valuationPredicateStartsAt(after, compoundValuation)
+  ) {
+    return true;
+  }
+
+  if (
+    isRelationalObject ||
+    (after[0] !== "had" && after[0] !== "has")
+  ) {
+    return false;
+  }
+
+  const determinerOffset =
+    after[1] === "a" ||
+    after[1] === "an" ||
+    after[1] === "the"
+      ? 2
+      : 1;
+  const valuationLength = valuationNounLength(
+    after,
+    determinerOffset
+  );
+
+  return (
+    valuationLength !== undefined &&
+    valuationPredicateStartsAt(
+      after,
+      determinerOffset + valuationLength
+    )
+  );
+}
+
+function hasValuationOfPeerPredicate(
+  before: readonly string[],
+  after: readonly string[]
+): boolean {
+  const ownerPrefix = before.slice(-4);
+  const hasOwnerPrefix = [
+    ["valuation", "of"],
+    ["valuation", "for"],
+    ["company", "valuation", "of"],
+    ["company", "valuation", "for"]
+  ].some((prefix) =>
+    startsWithTokens(
+      ownerPrefix.slice(-prefix.length),
+      prefix
+    )
+  );
+
+  return (
+    hasOwnerPrefix &&
+    valuationPredicateStartsAt(after, 0)
+  );
+}
+
+function hasFinancingValuationPredicate(
+  after: readonly string[]
+): boolean {
+  if (
+    after[0] !== "raised" &&
+    after[0] !== "secured" &&
+    after[0] !== "closed" &&
+    after[0] !== "completed"
+  ) {
+    return false;
+  }
+
+  const bounded = after.slice(1, 25);
+  const valuationIndex = bounded.findIndex(
+    (_, index) =>
+      valuationNounLength(bounded, index) !== undefined
+  );
+  const atIndex = bounded
+    .slice(0, valuationIndex)
+    .findLastIndex((token) => token === "at");
+
+  if (valuationIndex < 0 || atIndex < 0) {
+    return false;
+  }
+
+  const beforeAt = bounded.slice(0, atIndex);
+  const afterAt = bounded.slice(atIndex + 1, valuationIndex);
+  const hasValuationAmount = afterAt.some(isNumericToken);
+
+  if (!hasValuationAmount) {
+    return false;
+  }
+
+  if (after[0] === "raised" || after[0] === "secured") {
+    return beforeAt.some(isNumericToken);
+  }
+
+  return beforeAt.some(
+    (token) =>
+      token === "financing" ||
+      token === "round" ||
+      token === "transaction"
+  );
+}
+
+function isNumericToken(token: string): boolean {
+  return /^\d+$/u.test(token);
+}
+
+function hasCompanyWithValuationPredicate(
+  after: readonly string[]
+): boolean {
+  if (after[0] !== "is" && after[0] !== "was") {
+    return false;
+  }
+
+  const companyIndex = after
+    .slice(1, 18)
+    .findIndex((token) => token === "company");
+
+  if (companyIndex < 0) {
+    return false;
+  }
+
+  const absoluteCompanyIndex = companyIndex + 1;
+
+  if (after[absoluteCompanyIndex + 1] !== "with") {
+    return false;
+  }
+
+  const valuationStart =
+    after[absoluteCompanyIndex + 2] === "a" ||
+    after[absoluteCompanyIndex + 2] === "an" ||
+    after[absoluteCompanyIndex + 2] === "the"
+      ? absoluteCompanyIndex + 3
+      : absoluteCompanyIndex + 2;
+
+  return valuationNounLength(after, valuationStart) !== undefined;
+}
+
+function valuationNounLength(
+  tokens: readonly string[],
+  startIndex: number
+): number | undefined {
+  const variants = [
+    ["valuation"],
+    ["company", "valuation"],
+    ["enterprise", "valuation"],
+    ["equity", "valuation"],
+    ["headline", "valuation"],
+    ["implied", "valuation"],
+    ["pre", "money", "valuation"],
+    ["post", "money", "valuation"]
+  ];
+
+  return variants.find((variant) =>
+    tokensMatchAt(tokens, variant, startIndex)
+  )?.length;
+}
+
+function valuationPredicateStartsAt(
+  tokens: readonly string[],
+  startIndex: number
+): boolean {
+  const tail = tokens.slice(startIndex);
+
+  return [
+    ["of"],
+    ["at"],
+    ["was"],
+    ["is"],
+    ["reached"],
+    ["stood", "at"],
+    ["rose", "to"],
+    ["fell", "to"],
+    ["equaled"],
+    ["equalled"]
+  ].some((predicate) => startsWithTokens(tail, predicate));
+}
+
+function textMentionsCohortPeer(
+  text: string,
+  peerName: string
+): boolean {
+  const textTokens = normalizeCohortPeerText(text)
+    .split(" ")
+    .filter(Boolean);
+  const peerTokens = normalizeCohortPeerText(
+    stripCohortCorporateSuffix(peerName)
+  )
+    .split(" ")
+    .filter(Boolean);
+
+  if (peerTokens.length === 0) {
+    return false;
+  }
+
+  if (peerTokens.length === 1) {
+    return textTokens.includes(peerTokens[0] ?? "");
+  }
+
+  return textTokens.some((_, startIndex) =>
+    peerTokens.every(
+      (token, offset) => textTokens[startIndex + offset] === token
+    )
+  );
+}
+
+function stripCohortCorporateSuffix(value: string): string {
+  return value.replace(
+    /(?:[,\s]+)(?:ag|corp(?:oration)?|gmbh|inc(?:orporated)?|llc|limited|ltd|nv|plc|pte|sa)\.?$/iu,
+    ""
+  );
+}
+
+function normalizeCohortPeerText(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .replace(/\s+/gu, " ");
+}
+
 function admitConnectorResult(
   result: ResearchConnectorResult,
   bundle: EvidenceBundle,
@@ -976,15 +1483,17 @@ function admitConnectorResult(
     bundle.sourceRecords.map((record) => [record.id, record] as const)
   );
   const newRecords: EvidenceBundleSourceRecord[] = [];
+  const updatedRecords: EvidenceBundleSourceRecord[] = [];
 
   for (const record of result.sourceRecords) {
     const existing = recordsById.get(record.id);
 
     if (existing !== undefined) {
-      if (stableJson(existing) !== stableJson(record)) {
-        throw new ResearchIntegrityError(
-          `Acquired evidence record id ${record.id} conflicts with an existing record`
-        );
+      const merged = mergeCompatibleSourceRecords(existing, record);
+
+      if (stableJson(existing) !== stableJson(merged)) {
+        recordsById.set(record.id, merged);
+        updatedRecords.push(merged);
       }
 
       continue;
@@ -1002,7 +1511,7 @@ function admitConnectorResult(
   return {
     result: {
       ...result,
-      sourceRecords: acceptedRecords
+      sourceRecords: [...updatedRecords, ...acceptedRecords]
     },
     documentsAdded: 1,
     evidenceRecordsAdded: acceptedRecords.length,
@@ -1016,8 +1525,8 @@ function expandEvidenceBundle(
   round: number
 ): EvidenceBundle {
   const sourceRecords = [...bundle.sourceRecords];
-  const sourceRecordsById = new Map(
-    sourceRecords.map((record) => [record.id, record] as const)
+  const sourceRecordIndexesById = new Map(
+    sourceRecords.map((record, index) => [record.id, index] as const)
   );
   const failedNotes = [...bundle.failedNotes];
   const failedNoteIds = new Set(failedNotes.map((note) => note.id));
@@ -1035,19 +1544,29 @@ function expandEvidenceBundle(
     }
 
     for (const record of execution.result.sourceRecords) {
-      const existing = sourceRecordsById.get(record.id);
+      const existingIndex = sourceRecordIndexesById.get(record.id);
 
-      if (existing === undefined) {
+      if (existingIndex === undefined) {
         sourceRecords.push(record);
-        sourceRecordsById.set(record.id, record);
+        sourceRecordIndexesById.set(
+          record.id,
+          sourceRecords.length - 1
+        );
         continue;
       }
 
-      if (stableJson(existing) !== stableJson(record)) {
+      const existing = sourceRecords[existingIndex];
+
+      if (existing === undefined) {
         throw new ResearchIntegrityError(
-          `Acquired evidence record id ${record.id} conflicts with an existing record`
+          `Evidence record index disappeared for ${record.id}`
         );
       }
+
+      sourceRecords[existingIndex] = mergeCompatibleSourceRecords(
+        existing,
+        record
+      );
     }
   }
 
@@ -1056,6 +1575,87 @@ function expandEvidenceBundle(
     sourceRecords,
     failedNotes
   });
+}
+
+function mergeCompatibleSourceRecords(
+  existing: EvidenceBundleSourceRecord,
+  incoming: EvidenceBundleSourceRecord
+): EvidenceBundleSourceRecord {
+  const {
+    observedFacts: existingFacts,
+    ...existingProvenance
+  } = existing;
+  const {
+    observedFacts: incomingFacts,
+    ...incomingProvenance
+  } = incoming;
+
+  if (stableJson(existingProvenance) !== stableJson(incomingProvenance)) {
+    throw new ResearchIntegrityError(
+      `Acquired evidence record id ${incoming.id} conflicts with existing provenance`
+    );
+  }
+
+  const factsBySemanticKey = new Map<string, ObservedFact>();
+  const semanticKeyByFactId = new Map<string, string>();
+
+  for (const fact of existingFacts) {
+    const {
+      id: _sourceFactId,
+      ...semanticFact
+    } = fact;
+    void _sourceFactId;
+    const semanticKey = stableJson(semanticFact);
+
+    if (!factsBySemanticKey.has(semanticKey)) {
+      factsBySemanticKey.set(semanticKey, fact);
+      semanticKeyByFactId.set(fact.id, semanticKey);
+    }
+  }
+
+  for (const fact of incomingFacts) {
+    const {
+      id: _sourceFactId,
+      ...semanticFact
+    } = fact;
+    void _sourceFactId;
+    const semanticKey = stableJson(semanticFact);
+
+    if (factsBySemanticKey.has(semanticKey)) {
+      continue;
+    }
+
+    const existingSemanticForId = semanticKeyByFactId.get(fact.id);
+    const admittedFact =
+      existingSemanticForId === undefined
+        ? fact
+        : {
+            ...fact,
+            id: mergedFactId(incoming.id, semanticKey)
+          };
+
+    factsBySemanticKey.set(semanticKey, admittedFact);
+    semanticKeyByFactId.set(admittedFact.id, semanticKey);
+  }
+
+  return evidenceBundleSourceRecordSchema.parse({
+    ...existingProvenance,
+    observedFacts: [...factsBySemanticKey.entries()]
+      .sort(([left], [right]) => compareStrings(left, right))
+      .map(([, fact]) => fact)
+  });
+}
+
+function mergedFactId(
+  recordId: string,
+  semanticKey: string
+): string {
+  const digest = createHash("sha256")
+    .update(`${recordId}\n${semanticKey}`)
+    .digest("hex")
+    .slice(0, 16);
+
+  return `research-fact-${digest}`;
 }
 
 function failureNoteForExecution(

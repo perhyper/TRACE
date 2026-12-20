@@ -57,6 +57,14 @@ const missingPeerMarketPosition = {
   requiredFor: ["review", "report"]
 } satisfies MissingInformation;
 
+const missingPeerCohort = {
+  id: "missing-peer-cohort-prior",
+  topic: "Custom peer valuation cohort",
+  description: "Agent-selected peer valuation evidence is missing.",
+  consequence: "The valuation prior remains unsupported.",
+  requiredFor: ["headline-valuation", "review"]
+} satisfies MissingInformation;
+
 function initialBundle(): EvidenceBundle {
   return evidenceBundleSchema.parse({
     schemaVersion: "trace.evidence-bundle.v1",
@@ -300,6 +308,311 @@ describe("bounded research loop", () => {
     });
   });
 
+  it("attributes cohort valuations to exactly one declared peer and merges the same source across intents", async () => {
+    const scopedBundle = evidenceBundleSchema.parse({
+      ...initialBundle(),
+      cohortScope: {
+        rationale: "Use named subscription-software comparables.",
+        selectionDimensions: {
+          businessModel: ["subscription software"],
+          geography: ["Europe"],
+          scale: ["growth stage"],
+          maturity: ["recurring revenue"]
+        },
+        namedPeers: [
+          { name: "Peer Alpha", rationale: "Business-model match." },
+          { name: "Peer Beta", rationale: "Scale match." },
+          { name: "Peer Gamma", rationale: "Maturity match." }
+        ],
+        excludedPeers: [
+          {
+            name: "Peer Delta",
+            rationale: "Explicitly outside the selected cohort."
+          }
+        ]
+      }
+    });
+    const sharedRecord = (context: ResearchConnectorContext) =>
+      acquiredRecord(context, {
+        id: "shared-peer-valuation",
+        sourceUrl: "https://market.example/shared-peer-valuation",
+        sourceTitle: "Peer financing summary",
+        sourceClass: "market-data",
+        shortExcerpt:
+          "Peer Alpha was valued at USD 500 million. Peer Alpha and Peer Beta were valued at USD 600 million.",
+        observedFacts: [
+          {
+            id: "peer-alpha-valuation",
+            statement:
+              "Peer Alpha was valued at USD 500 million.",
+            epistemicClass: "extracted",
+            metric: "company-valuation",
+            subjectRole: "market",
+            value: 500,
+            unit: "USD millions",
+            period: { instantDate: "2026-03-20" }
+          },
+          {
+            id: "ambiguous-peer-valuation",
+            statement:
+              "Peer Alpha and Peer Beta were valued at USD 600 million.",
+            epistemicClass: "extracted",
+            metric: "company-valuation",
+            subjectRole: "market",
+            value: 600,
+            unit: "USD millions",
+            period: { instantDate: "2026-03-20" }
+          },
+          {
+            id: "excluded-peer-contaminated-valuation",
+            statement:
+              "Peer Alpha and excluded Peer Delta were compared at a USD 700 million valuation.",
+            epistemicClass: "extracted",
+            metric: "company-valuation",
+            subjectRole: "market",
+            value: 700,
+            unit: "USD millions",
+            period: { instantDate: "2026-03-20" }
+          }
+        ]
+      });
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(acquiredResult(context, sharedRecord(context)))
+    );
+    const cohortTask = task({
+      id: "shared-source-cohort",
+      missingInformationId: missingPeerCohort.id,
+      query: {
+        kind: "mock-document",
+        cohortPeerNames: ["Peer Alpha", "Peer Beta", "Peer Gamma"]
+      },
+      priority: 90
+    });
+    const marketTask = task({
+      id: "shared-source-market",
+      missingInformationId: missingPeerMarketPosition.id,
+      query: {
+        kind: "mock-document"
+      },
+      priority: 80
+    });
+    const result = await runBoundedResearchLoop({
+      bundle: scopedBundle,
+      missingInformation: [
+        missingPeerCohort,
+        missingPeerMarketPosition
+      ],
+      planner: {
+        plan: () => [cohortTask, marketTask]
+      },
+      assessor: {
+        assess: () => []
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 1,
+        maxTasks: 2,
+        maxTasksPerRound: 2,
+        maxBudgetUnits: 2
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+    const sharedBundleRecord = result.bundle.sourceRecords.find(
+      (record) => record.id === "shared-peer-valuation"
+    );
+    const cohortFacts = sharedBundleRecord?.observedFacts.filter(
+      (fact) => fact.researchIntent === "peer-cohort"
+    );
+
+    expect(result.tasksExecuted).toBe(2);
+    expect(
+      result.bundle.sourceRecords.filter(
+        (record) => record.id === "shared-peer-valuation"
+      )
+    ).toHaveLength(1);
+    expect(
+      sharedBundleRecord?.observedFacts.some(
+        (fact) => fact.researchIntent === "peer-market-position"
+      )
+    ).toBe(true);
+    expect(
+      cohortFacts?.find((fact) => fact.value === 500)
+    ).toMatchObject({
+      cohortPeerName: "Peer Alpha"
+    });
+    expect(
+      cohortFacts?.find((fact) => fact.value === 600)
+        ?.cohortPeerName
+    ).toBeUndefined();
+    expect(
+      cohortFacts?.find((fact) => fact.value === 700)
+        ?.cohortPeerName
+    ).toBeUndefined();
+  });
+
+  it("does not attribute a rival's valuation to the singular cohort peer", async () => {
+    const scopedBundle = evidenceBundleSchema.parse({
+      ...initialBundle(),
+      cohortScope: {
+        rationale: "Use named digital-finance comparables.",
+        selectionDimensions: {
+          businessModel: ["digital banking"],
+          geography: ["Europe and United States"],
+          scale: ["growth stage"],
+          maturity: ["scaled consumer fintech"]
+        },
+        namedPeers: [
+          { name: "Monzo", rationale: "Digital-bank comparator." },
+          { name: "Starling", rationale: "UK banking comparator." },
+          { name: "Revolut", rationale: "Scaled fintech comparator." }
+        ],
+        excludedPeers: []
+      }
+    });
+    const statements = [
+      {
+        id: "direct-subject",
+        statement: "Monzo was valued at USD 5 billion.",
+        value: 5,
+        attributed: true
+      },
+      {
+        id: "valuation-owner",
+        statement: "Monzo had a company valuation of USD 6 billion.",
+        value: 6,
+        attributed: true
+      },
+      {
+        id: "possessive-owner",
+        statement: "Monzo's valuation was USD 7 billion.",
+        value: 7,
+        attributed: true
+      },
+      {
+        id: "financing-subject",
+        statement:
+          "Monzo raised USD 500 million at a USD 8 billion post-money valuation.",
+        value: 8,
+        attributed: true
+      },
+      {
+        id: "described-company-owner",
+        statement:
+          "Monzo is a growth-stage fintech company with a company valuation of USD 9 billion.",
+        value: 9,
+        attributed: true
+      },
+      {
+        id: "rival-modifier",
+        statement: "Monzo rival Chime was valued at USD 25 billion.",
+        value: 25,
+        attributed: false
+      },
+      {
+        id: "rival-appositive",
+        statement:
+          "Chime, a rival to Monzo, was valued at USD 26 billion.",
+        value: 26,
+        attributed: false
+      },
+      {
+        id: "reported-other-company",
+        statement: "Monzo said Chime was valued at USD 27 billion.",
+        value: 27,
+        attributed: false
+      },
+      {
+        id: "prepositional-owner",
+        statement:
+          "Chime, a rival to Monzo, had a company valuation of USD 28 billion.",
+        value: 28,
+        attributed: false
+      },
+      {
+        id: "raised-concerns",
+        statement:
+          "Monzo raised concerns at Chime's USD 29 billion valuation.",
+        value: 29,
+        attributed: false
+      }
+    ] as const;
+    const mockConnector = connector((_task, context) =>
+      Promise.resolve(
+        acquiredResult(
+          context,
+          acquiredRecord(context, {
+            id: "singular-peer-valuations",
+            sourceUrl:
+              "https://market.example/singular-peer-valuations",
+            sourceTitle: "Digital-finance valuation summary",
+            sourceClass: "market-data",
+            shortExcerpt:
+              "The source discusses valuations for Monzo and other digital-finance companies.",
+            observedFacts: statements.map((candidate) => ({
+              id: candidate.id,
+              statement: candidate.statement,
+              epistemicClass: "extracted" as const,
+              metric: "company-valuation" as const,
+              subjectRole: "market" as const,
+              value: candidate.value,
+              unit: "USD billions",
+              period: { instantDate: "2026-03-20" }
+            }))
+          })
+        )
+      )
+    );
+    const result = await runBoundedResearchLoop({
+      bundle: scopedBundle,
+      missingInformation: [missingPeerCohort],
+      planner: {
+        plan: () => [
+          task({
+            id: "find-monzo-valuation",
+            missingInformationId: missingPeerCohort.id,
+            query: {
+              kind: "mock-document",
+              cohortPeerName: "Monzo",
+              cohortPeerNames: [
+                "Monzo",
+                "Chime",
+                "Starling"
+              ]
+            }
+          })
+        ]
+      },
+      assessor: {
+        assess: () => []
+      },
+      connectors: new Map([[mockConnector.id, mockConnector]]),
+      policy: {
+        maxRounds: 1,
+        maxTasks: 1,
+        maxTasksPerRound: 1,
+        maxBudgetUnits: 1
+      },
+      now: () => "2026-07-28T10:00:00Z"
+    });
+    const facts = result.bundle.sourceRecords
+      .find((record) => record.id === "singular-peer-valuations")
+      ?.observedFacts;
+
+    for (const candidate of statements) {
+      const fact = facts?.find((item) => item.id === candidate.id);
+
+      expect(fact).toBeDefined();
+
+      if (candidate.attributed) {
+        expect(fact).toMatchObject({
+          cohortPeerName: "Monzo"
+        });
+      } else {
+        expect(fact?.cohortPeerName).toBeUndefined();
+      }
+    }
+  });
+
   it("reserves a final-round slot for an unattempted mandatory peer task in a mixed plan", async () => {
     const primaryTargetTask = task({
       id: "explicit-target-primary",
@@ -380,6 +693,90 @@ describe("bounded research loop", () => {
     ]);
     expect(result.tasksExecuted).toBe(2);
     expect(result.budgetUnitsConsumed).toBe(2);
+  });
+
+  it("executes first attempts for both comparison gaps under default bounds", async () => {
+    const targetGaps = [
+      "revenue",
+      "growth",
+      "retention",
+      "margin",
+      "cash"
+    ].map(
+      (dimension) =>
+        ({
+          ...missingRevenue,
+          id: `missing-target-${dimension}`,
+          topic: `Target ${dimension}`
+        }) satisfies MissingInformation
+    );
+    const webConnector: ResearchConnector = {
+      id: braveWebSearchConnectorId,
+      sourceType: "web",
+      execute: (_task, context) =>
+        Promise.resolve({
+          status: "failed",
+          failure: {
+            stage: "extraction",
+            code: "no-results",
+            note: "The query returned no eligible documents.",
+            retryable: false,
+            attemptedAt: context.now
+          }
+        })
+    };
+    const result = await runBoundedResearchLoop({
+      bundle: initialBundle(),
+      missingInformation: [
+        ...targetGaps,
+        missingPeerCohort,
+        missingPeerMarketPosition
+      ],
+      planner: createAutonomousWebPlanner(
+        autonomousWebConfigSchema.parse({
+          provider: "brave"
+        }),
+        {
+          rationale:
+            "Compare similarly scaled subscription software companies.",
+          selectionDimensions: {
+            businessModel: ["subscription software"],
+            geography: ["UK and Europe"],
+            scale: ["growth stage"],
+            maturity: ["recurring revenue"]
+          },
+          namedPeers: [
+            {
+              name: "Peer Alpha",
+              rationale: "Subscription software comparator."
+            },
+            {
+              name: "Peer Beta",
+              rationale: "European growth comparator."
+            },
+            {
+              name: "Peer Gamma",
+              rationale: "Recurring-revenue comparator."
+            }
+          ],
+          excludedPeers: []
+        }
+      ),
+      assessor: {
+        assess: ({ previousMissingInformation }) =>
+          previousMissingInformation
+      },
+      connectors: new Map([[webConnector.id, webConnector]]),
+      now: () => "2026-07-28T10:00:00Z"
+    });
+    const firstRoundGapIds = result.rounds[0]?.executions.map(
+      (execution) => execution.task.missingInformationId
+    );
+
+    expect(firstRoundGapIds).toContain(missingPeerCohort.id);
+    expect(firstRoundGapIds).toContain(
+      missingPeerMarketPosition.id
+    );
   });
 
   it("preserves post-cutoff acquisition provenance but stops when it adds no eligible evidence", async () => {

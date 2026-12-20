@@ -76,8 +76,46 @@ describe("research command", () => {
           researchIntent: "peer-market-position",
           publishedDate: "2026-03-01",
           priority: 90
-        }
+        },
+        ...["alpha", "beta", "gamma"].map((peer, index) => ({
+          id: `saas-cohort-${peer}`,
+          kind: "document-url" as const,
+          url: `https://peer.example/saas-cohort-${peer}`,
+          sourceClass: "company-primary" as const,
+          subjectRole: "peer" as const,
+          researchIntent: "peer-cohort" as const,
+          cohortPeerName:
+            ["Peer Alpha", "Peer Beta", "Peer Gamma"][index] ??
+            peer,
+          publishedDate: "2026-03-01",
+          priority: 80 - index
+        }))
       ],
+      cohort: {
+        rationale:
+          "Use growth-stage subscription software peers with comparable recurring-revenue economics.",
+        selectionDimensions: {
+          businessModel: ["subscription SaaS"],
+          geography: ["global"],
+          scale: ["growth-stage"],
+          maturity: ["recurring revenue"]
+        },
+        namedPeers: [
+          {
+            name: "Peer Alpha",
+            rationale: "Comparable subscription software company."
+          },
+          {
+            name: "Peer Beta",
+            rationale: "Comparable workflow software company."
+          },
+          {
+            name: "Peer Gamma",
+            rationale: "Comparable cloud software company."
+          }
+        ],
+        excludedPeers: []
+      },
       policy: {
         maxRounds: 3,
         maxTasks: 3,
@@ -108,6 +146,9 @@ describe("research command", () => {
               const url = String(inputUrl);
               const isPeerSource =
                 url === "https://peer.example/saas-peer-metrics";
+              const isCohortSource = url.includes(
+                "/saas-cohort-"
+              );
 
               return Promise.resolve({
                 sourceUrl: String(inputUrl),
@@ -133,8 +174,10 @@ describe("research command", () => {
                   }
                 ],
                 publishedDateCandidates: [],
-                normalizedText:
-                  isPeerSource
+                  normalizedText:
+                  isCohortSource
+                    ? "Peer Alpha is a Series C SaaS software company with a company valuation of USD 500 million."
+                    : isPeerSource
                     ? "Peer Cloud plc annual recurring revenue ARR was USD 120 million. " +
                       "Peer Cloud plc ARR year-over-year growth rate was 30 percent. " +
                       "Peer Cloud plc EV/revenue multiple was 9x."
@@ -151,8 +194,8 @@ describe("research command", () => {
     );
 
     expect(result.status).toBe("partial");
-    expect(result.tasksExecuted).toBe(2);
-    expect(result.researchStopReason).toBe("no-tasks");
+    expect(result.tasksExecuted).toBe(3);
+    expect(result.researchStopReason).toBe("max-rounds");
 
     const report = JSON.parse(
       await readFile(result.outputs.jsonReport, "utf8")
@@ -194,7 +237,16 @@ describe("research command", () => {
     const enrichedBundle = JSON.parse(
       await readFile(result.outputs.enrichedEvidenceBundle, "utf8")
     ) as {
-      sourceRecords: unknown[];
+      cohortScope?: {
+        namedPeers: Array<{ name: string }>;
+      };
+      sourceRecords: Array<{
+        observedFacts?: Array<{
+          metric?: string;
+          researchIntent?: string;
+          cohortPeerName?: string;
+        }>;
+      }>;
     };
     const activeAnswer = activeAnswerSchema.parse(
       JSON.parse(
@@ -214,7 +266,7 @@ describe("research command", () => {
         }
       }
     });
-    expect(researchLog.tasksExecuted).toBe(2);
+    expect(researchLog.tasksExecuted).toBe(3);
     const peerTask = researchLog.rounds
       .flatMap((round) => round.executions)
       .map((execution) => execution.task)
@@ -235,6 +287,20 @@ describe("research command", () => {
       "enterprise-value"
     );
     expect(enrichedBundle.sourceRecords.length).toBeGreaterThan(2);
+    expect(
+      enrichedBundle.cohortScope?.namedPeers.map((peer) => peer.name)
+    ).toEqual(["Peer Alpha", "Peer Beta", "Peer Gamma"]);
+    expect(
+      enrichedBundle.sourceRecords
+        .flatMap((record) => record.observedFacts ?? [])
+        .find(
+          (fact) =>
+            fact.metric === "company-valuation" &&
+            fact.researchIntent === "peer-cohort"
+        )
+    ).toMatchObject({
+      cohortPeerName: "Peer Alpha"
+    });
     expect(activeAnswer.status).toBe("answered");
     expect(activeAnswerMarkdown).toContain("# TRACE Active Answer");
   });
